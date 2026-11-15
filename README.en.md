@@ -10,11 +10,23 @@ Clone this custom version with `git clone https://github.com/AngleNaris/starcode
 
 ## This fork: develop with a visual specification
 
-This fork adds the independent [develop-with-visual-spec v1.1 skill](develop-with-visual-spec/SKILL.md)
-to upstream 0.6.10: approve interaction logic, generate and approve actual UI images, implement the approved design,
-then verify visuals, user journeys, real data, and engineering checks separately.
+This fork adds the independent [develop-with-visual-spec v1.3 skill](develop-with-visual-spec/SKILL.md)
+on top of upstream 0.6.11: clarify interaction logic → confirm the visual baseline and this change → implement real UI →
+verify visuals, user journeys, real data, and engineering checks separately.
 The original TaskRef, requirements, plans, policies, delivery ledger, and continuity protocols remain authoritative.
 There are no new runtime G1/G2 approval guards.
+
+For a personal tool started from scratch, the [full development path](develop-with-visual-spec/完整开发流程.md) has the
+assistant carry the professional lifecycle (scope, stack choice, skeleton, implementation, verification, release,
+maintenance) and ask the user only for decisions that change the goal, platform, data location or visual direction;
+a designer's own mockups and references serve as the G2 baseline.
+
+G2 inherits the established design system by default: continuation work, new pages or layouts within the same system,
+and local spacing or type adjustments proceed from existing tokens, components, adopted pages and real screenshots,
+without regenerating images. Only a new visual system, a full redesign, or an explicit request to explore a new
+direction enters explore and picks real image generation or a prototype as appropriate; asset generation is handled
+separately and does not reset the UI style. Authorized local changes do not repeat image approval, and earlier
+approvals may only be cited as recorded.
 
 Clone this fork and ask the assistant to read `develop-with-visual-spec/SKILL.md` and the
 [usage guide](develop-with-visual-spec/使用说明.md) (the workflow documents are in Chinese).
@@ -27,7 +39,9 @@ Changes during execution must follow the existing realignment/reframe protocol.
 This repository's unmanaged AGENTS section links the skill, and the npm package file list includes its complete directory.
 `mancode init` does not automatically install it into other projects. No global Codex/DSH skill, npm publication,
 or release is created. The upstream npm installation instructions below do not include this fork's custom files.
-The host must supply actual image generation; failures leave G2 blocked. Repairs that restore an approved specification reuse its approvals.
+Only explore or asset work that selects image generation depends on an image capability; its absence blocks that
+part alone and does not hold back development that can reuse the existing system.
+Repairs that restore an approved specification reuse its approvals.
 
 The companion [Kasidia Frontend Law skill](kasidia-frontend-law/SKILL.md) preserves scoped alignment,
 shared component contracts and reversible motion. It contributes criteria within those same stages without

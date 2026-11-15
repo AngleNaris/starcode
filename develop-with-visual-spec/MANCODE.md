@@ -1,10 +1,10 @@
-# mancode 适配（v1.2）
+# mancode 适配（v1.3）
 
 用 mancode 管任务、权限范围、版本和验收账本；用本包补齐“明确交互逻辑 → 确认视觉依据与变更 → 实现和验证”的设计过程。G2 可沿用既有体系，不强制每次生图。不要另造一套工作流引擎。
 
 ## 1. 适用版本与边界
 
-本适配基于 mancode 源码版本 0.6.10，固定提交 `77fb169f7b85a5070bd38d27254b10d0a945d44a`，于 2026-10-12 再次核对上游。本 fork 通过独立目录、README、AGENTS.md 非托管引用与 npm 打包清单接入；这不证明其他用户项目的本地版本、已安装 adapter、真实宿主或图像生成能力，首次使用仍须核验。
+本适配基于 mancode 源码版本 0.6.11，固定提交 `47db1745aa45f7a3a11641d1f50e7ce89f47d14c`，于 2026-11-15 再次核对上游。本 fork 通过独立目录、README、AGENTS.md 非托管引用与 npm 打包清单接入；这不证明其他用户项目的本地版本、已安装 adapter、真实宿主或图像生成能力，首次使用仍须核验。
 
 已有或明确采用 mancode 治理的任务，先通过当前宿主和公开只读入口核对版本、adapter、TaskRef 与 policy。正式采用 `man` 的新任务使用本地确实支持的模块交付入口；已有任务继续原 policy，不静默升级、降级或改用普通 Solo。没有活动/指定 TaskRef 且未选择治理模式的普通工作继续默认 Solo，不因本包创建正式任务、session 或账本。版本不同先核对对应文档，不能照抄本文件里的新版命令。
 
@@ -87,10 +87,10 @@ G2 确认视觉依据与本次变更：已有体系默认 inherit，接续、新
 
 ## 固定版本依据
 
-- [版本声明](https://github.com/whitelonng/mancode/blob/77fb169f7b85a5070bd38d27254b10d0a945d44a/package.json)
-- [工作流、Step 4、模块交付、验证与接续](https://github.com/whitelonng/mancode/blob/77fb169f7b85a5070bd38d27254b10d0a945d44a/docs/workflows.md)
-- [计划 marker、路径与交付区替换的实际解析器](https://github.com/whitelonng/mancode/blob/77fb169f7b85a5070bd38d27254b10d0a945d44a/src/context/man-delivery-plan.ts)
-- [宿主入口、托管区与完整性检查](https://github.com/whitelonng/mancode/blob/77fb169f7b85a5070bd38d27254b10d0a945d44a/docs/platform-adapters.md)
-- [设计策略、文档索引与声明 schema](https://github.com/whitelonng/mancode/blob/77fb169f7b85a5070bd38d27254b10d0a945d44a/docs/project-intelligence.md)
+- [版本声明](https://github.com/whitelonng/mancode/blob/47db1745aa45f7a3a11641d1f50e7ce89f47d14c/package.json)
+- [工作流、Step 4、模块交付、验证与接续](https://github.com/whitelonng/mancode/blob/47db1745aa45f7a3a11641d1f50e7ce89f47d14c/docs/workflows.md)
+- [计划 marker、路径与交付区替换的实际解析器](https://github.com/whitelonng/mancode/blob/47db1745aa45f7a3a11641d1f50e7ce89f47d14c/src/context/man-delivery-plan.ts)
+- [宿主入口、托管区与完整性检查](https://github.com/whitelonng/mancode/blob/47db1745aa45f7a3a11641d1f50e7ce89f47d14c/docs/platform-adapters.md)
+- [设计策略、文档索引与声明 schema](https://github.com/whitelonng/mancode/blob/47db1745aa45f7a3a11641d1f50e7ce89f47d14c/docs/project-intelligence.md)
 
-- [计划修订允许的任务状态](https://github.com/whitelonng/mancode/blob/77fb169f7b85a5070bd38d27254b10d0a945d44a/src/context/plan-revision.ts#L411-L432)
+- [计划修订允许的任务状态](https://github.com/whitelonng/mancode/blob/47db1745aa45f7a3a11641d1f50e7ce89f47d14c/src/context/plan-revision.ts#L411-L432)

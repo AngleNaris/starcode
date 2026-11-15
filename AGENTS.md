@@ -6,6 +6,7 @@ AI coding agent workflow harness with mancode Continuity for cross-conversation 
 
 涉及 UI 的开发先读取 [独立技能入口](develop-with-visual-spec/SKILL.md)、
 [流程规格](develop-with-visual-spec/SPEC.md) 与 [mancode 适配](develop-with-visual-spec/MANCODE.md)。
+从零新建自用工具时按 [完整开发流程](develop-with-visual-spec/完整开发流程.md) 推进，由 AI 承担技术选型与工程细节，只向用户询问目标、平台、数据去向和视觉方向。
 保留原 TaskRef、requirements、policy、绑定模块计划和交付账本；模块计划使用 `docs/` 路径。
 G2 是“视觉依据与变更确认”：已有设计系统内的接续、页面扩展和局部调整默认走 inherit，读取现有 token、组件、采用中的页面及真实截图，沿用视觉语言，不要求重新生图或补造历史图片批准。
 仅新建视觉体系、整体重做或用户明确要求探索新方向时走 explore，按需要选择真实生图或可审阅的真实原型；选用生图时才要求实际调用并查看输出。单项资产生成不改变 UI 路由或设计系统。

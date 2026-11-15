@@ -10,9 +10,11 @@ Starcode 是 [AngleNaris/starcode](https://github.com/AngleNaris/starcode) 维�
 
 ## 本 fork：按视觉规格开发
 
-本 fork 在上游 0.6.10 基础上附带独立的 [develop-with-visual-spec v1.2](develop-with-visual-spec/SKILL.md)：
+本 fork 在上游 0.6.11 基础上附带独立的 [develop-with-visual-spec v1.3](develop-with-visual-spec/SKILL.md)：
 **明确交互逻辑 → 确认视觉依据与本次变更 → 实现真实 UI → 分别验收视觉、旅程、数据与工程。**
 原 TaskRef、requirements、计划、policy、交付账本和接续协议保持不变；没有新增 G1/G2 程序级硬拦截。
+
+从零做自用工具时，[完整开发流程](develop-with-visual-spec/完整开发流程.md) 由 AI 带完整专业流程：定范围、选技术、搭骨架、实现、验收、发布、维护，只向用户询问目标、平台、数据去向与视觉方向等真正需要拍板的决定；设计师自己的设计稿与参考即是 G2 依据。
 
 G2 默认沿用既有设计体系（inherit）：接续开发、同体系新增页面/布局和局部间距、字号调整，依据现有 token、组件、采用中的页面与真实截图继续，不必重新生图。只有新建视觉体系、整体重做或明确探索新方向才进入 explore，选择适合的真实生图或原型；资产生成单独处理，不重置 UI 风格。已授权的局部修改不重复请求图片批准，历史批准只能据实引用。
 
