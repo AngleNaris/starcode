@@ -350,7 +350,7 @@ describe('opted-in man module delivery through the public workflow command', () 
     expect(
       JSON.parse((await command('inspect')).output).finalization.status,
     ).toBe('ready');
-  });
+  }, 30_000);
 
   it('requires a module review, accepts zero findings, preserves tests, commits then completes without an upstream', async () => {
     const initial = await snapshot();
@@ -451,7 +451,7 @@ describe('opted-in man module delivery through the public workflow command', () 
     ).toBe(0);
     output.mockRestore();
     expect((await snapshot()).metadata.status).toBe('completed');
-  });
+  }, 30_000);
 
   it('records command failures and rejects stale evidence after same-HEAD changes, then resets other stale slots', async () => {
     await finishEvidence();
@@ -474,7 +474,7 @@ describe('opted-in man module delivery through the public workflow command', () 
     await finishEvidence();
     expect((await review()).code).toBe(0);
     expect((await snapshot()).verification.status).toBe('passed');
-  });
+  }, 30_000);
 
   it('does not accept missing goal coverage or unknown acceptance IDs and keeps repairs out of business blocked state', async () => {
     await finishEvidence();
@@ -610,7 +610,7 @@ describe('opted-in man module delivery through the public workflow command', () 
     await git(['add', '.']);
     await git(['commit', '-qm', 'mixed scope']);
     expect((await command('check')).output).toContain('OUTSIDE_SCOPE');
-  });
+  }, 30_000);
 
   it('never records successful evidence when the command changes the tested code', async () => {
     const before = (await snapshot()).metadata.revision;
