@@ -2,19 +2,14 @@
 
 AI coding agent workflow harness with mancode Continuity for cross-conversation tasks, decisions, verification, and team coordination.
 
-## 本 fork 的视觉开发约定
+## 本 fork 的外部技能动态衔接约定（已安装才启用）
 
-涉及 UI 的开发先读取 [独立技能入口](develop-with-visual-spec/SKILL.md)、
-[流程规格](develop-with-visual-spec/SPEC.md) 与 [mancode 适配](develop-with-visual-spec/MANCODE.md)。
-从零新建自用工具时按 [完整开发流程](develop-with-visual-spec/完整开发流程.md) 推进，由 AI 承担技术选型与工程细节，只向用户询问目标、平台、数据去向和视觉方向。
-保留原 TaskRef、requirements、policy、绑定模块计划和交付账本；模块计划使用 `docs/` 路径。
-G2 是“视觉依据与变更确认”：已有设计系统内的接续、页面扩展和局部调整默认走 inherit，读取现有 token、组件、采用中的页面及真实截图，沿用视觉语言，不要求重新生图或补造历史图片批准。
-仅新建视觉体系、整体重做或用户明确要求探索新方向时走 explore，按需要选择真实生图或可审阅的真实原型；选用生图时才要求实际调用并查看输出。单项资产生成不改变 UI 路由或设计系统。
-受管任务在最终执行确认前把所选路由、依据和本次变更纳入计划；执行中的基线变更遵循原任务支持的重新对齐 / reframe 协议。已授权且仍在范围内的局部工作直接推进，不新增图片审批。
-此入口是非托管的助手流程约定，不是 G1/G2 运行时强制检查，也不会安装用户全局技能。
-设计与实现时按需读取 [KFL](kasidia-frontend-law/SKILL.md)：在原关卡内辅助审美判断、布局、复用、动效与验证，不另建账本。既有设计不是缺陷豁免，用户最新要求优先于被替换的旧依据。
+Starcode 本体不内嵌外部 SKILL 目录，也不假设仓库内存在任何外部技能相对路径；外部技能独立维护（如独立的 `KasidiaSkills` 工作区）并由宿主按需安装。
 
-UI 实现必须实际查看运行截图并操作受影响交互；截图失败或未实测不得宣称完成。非移动 GUI 仅按支持的桌面窗口范围验收。默认以美学和既有视觉一致性作视觉取舍；无障碍数值仅作末位诊断，不因通用阈值重开视觉批准或强改配色，明确约定的无障碍/DPI/缩放承诺仍须履行。保留语义、原生键盘行为与项目已有的焦点反馈；不为检查项另加外框、阴影环、装饰色条或下划线。新增设计避免装饰性文案、虚假状态点、无序标题编号、无必要的纯文字操作和失衡空隙；既有风格只按本次要求调整。具体证据要求见上述 KFL 与 mancode 适配，使用原账本，不新增运行时能力声明。
+- **按已安装动态衔接**：涉及 UI、视觉规格、前端审美、平面构成或动效的任务，先通过当前宿主已安装技能列表或 `mancode design context --json` 的 `optionalSkills` 字段检查 `develop-with-visual-spec`、`kasidia-frontend-law`（以及按需的 `kasidia-concept-law` / `kasidia-animation-law`）是否已安装。
+- **已安装时**：按宿主已安装的对应技能入口推进（例如用 `develop-with-visual-spec` 管理 G1/G2/G3 与 Inherit/Explore 路由，按需配合 `kasidia-frontend-law` 做审美与交互审查），保留原 TaskRef、requirements、policy、绑定模块计划（`docs/<module>.md`）与交付账本，不另建平行任务或第二套账本。
+- **未安装时优雅降级**：清晰提示对应可选技能未安装，直接回退到 Starcode / mancode 本体通用验收契约继续推进，绝不假设仓内存在外部技能目录、不报错阻断，也不擅自安装技能。
+- **本体通用 UI 验收底线（无论外部技能是否安装均生效）**：UI 实现必须实际查看运行截图并操作受影响交互，截图失败或未实测不得宣称完成；非移动 GUI 仅按支持的桌面窗口范围验收；保留语义、原生键盘行为与项目既有焦点反馈，不因通用阈值机械加外框、阴影环、装饰色条或下划线。具体证据仍录入原任务账本，不新增运行时能力声明。
 
 ## 命令
 

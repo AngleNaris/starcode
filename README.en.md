@@ -8,47 +8,12 @@ Starcode is the customized [AngleNaris/starcode](https://github.com/AngleNaris/s
 
 Clone this custom version with `git clone https://github.com/AngleNaris/starcode.git`.
 
-## This fork: develop with a visual specification
+## This fork: optional host-installed skill integration
 
-This fork adds the independent [develop-with-visual-spec v1.3 skill](develop-with-visual-spec/SKILL.md)
-on top of upstream 0.6.11: clarify interaction logic → confirm the visual baseline and this change → implement real UI →
-verify visuals, user journeys, real data, and engineering checks separately.
-The original TaskRef, requirements, plans, policies, delivery ledger, and continuity protocols remain authoritative.
-There are no new runtime G1/G2 approval guards.
+Built on upstream 0.6.11, Starcode keeps the `mancode` CLI, Continuity runtime, workflows, and platform adapters self-contained and **does not bundle external SKILL directories inside this repository**. External skills (such as `develop-with-visual-spec`, `kasidia-frontend-law`, `kasidia-concept-law`, and `kasidia-animation-law`) live in their own workspace (for example `KasidiaSkills`) and are installed into the active host on demand.
 
-For a personal tool started from scratch, the [full development path](develop-with-visual-spec/完整开发流程.md) has the
-assistant carry the professional lifecycle (scope, stack choice, skeleton, implementation, verification, release,
-maintenance) and ask the user only for decisions that change the goal, platform, data location or visual direction;
-a designer's own mockups and references serve as the G2 baseline.
-
-G2 inherits the established design system by default: continuation work, new pages or layouts within the same system,
-and local spacing or type adjustments proceed from existing tokens, components, adopted pages and real screenshots,
-without regenerating images. Only a new visual system, a full redesign, or an explicit request to explore a new
-direction enters explore and picks real image generation or a prototype as appropriate; asset generation is handled
-separately and does not reset the UI style. Authorized local changes do not repeat image approval, and earlier
-approvals may only be cited as recorded.
-
-Clone this fork and ask the assistant to read `develop-with-visual-spec/SKILL.md` and the
-[usage guide](develop-with-visual-spec/使用说明.md) (the workflow documents are in Chinese).
-For an existing mancode project, copy the entire directory to its root and, with authorization, add the
-[integration references](develop-with-visual-spec/MANCODE.md) outside managed rule blocks.
-Use one bound module plan at `docs/<module>.md` based on the [module template](develop-with-visual-spec/MODULE.template.md).
-Keep Step 4 pending after G1; after G2, revise the final baseline and confirm execution.
-Changes during execution must follow the existing realignment/reframe protocol.
-
-This repository's unmanaged AGENTS section links the skill, and the npm package file list includes its complete directory.
-`mancode init` does not automatically install it into other projects. No global Codex/DSH skill, npm publication,
-or release is created. The upstream npm installation instructions below do not include this fork's custom files.
-Only explore or asset work that selects image generation depends on an image capability; its absence blocks that
-part alone and does not hold back development that can reuse the existing system.
-Repairs that restore an approved specification reuse its approvals.
-
-The companion [Kasidia Frontend Law skill](kasidia-frontend-law/SKILL.md) preserves scoped alignment,
-shared component contracts and reversible motion. It contributes criteria within those same stages without
-another approval questionnaire or task ledger. Its [optional tools](kasidia-frontend-law/references/tools.md)
-generate grid manifests and check rendered geometry/surfaces; the synthetic reference kit is neither an approved
-generated design nor a production backend. Tool dependencies stay in its own `tools/` directory, outside mancode's
-root dependencies and global hosts. See [sources and licenses](kasidia-frontend-law/THIRD_PARTY.md).
+- **Dynamic detection when installed**: `mancode design context --json` performs read-only discovery across standard project and host skill directories and reports availability in `optionalSkills`. When `develop-with-visual-spec` or `kasidia-frontend-law` is installed in the active host, the assistant engages it at the relevant stage while keeping the existing TaskRef, requirements, bound `docs/<module>.md` plan, policy, and delivery ledger authoritative.
+- **Graceful fallback when absent**: If an optional external skill is not installed, `optionalSkills` surfaces a clear notice and the workflow falls back cleanly to Starcode's built-in acceptance contract—never assuming in-repo skill folders, never failing or blocking, and never auto-installing global host skills during `mancode init`.
 
 <p align="center">
   AI coding agent workflow harness and local-first Continuity CLI with privacy

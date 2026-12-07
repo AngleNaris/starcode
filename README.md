@@ -8,30 +8,13 @@ Starcode 是 [AngleNaris/starcode](https://github.com/AngleNaris/starcode) 维�
 
 克隆自定义版：`git clone https://github.com/AngleNaris/starcode.git`。
 
-## 本 fork：按视觉规格开发
+## 本 fork：外部技能动态衔接（已安装才启用）
 
-本 fork 在上游 0.6.11 基础上附带独立的 [develop-with-visual-spec v1.3](develop-with-visual-spec/SKILL.md)：
-**明确交互逻辑 → 确认视觉依据与本次变更 → 实现真实 UI → 分别验收视觉、旅程、数据与工程。**
-原 TaskRef、requirements、计划、policy、交付账本和接续协议保持不变；没有新增 G1/G2 程序级硬拦截。
+本 fork 基于上游 0.6.11，保持 Starcode 本体（`mancode` CLI、Continuity 运行时、工作流与平台适配器）纯净独立，**不再内嵌外部 SKILL 目录**。外部技能（如 `develop-with-visual-spec`、`kasidia-frontend-law`、`kasidia-concept-law`、`kasidia-animation-law`）统一维护在独立的外部技能工作区（如 `KasidiaSkills`），由宿主环境按需安装。
 
-从零做自用工具时，[完整开发流程](develop-with-visual-spec/完整开发流程.md) 由 AI 带完整专业流程：定范围、选技术、搭骨架、实现、验收、发布、维护，只向用户询问目标、平台、数据去向与视觉方向等真正需要拍板的决定；设计师自己的设计稿与参考即是 G2 依据。
-
-G2 默认沿用既有设计体系（inherit）：接续开发、同体系新增页面/布局和局部间距、字号调整，依据现有 token、组件、采用中的页面与真实截图继续，不必重新生图。只有新建视觉体系、整体重做或明确探索新方向才进入 explore，选择适合的真实生图或原型；资产生成单独处理，不重置 UI 风格。已授权的局部修改不重复请求图片批准，历史批准只能据实引用。
-
-使用自定义版：克隆本 fork，让助手读取 `develop-with-visual-spec/SKILL.md`，再按
-[使用说明](develop-with-visual-spec/使用说明.md) 开始。已有 mancode 项目可将整个目录复制到项目根目录，
-经授权在项目规则的非托管区域加入 [适配说明中的引用片段](develop-with-visual-spec/MANCODE.md)。
-模块计划只用一份 `docs/<module>.md`，从 [模块模板](develop-with-visual-spec/MODULE.template.md) 填写。
-受管任务先把 G1/G2 所需依据纳入最终计划再确认执行；执行中真正改变批准基线时，沿原重新对齐协议。
-
-本仓库的 AGENTS 非托管区域已接入读取入口，npm 打包清单包含完整独立目录；`mancode init` 不会自动把它安装到其他项目。
-没有安装用户全局 Codex/DSH 技能，也未发布 npm 包或 release；下方上游 npm 安装方法不包含本 fork 的定制文件。
-只有选择了生图的探索或资产工作依赖图像生成能力；缺失时如实记录该部分阻塞，不能牵连已可沿用系统的开发。所有 UI 路由仍须实际查看运行截图和验证相关交互。
-
-配套 [KFL — Kasidia Frontend Law](kasidia-frontend-law/SKILL.md) 以美学和场景判断指导对齐、共享组件与可逆动效，
-在上述关卡内补充设计质量判断，不增加第二套审批或任务状态。未明确承诺的无障碍阈值作为末位诊断，不自动覆盖视觉方案；语义与原生行为照常保留。其 [可选工具](kasidia-frontend-law/references/tools.md)
-提供 grid manifest 生成、浏览器几何与 surface 检查；参考组件集是合成演示，不是项目设计基线或真实后端。
-工具依赖只在自己的 `tools/` 中按需安装，未加入 mancode 根依赖或全局宿主；来源和许可见 [说明](kasidia-frontend-law/THIRD_PARTY.md)。
+- **动态检测与按需启用**：执行 `mancode design context --json` 时，CLI 会只读检测项目级与宿主级标准技能目录，并在返回的 `optionalSkills` 字段中报告各可选外部技能的安装状态。当 `develop-with-visual-spec` 或 `kasidia-frontend-law` 已安装于当前宿主时，助手在对应阶段自动衔接该技能（遵循 G1 交互逻辑 → G2 视觉依据 Inherit/Explore → 实现 → G3 分项验收），并继续复用原 TaskRef、requirements、计划、policy 与交付账本。
+- **未安装时优雅降级**：若当前宿主未安装对应外部技能，`optionalSkills` 会给出清晰的未安装提示，流程自动回退到 Starcode / mancode 本体通用验收契约继续执行——绝不假设仓内存在外部目录、不报错阻断，也不会通过 `mancode init` 擅自向宿主安装外部技能。
+- **单一权威不变**：无论是否启用外部技能，原 TaskRef、计划绑定（`docs/<module>.md`）、scope、verification/review ledger 与完成门禁均保持唯一权威。
 
 <p align="center">
   AI 编码代理工作流调度框架与本地优先 Continuity CLI，内置隐私保护与数据脱敏。默认 Solo + 五种治理模式：

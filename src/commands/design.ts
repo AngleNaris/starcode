@@ -23,6 +23,10 @@ import {
   readDesignPolicy,
 } from '../context/design-policy.js';
 import { V3ContextStore } from '../context/store.js';
+import {
+  type DetectOptionalSkillsOptions,
+  detectInstalledOptionalSkills,
+} from '../system/installed-skills.js';
 import type { ProjectProfile } from '../system/project-profile.js';
 
 export const EXIT_OK = 0;
@@ -32,6 +36,7 @@ export const EXIT_DESIGN_ARGUMENT_INVALID = 3;
 
 export interface DesignOutputOptions {
   json?: boolean;
+  optionalSkillsOptions?: DetectOptionalSkillsOptions;
 }
 
 export interface DesignConfigureOptions extends DesignOutputOptions {
@@ -106,10 +111,11 @@ export async function designContext(
     );
   }
   try {
-    const [profile, policyResult, style] = await Promise.all([
+    const [profile, policyResult, style, optionalSkills] = await Promise.all([
       readProfile(rootDir, kind),
       readPolicyFailOpen(rootDir),
       readStyleSummary(rootDir, kind),
+      detectInstalledOptionalSkills(rootDir, options.optionalSkillsOptions),
     ]);
     const configured = policyResult.policy;
     const active = configured?.enabled === true;
@@ -161,14 +167,28 @@ export async function designContext(
       },
       guidance: designGuidance(policy),
       qualityGates: designQualityGates(policy),
+      optionalSkills: {
+        fallback: 'builtin_contract' as const,
+        installed: optionalSkills.installedNames,
+        missing: optionalSkills.missingNames,
+        notice:
+          optionalSkills.missingNames.length > 0
+            ? `Optional host skills not installed (${optionalSkills.missingNames.join(', ')}); using built-in Starcode contract.`
+            : null,
+      },
       style,
       warning: effectivePolicyWarning(configured, policyResult.warning),
     };
+    const installedSkillSummary =
+      payload.optionalSkills.installed.length > 0
+        ? payload.optionalSkills.installed.join(', ')
+        : 'none (using built-in Starcode contract)';
     return printResult(options.json, payload, [
       `Applicable: ${payload.applicable ? 'yes' : 'no'}`,
       `Design preset: ${payload.policy.preset}`,
       `Policy: ${payload.policyStatus}`,
       `Style match: ${payload.style.matchLevel} (${payload.style.freshness})`,
+      `Optional skills: ${installedSkillSummary}`,
     ]);
   } catch (error) {
     return printError(
