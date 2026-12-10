@@ -8,7 +8,7 @@ const previousRoot = ['.man', 'code'].join('');
 export async function checkPreviousGovernance(root: string): Promise<void> {
   const directory = path.join(root, previousRoot);
   const stat = await lstat(directory).catch((error) => {
-    if (error.code !== 'ENOENT') throw error;
+    if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
     return null;
   });
   if (!stat) return;

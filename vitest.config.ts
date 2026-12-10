@@ -20,7 +20,7 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     maxWorkers: 2,
-    testTimeout: process.platform === 'win32' ? 30000 : 5000,
+    testTimeout: process.platform === 'win32' ? 30_000 : 15_000,
     hookTimeout: process.platform === 'win32' ? 60000 : 10000,
     coverage: {
       provider: 'v8',

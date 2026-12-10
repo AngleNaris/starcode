@@ -9,7 +9,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { init } from '../src/commands/init.js';
+import { EXIT_NOT_A_PROJECT_DIR, init } from '../src/commands/init.js';
 import {
   planV3AdapterUpgradeFiles,
   renderV3ModeEntry,
@@ -124,5 +124,13 @@ it('blocks an active historical ledger before preview and installation', async (
   await writeFile(path.join(old, 'schema.json'), '{}');
   for (const dryRun of [true, false])
     expect(await init(root, { dryRun })).not.toBe(0);
+  expect(await readdir(root)).not.toContain('.starcode');
+});
+
+it('returns the invalid-project exit code when a parent is a file', async () => {
+  const root = await fixture();
+  const target = path.join(root, 'README.md', 'not-a-project');
+  for (const legacy of [false, true])
+    expect(await init(target, { legacy })).toBe(EXIT_NOT_A_PROJECT_DIR);
   expect(await readdir(root)).not.toContain('.starcode');
 });

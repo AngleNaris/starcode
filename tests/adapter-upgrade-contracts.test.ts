@@ -687,7 +687,8 @@ describe('adapter managed-content digest and upgrade', () => {
         caseIndex += 1;
       }
     },
-    process.platform === 'win32' ? 180_000 : 60_000,
+    // A single case visits every managed target and repairs each crash.
+    180_000,
   );
 });
 

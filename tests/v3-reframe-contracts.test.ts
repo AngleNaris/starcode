@@ -456,20 +456,15 @@ describe('V3 local workflow reframe', () => {
     );
   });
 
-  it('serializes reframe across both handoff checkpoint and draft lock phases', async () => {
-    await assertHandoffReframeRace(
-      await caseRoot(root, 'concurrent-handoff-reframe-wins'),
-      'reframe',
-    );
-    await assertHandoffReframeRace(
-      await caseRoot(root, 'concurrent-handoff-checkpoint-wins'),
-      'handoff_checkpoint',
-    );
-    await assertHandoffReframeRace(
-      await caseRoot(root, 'concurrent-handoff-draft-wins'),
-      'handoff_draft',
-    );
-  });
+  it.each(['reframe', 'handoff_checkpoint', 'handoff_draft'] as const)(
+    'serializes reframe across handoff lock phases when %s wins',
+    async (winner) => {
+      await assertHandoffReframeRace(
+        await caseRoot(root, `concurrent-handoff-${winner}-wins`),
+        winner,
+      );
+    },
+  );
 
   it('serializes reframe and solo handoff start in both canonical task-lock orders', async () => {
     await assertSoloReframeRace(

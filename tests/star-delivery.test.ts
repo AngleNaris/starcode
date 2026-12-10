@@ -226,7 +226,7 @@ describe('opted-in star module delivery through the public workflow command', ()
     await mkdir(path.join(root, 'docs'));
     await writeFile(
       path.join(root, '.gitignore'),
-      '.starcode/\nnode_modules/\n',
+      '.starcode/\nnode_modules\n',
     );
     await writeFile(path.join(root, 'app.cjs'), 'exports.run=()=>2;');
     await writeFile(path.join(root, 'docs/export.md'), plan);

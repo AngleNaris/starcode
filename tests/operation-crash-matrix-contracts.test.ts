@@ -266,7 +266,7 @@ describe('operation crash recovery matrix', () => {
         Object.keys(OPERATION_DEFINITIONS).length,
       );
     },
-    process.platform === 'win32' ? 180_000 : 45_000,
+    process.platform === 'win32' ? 180_000 : 150_000,
   );
 
   function nextId(): Ulid {

@@ -187,9 +187,10 @@ describe('structured Vitest behavior evidence', () => {
           before,
           after: await captureVitestIdentity(root, nestedScenario),
         });
-        expect(assessment.assessment, JSON.stringify(assessment)).toBe(
-          phase === 'red' ? 'assertion_failure' : 'passed',
-        );
+        expect(
+          assessment.assessment,
+          JSON.stringify({ assessment, result }),
+        ).toBe(phase === 'red' ? 'assertion_failure' : 'passed');
       }
     },
     30000,
