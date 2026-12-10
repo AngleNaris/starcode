@@ -76,7 +76,7 @@ describe('claim contract', () => {
         scope,
         scopeDigest: digestCanonicalJson(scope),
       }),
-    ).toThrow(/MANCODE_PRIVACY_BLOCKED/);
+    ).toThrow(/STARCODE_PRIVACY_BLOCKED/);
   });
 
   it('accepts only repository-relative claim path globs', () => {

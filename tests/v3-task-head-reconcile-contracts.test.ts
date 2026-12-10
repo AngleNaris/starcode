@@ -38,7 +38,7 @@ describe('V3 explicit task-head reconcile', () => {
     crashRoots = [];
     root = path.join(
       tmpdir(),
-      `mancode-v3-reconcile-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-reconcile-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await execFile('git', ['init'], { cwd: root });
@@ -54,7 +54,12 @@ describe('V3 explicit task-head reconcile', () => {
   afterEach(async () => {
     await Promise.all(
       [root, ...crashRoots].map((target) =>
-        rm(target, { recursive: true, force: true }),
+        rm(target, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        }),
       ),
     );
   });
@@ -64,7 +69,7 @@ describe('V3 explicit task-head reconcile', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Adopt a newer task aggregate from Git.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: actors.sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -98,7 +103,7 @@ describe('V3 explicit task-head reconcile', () => {
         operationId: id(12),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_GIT_SOURCE_CONFIRMATION_REQUIRED');
+    ).rejects.toThrow('STARCODE_GIT_SOURCE_CONFIRMATION_REQUIRED');
 
     await expect(
       reconcileV3TaskHead({
@@ -110,7 +115,7 @@ describe('V3 explicit task-head reconcile', () => {
         operationId: id(13),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_TASK_UNAVAILABLE');
+    ).rejects.toThrow('STARCODE_TASK_UNAVAILABLE');
     await commitTaskAuthority(root, original.location.taskRoot, 'adopt task');
 
     const preview = await previewV3TaskHeadReconcile({
@@ -175,7 +180,7 @@ describe('V3 explicit task-head reconcile', () => {
       fixture,
     ] of OPERATION_CRASH_FIXTURES.task_head_reconcile.entries()) {
       const caseRoot = await mkdtemp(
-        path.join(tmpdir(), `mancode-v3-reconcile-crash-${index}-`),
+        path.join(tmpdir(), `starcode-v3-reconcile-crash-${index}-`),
       );
       crashRoots.push(caseRoot);
       await initializeGitFixture(caseRoot);
@@ -183,7 +188,7 @@ describe('V3 explicit task-head reconcile', () => {
       const workflow = await createV3Workflow({
         projectRoot: caseRoot,
         task: 'Recover an explicit Git-sourced task-head adoption.',
-        workflowMode: 'manteam',
+        workflowMode: 'starteam',
         sessionId: actors.sessionId,
         client: 'vitest',
         sharedPrivacyConfirmed: true,
@@ -229,7 +234,7 @@ describe('V3 explicit task-head reconcile', () => {
             now: NOW,
           }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       const recovered = await executeOperationRecovery({
         projectRoot: caseRoot,

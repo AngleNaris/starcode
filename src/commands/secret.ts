@@ -128,9 +128,9 @@ export function registerSecretCommands(program: Command): void {
       'after',
       `
 Agent usage:
-  mancode secret list --json            project aliases
-  mancode secret action list --json     approved inputs
-  mancode secret run <action> --input <file> --json
+  starcode secret list --json            project aliases
+  starcode secret action list --json     approved inputs
+  starcode secret run <action> --input <file> --json
                                         submit structured secret references only this way
 Only the operator runs \`secret set\` and \`secret action approve\`, in an independent
 local terminal; agents only list and run. If a needed secret or action is missing,

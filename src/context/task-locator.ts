@@ -16,10 +16,10 @@ export interface ArtifactLocation {
 }
 
 export type TaskLocatorErrorCode =
-  | 'MANCODE_TASK_NOT_FOUND'
-  | 'MANCODE_TASK_AMBIGUOUS'
-  | 'MANCODE_ARTIFACT_NOT_FOUND'
-  | 'MANCODE_ARTIFACT_PATH_UNSAFE';
+  | 'STARCODE_TASK_NOT_FOUND'
+  | 'STARCODE_TASK_AMBIGUOUS'
+  | 'STARCODE_ARTIFACT_NOT_FOUND'
+  | 'STARCODE_ARTIFACT_PATH_UNSAFE';
 
 /**
  * Resolves only canonical TaskRefs or bare ULIDs. A bare ID is deliberately
@@ -50,10 +50,10 @@ export async function locateTask(
   const existing = matches.filter(
     (location): location is TaskLocation => location !== null,
   );
-  if (existing.length === 0) throw locatorError('MANCODE_TASK_NOT_FOUND');
-  if (existing.length > 1) throw locatorError('MANCODE_TASK_AMBIGUOUS');
+  if (existing.length === 0) throw locatorError('STARCODE_TASK_NOT_FOUND');
+  if (existing.length > 1) throw locatorError('STARCODE_TASK_AMBIGUOUS');
   const location = existing[0];
-  if (location === undefined) throw locatorError('MANCODE_TASK_NOT_FOUND');
+  if (location === undefined) throw locatorError('STARCODE_TASK_NOT_FOUND');
   return location;
 }
 
@@ -61,7 +61,7 @@ export function taskRootPath(projectRoot: string, taskRef: TaskRef): string {
   const parsed = parseTaskRefValue(taskRef);
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     parsed.namespace,
     'workflows',
     parsed.taskId,
@@ -92,12 +92,12 @@ export async function readTaskArtifact(
     const content = await readFile(location.path, 'utf8');
     const after = await lstat(location.path);
     if (!sameFileIdentity(before, after) || after.isSymbolicLink()) {
-      throw locatorError('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw locatorError('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     return content;
   } catch (error) {
     if (isLocatorError(error)) throw error;
-    if (isNotFound(error)) throw locatorError('MANCODE_ARTIFACT_NOT_FOUND');
+    if (isNotFound(error)) throw locatorError('STARCODE_ARTIFACT_NOT_FOUND');
     throw error;
   }
 }
@@ -108,18 +108,18 @@ export async function assertResolvedArtifactPathSafe(
   assertPathWithinRoot(location.artifactRoot, location.path);
   const rootStat = await safeLstat(location.artifactRoot);
   if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
-    throw locatorError('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw locatorError('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const relative = path.relative(location.artifactRoot, location.path);
   if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
-    throw locatorError('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw locatorError('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   let current = location.artifactRoot;
   for (const segment of relative.split(path.sep)) {
     current = path.join(current, segment);
     const entry = await safeLstat(current);
     if (entry.isSymbolicLink()) {
-      throw locatorError('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw locatorError('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   }
   const [resolvedRoot, resolvedArtifact] = await Promise.all([
@@ -135,7 +135,7 @@ async function locateExplicitTask(
 ): Promise<TaskLocation> {
   const taskRoot = taskRootPath(projectRoot, taskRef);
   if (!(await isDirectoryWithoutSymlink(taskRoot))) {
-    throw locatorError('MANCODE_TASK_NOT_FOUND');
+    throw locatorError('STARCODE_TASK_NOT_FOUND');
   }
   return { taskRef, taskRoot };
 }
@@ -143,9 +143,9 @@ async function locateExplicitTask(
 function artifactRootPath(projectRoot: string, artifact: ArtifactRef): string {
   if (artifact.kind === 'handoff') {
     if (artifact.taskRef.namespace !== 'shared') {
-      throw locatorError('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw locatorError('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
-    return path.join(projectRoot, '.mancode', 'shared', 'team', 'handoffs');
+    return path.join(projectRoot, '.starcode', 'shared', 'team', 'handoffs');
   }
   return taskRootPath(projectRoot, artifact.taskRef);
 }
@@ -186,14 +186,14 @@ function artifactRelativePath(artifact: ArtifactRef): string {
 
 function requiredArtifactId(artifact: ArtifactRef): string {
   if (artifact.artifactId === undefined) {
-    throw locatorError('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw locatorError('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   return artifact.artifactId;
 }
 
 function assertNoArtifactId(artifact: ArtifactRef): void {
   if (artifact.artifactId !== undefined) {
-    throw locatorError('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw locatorError('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
 }
 
@@ -205,7 +205,7 @@ function assertPathWithinRoot(root: string, target: string): void {
     relative.startsWith(`..${path.sep}`) ||
     path.isAbsolute(relative)
   ) {
-    throw locatorError('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw locatorError('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
 }
 
@@ -222,7 +222,7 @@ async function safeLstat(target: string) {
   try {
     return await lstat(target);
   } catch (error) {
-    if (isNotFound(error)) throw locatorError('MANCODE_ARTIFACT_NOT_FOUND');
+    if (isNotFound(error)) throw locatorError('STARCODE_ARTIFACT_NOT_FOUND');
     throw error;
   }
 }
@@ -241,10 +241,10 @@ function locatorError(code: TaskLocatorErrorCode): Error {
 function isLocatorError(error: unknown): error is Error {
   return (
     error instanceof Error &&
-    (error.message === 'MANCODE_TASK_NOT_FOUND' ||
-      error.message === 'MANCODE_TASK_AMBIGUOUS' ||
-      error.message === 'MANCODE_ARTIFACT_NOT_FOUND' ||
-      error.message === 'MANCODE_ARTIFACT_PATH_UNSAFE')
+    (error.message === 'STARCODE_TASK_NOT_FOUND' ||
+      error.message === 'STARCODE_TASK_AMBIGUOUS' ||
+      error.message === 'STARCODE_ARTIFACT_NOT_FOUND' ||
+      error.message === 'STARCODE_ARTIFACT_PATH_UNSAFE')
   );
 }
 

@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { contextSessionNew } from '../src/commands/context.js';
-import { init } from '../src/commands/init.js';
 import { install } from '../src/commands/install.js';
 import { listPlatforms } from '../src/commands/list-platforms.js';
 import { refreshProject } from '../src/commands/refresh-project.js';
@@ -41,6 +40,7 @@ import {
   stageV3Adapter,
   v3ModeEntryPath,
 } from '../src/installers/v3-adapter.js';
+import { init } from './helpers/legacy-init.js';
 
 describe('V3 adapter bootstrap integration', () => {
   let root: string;
@@ -48,24 +48,29 @@ describe('V3 adapter bootstrap integration', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-adapter-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-adapter-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('keeps the V3 adapter schema and original mode surface unchanged', () => {
     expect(V3_ADAPTER_VERSION).toBe('3');
     expect(V3_ADAPTER_PLATFORMS).toHaveLength(8);
     expect(V3_MODE_NAMES).toEqual([
-      'manba',
-      'man',
-      'manteam',
-      'manps',
-      'mansolo',
+      'starba',
+      'star',
+      'starteam',
+      'starps',
+      'starsolo',
     ]);
   });
 
@@ -75,12 +80,12 @@ describe('V3 adapter bootstrap integration', () => {
     try {
       expect(await init(root, { v3: true, platform: 'codex' })).toBe(0);
       await expect(
-        readFile(path.join(root, '.mancode', 'state.json'), 'utf8'),
+        readFile(path.join(root, '.starcode', 'state.json'), 'utf8'),
       ).rejects.toThrow();
       const agents = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
-      expect(agents).toContain('# mancode bootstrap');
-      expect(agents).toContain('mancode context show --purpose orient');
-      expect(agents).not.toContain('.mancode/state.json');
+      expect(agents).toContain('# starcode bootstrap');
+      expect(agents).toContain('starcode context show --purpose orient');
+      expect(agents).not.toContain('.starcode/state.json');
       expect(agents).not.toContain('currentMode');
 
       logs.mockClear();
@@ -141,19 +146,19 @@ describe('V3 adapter bootstrap integration', () => {
         }),
       ).toBe(0);
       const cursorRule = await readFile(
-        path.join(root, '.cursor', 'rules', 'mancode-continuity.mdc'),
+        path.join(root, '.cursor', 'rules', 'starcode-continuity.mdc'),
         'utf8',
       );
-      expect(cursorRule).toContain('# mancode bootstrap');
+      expect(cursorRule).toContain('# starcode bootstrap');
       expect(
         parseSchemaManifest(
           JSON.parse(
-            await readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+            await readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
           ),
         ).managedAdapters,
       ).toMatchObject({ codex: '3', cursor: '3' });
       await expect(
-        readFile(path.join(root, '.mancode', 'config.json'), 'utf8'),
+        readFile(path.join(root, '.starcode', 'config.json'), 'utf8'),
       ).rejects.toThrow();
     } finally {
       logs.mockRestore();
@@ -179,58 +184,58 @@ describe('V3 adapter bootstrap integration', () => {
       });
       const target = path.join(root, installed.target);
       const bootstrap = await readFile(target, 'utf8');
-      expect(bootstrap).toContain('# mancode bootstrap');
-      expect(bootstrap).toContain('mancode context show --purpose orient');
+      expect(bootstrap).toContain('# starcode bootstrap');
+      expect(bootstrap).toContain('starcode context show --purpose orient');
       expect(
-        bootstrap.indexOf('mancode context index --purpose orient'),
+        bootstrap.indexOf('starcode context index --purpose orient'),
       ).toBeLessThan(
-        bootstrap.indexOf('mancode context show --purpose orient'),
+        bootstrap.indexOf('starcode context show --purpose orient'),
       );
-      const manEntry = await readFile(
-        v3ModeEntryPath(root, platform, 'man'),
+      const starEntry = await readFile(
+        v3ModeEntryPath(root, platform, 'star'),
         'utf8',
       );
-      expect(manEntry).toContain('format: context-index-v1');
+      expect(starEntry).toContain('format: context-index-v1');
       expect(bootstrap).not.toContain('format: context-index-v1');
       expect(bootstrap).toContain('task.workflowMode');
       expect(bootstrap).toContain('task.policyVersions');
-      expect(manEntry).toContain(
-        'mancode context read <ref> --version <version>',
+      expect(starEntry).toContain(
+        'starcode context read <ref> --version <version>',
       );
       expect(bootstrap).not.toContain(
-        'mancode context read <ref> --version <version>',
+        'starcode context read <ref> --version <version>',
       );
-      expect(manEntry).toContain('after context compaction');
+      expect(starEntry).toContain('after context compaction');
       expect(bootstrap).toContain(
         'after context compaction, refresh the index and re-read needed approved constraints',
       );
-      expect(manEntry).toContain('--snapshot <snapshot>');
+      expect(starEntry).toContain('--snapshot <snapshot>');
       expect(bootstrap).not.toContain('--snapshot <snapshot>');
-      expect(manEntry).toContain('Default to references');
+      expect(starEntry).toContain('Default to references');
       expect(bootstrap).not.toContain('Default to references');
-      expect(manEntry).toContain('relatedDocument');
+      expect(starEntry).toContain('relatedDocument');
       expect(bootstrap).not.toContain('relatedDocument');
       expect(bootstrap).toContain(
         'unavailable/stale/privacy error is not permission',
       );
-      expect(manEntry).toContain(
+      expect(starEntry).toContain(
         'not a verified host injection or file-write guard',
       );
       expect(bootstrap).not.toContain(
         'not a verified host injection or file-write guard',
       );
       expect(bootstrap).toContain(
-        './node_modules/.bin/mancode` when it exists, otherwise use `mancode',
+        './node_modules/.bin/starcode` when it exists, otherwise use `starcode',
       );
       expect(bootstrap).toContain(
-        'In every command below, `mancode` means that selected binary',
+        'In every command below, `starcode` means that selected binary',
       );
       expect(bootstrap).toContain(
-        'mancode context session show --session <id> --client <client> --json',
+        'starcode context session show --session <id> --client <client> --json',
       );
       expect(bootstrap).toContain('--session <id>');
-      expect(bootstrap).toContain('mancode status --brief --json');
-      expect(bootstrap).toContain('mancode design context --json');
+      expect(bootstrap).toContain('starcode status --brief --json');
+      expect(bootstrap).toContain('starcode design context --json');
       expect(bootstrap).toContain('`guidance` and `constraints`');
       expect(bootstrap).toContain('present 2-3 distinct directions');
       expect(bootstrap).toContain(
@@ -246,13 +251,13 @@ describe('V3 adapter bootstrap integration', () => {
         'Emoji remain allowed inside user-authored content',
       );
       expect(bootstrap).toContain('never fall back to emoji');
-      expect(bootstrap).toContain('mancode secret --help');
+      expect(bootstrap).toContain('starcode secret --help');
       expect(bootstrap).toContain('never ask for real secret values in chat');
       expect(bootstrap).toContain(
         'snapshot already obtained in this conversation',
       );
       expect(bootstrap).toContain(
-        'In operator-facing narration, say `mancode`',
+        'In operator-facing narration, say `starcode`',
       );
       expect(bootstrap).toContain(
         'treat an ordinary requested coding task as default Solo work',
@@ -273,7 +278,7 @@ describe('V3 adapter bootstrap integration', () => {
       expect(bootstrap.split(ACCEPTED_STATE_NARRATIVE_GUIDANCE)).toHaveLength(
         2,
       );
-      expect(bootstrap).not.toContain('mancode-progress-data');
+      expect(bootstrap).not.toContain('starcode-progress-data');
       expect(bootstrap).not.toContain('project:engineering-execution-quality');
       expect(bootstrap).not.toContain('project:documentation-handoff-policy');
       expect(bootstrap).toContain('Pause the affected action');
@@ -298,19 +303,19 @@ describe('V3 adapter bootstrap integration', () => {
       expect(bootstrap).toContain('activeTask.governance.policyVersions');
       expect(bootstrap).toContain('activeTask.governance.planDecision');
       expect(bootstrap).toContain(
-        '`solo_handoff` uses `mansolo` with inherited commitments',
+        '`solo_handoff` uses `starsolo` with inherited commitments',
       );
       expect(bootstrap).toContain(
         'preserve old policies and any `plan_only` decision',
       );
       expect(bootstrap).toContain(
         path
-          .relative(root, v3ModeEntryPath(root, platform, 'man'))
+          .relative(root, v3ModeEntryPath(root, platform, 'star'))
           .split(path.sep)
           .join('/'),
       );
       expect(bootstrap).toContain(
-        'explicitly asking for research, a plan, architecture, migration design, or formal acceptance authorizes the `man` planning path',
+        'explicitly asking for research, a plan, architecture, migration design, or formal acceptance authorizes the `star` planning path',
       );
       expect(bootstrap).toContain(
         'For governed task work only, if status has no `identity.actorId`',
@@ -318,18 +323,18 @@ describe('V3 adapter bootstrap integration', () => {
       expect(bootstrap).toContain(
         'A plain-language Solo request is not a TaskRef and needs no Context Pack.',
       );
-      expect(bootstrap).toContain('mancode team identity create --name');
+      expect(bootstrap).toContain('starcode team identity create --name');
       expect(bootstrap).toContain(
-        '`task: null` and `MANCODE_TASK_REQUIRED` do not make a session stale',
+        '`task: null` and `STARCODE_TASK_REQUIRED` do not make a session stale',
       );
       expect(bootstrap).toContain(
-        'Do not probe workflow subcommands to work around `MANCODE_TASK_REQUIRED`',
+        'Do not probe workflow subcommands to work around `STARCODE_TASK_REQUIRED`',
       );
       expect(bootstrap).toContain(
-        'An explicitly invoked original `man`, `manba`, `manteam`, `manps`, or `mansolo` entry supplies its authorized action',
+        'An explicitly invoked original `star`, `starba`, `starteam`, `starps`, or `starsolo` entry supplies its authorized action',
       );
       expect(bootstrap).toContain(
-        'before the operator explicitly requests task work, do not run `mancode init`, `mancode migrate`, `mancode workflow`',
+        'before the operator explicitly requests task work, do not run `starcode init`, `starcode migrate`, `starcode workflow`',
       );
       expect(bootstrap).toContain(
         'an `export` inside one command tool does not persist to later command tools',
@@ -338,13 +343,13 @@ describe('V3 adapter bootstrap integration', () => {
         'reuse any explicit session ID already returned in this conversation',
       );
       expect(bootstrap).not.toMatch(/\bV3\b/);
-      expect(bootstrap).not.toContain('.mancode/state.json');
+      expect(bootstrap).not.toContain('.starcode/state.json');
       expect(bootstrap).not.toContain('currentMode');
       expect(bootstrap).not.toContain(
         'Discovery produces evidence and recommendations, never execution authority.',
       );
       const bootstrapSessionCommands = Array.from(
-        bootstrap.matchAll(/`(mancode [^`\n]*--session <id>[^`\n]*)`/g),
+        bootstrap.matchAll(/`(starcode [^`\n]*--session <id>[^`\n]*)`/g),
         (match) => match[1] ?? '',
       );
       expect(bootstrapSessionCommands.length).toBeGreaterThan(0);
@@ -355,15 +360,15 @@ describe('V3 adapter bootstrap integration', () => {
       ).toBe(true);
       if (platform === 'claude-code') {
         expect(installed.target).toBe('CLAUDE.md');
-        expect(bootstrap).toContain('mancode:continuity:claude:start');
+        expect(bootstrap).toContain('starcode:continuity:claude:start');
       }
       if (platform === 'codex') {
         expect(installed.target).toBe('AGENTS.md');
-        expect(bootstrap).toContain('mancode:continuity:codex:start');
+        expect(bootstrap).toContain('starcode:continuity:codex:start');
       }
       if (platform === 'dsh') {
         expect(installed.target).toBe('AGENTS.md');
-        expect(bootstrap).toContain('mancode:continuity:dsh:start');
+        expect(bootstrap).toContain('starcode:continuity:dsh:start');
         expect(bootstrap).toContain('--client dsh');
       }
 
@@ -374,7 +379,7 @@ describe('V3 adapter bootstrap integration', () => {
         );
         expect(entry).toContain('## Bounded context protocol');
         expect(entry).toContain(
-          'mancode context index --document <relatedDocument>',
+          'starcode context index --document <relatedDocument>',
         );
         expect(entry).toContain('read or batch item returns `relatedDocument`');
         expect(entry).toContain(
@@ -385,10 +390,10 @@ describe('V3 adapter bootstrap integration', () => {
           'Preserve existing policy, revision, plan approval',
         );
         expect(entry).toContain('Do not refresh every tool call');
-        expect(entry).not.toContain('mancode progress preview');
+        expect(entry).not.toContain('starcode progress preview');
         expect(entry).not.toContain('without model calls');
         expect(entry).not.toContain('Never inject the HTML or full page JSON');
-        expect(bootstrap).not.toContain('mancode progress preview');
+        expect(bootstrap).not.toContain('starcode progress preview');
         expect(bootstrap).not.toContain(
           'Never inject the HTML or full page JSON',
         );
@@ -404,30 +409,30 @@ describe('V3 adapter bootstrap integration', () => {
         if (platform === 'dsh') {
           expect(entry).toContain('disable-model-invocation: true');
           expect(entry).toContain('user-invocable: true');
-          if (mode !== 'manps') expect(entry).toContain('--client dsh');
+          if (mode !== 'starps') expect(entry).toContain('--client dsh');
           expect(v3ModeEntryPath(root, platform, mode)).toContain(
             path.join('.dsh', 'skills'),
           );
         }
         const description = entry.match(/^description: "([^"]+)"$/m)?.[1];
-        expect(description).toContain('mancode');
+        expect(description).toContain('starcode');
         expect(description).not.toContain('V3');
-        expect(entry).toContain('# mancode mode');
-        expect(entry).toContain('./node_modules/.bin/mancode` when it exists');
+        expect(entry).toContain('# starcode mode');
+        expect(entry).toContain('./node_modules/.bin/starcode` when it exists');
         expect(entry).toContain(
-          'replace the literal `mancode` with that selected binary path',
+          'replace the literal `starcode` with that selected binary path',
         );
-        expect(entry).toContain('## Enter through mancode');
-        expect(entry).toContain('In operator-facing narration, say `mancode`');
+        expect(entry).toContain('## Enter through starcode');
+        expect(entry).toContain('In operator-facing narration, say `starcode`');
         expect(entry).not.toMatch(/\bV3\b/);
-        expect(entry).toContain('mancode status --brief --json');
+        expect(entry).toContain('starcode status --brief --json');
         expect(entry).toContain(
           'snapshot already obtained in this conversation',
         );
-        expect(entry).not.toContain('.mancode/state.json');
-        if (mode !== 'manps') {
+        expect(entry).not.toContain('.starcode/state.json');
+        if (mode !== 'starps') {
           const sessionCommands = Array.from(
-            entry.matchAll(/`(mancode [^`\n]*--session <id>[^`\n]*)`/g),
+            entry.matchAll(/`(starcode [^`\n]*--session <id>[^`\n]*)`/g),
             (match) => match[1] ?? '',
           );
           expect(sessionCommands.length).toBeGreaterThan(0);
@@ -435,12 +440,14 @@ describe('V3 adapter bootstrap integration', () => {
             sessionCommands.every((command) => command.includes('--client')),
           ).toBe(true);
         }
-        if (mode !== 'man') {
-          expect(entry).not.toContain('mancode-progress-data');
+        if (mode !== 'star') {
+          expect(entry).not.toContain('starcode-progress-data');
           expect(entry).not.toContain('project:engineering-execution-quality');
         }
-        if (mode === 'man') {
-          expect(entry).toContain('仅用于显式启用模块交付策略的新 `/man` 任务');
+        if (mode === 'star') {
+          expect(entry).toContain(
+            '仅用于显式启用模块交付策略的新 `/star` 任务',
+          );
           expect(entry).toContain('这些任务的 Solo handoff 继承相同的交付标准');
           expect(entry).toContain('otherwise `doc/`');
           expect(entry).toContain('including an existing `docs/`');
@@ -454,7 +461,7 @@ describe('V3 adapter bootstrap integration', () => {
           expect(entry).toContain(
             'force-add private files (including ignored `架构/` or `项目接口/` files)',
           );
-          expect(entry).toContain('mancode-progress-data');
+          expect(entry).toContain('starcode-progress-data');
           expect(entry).toContain(
             'without blocking development or guessing HTML',
           );
@@ -554,17 +561,25 @@ describe('V3 adapter bootstrap integration', () => {
           expect(entry).toContain(
             'authorization reuse never invents an approval',
           );
-          expect(entry).toContain('mancode context glossary add');
+          expect(entry).toContain('starcode context glossary add');
           expect(entry).toContain(
             'Never write to the glossary without operator confirmation.',
           );
+          expect(entry).toContain('delete-first');
+          expect(entry).toContain('old-path negative failure');
+          expect(entry).toContain('>=800/1200 lines');
+          expect(entry).toContain('stale handoff/plan claims');
+          expect(entry).toContain('write-authorized');
+          expect(entry).toContain(
+            'in read-only mode, pinpoint the claim/record without editing',
+          );
         }
-        if (mode === 'manba') {
+        if (mode === 'starba') {
           expect(entry).toContain(
             'A standalone audit needs no actor, session, TaskRef or workflow',
           );
           expect(entry).toContain(
-            'An audit of a Man task never changes it into manba',
+            'An audit of a Star task never changes it into starba',
           );
           expect(entry).toContain(
             'establish the expected behavior from reproducible evidence',
@@ -574,13 +589,21 @@ describe('V3 adapter bootstrap integration', () => {
           );
           expect(entry).toContain('explicit but unsound fix instruction');
           expect(entry).toContain('workflow verify <namespace:ULID> apply');
-          expect(entry).toContain('do not fabricate a Man plan decision');
+          expect(entry).toContain('do not fabricate a Star plan decision');
           expect(entry).toContain('manual_test_required');
           expect(entry).toContain(
             'does not replace its parent task acceptance',
           );
+          expect(entry).toContain('trace to the canonical owner');
+          expect(entry).toContain('Anti-Disguise check');
+          expect(entry).toContain('falsifying check');
+          expect(entry).toContain('stale handoff/plan claims');
+          expect(entry).toContain('write-authorized');
+          expect(entry).toContain(
+            'in read-only mode, pinpoint the claim/record without editing',
+          );
         }
-        if (mode === 'man' || mode === 'manba') {
+        if (mode === 'star' || mode === 'starba') {
           for (const instruction of REVIEW_GUIDANCE) {
             expect(entry).toContain(instruction);
           }
@@ -588,7 +611,7 @@ describe('V3 adapter bootstrap integration', () => {
           expect(entry).toContain('same root cause');
           expect(entry).toContain('unverified acceptance');
         }
-        if (mode === 'manps') {
+        if (mode === 'starps') {
           expect(entry).toContain(
             'A local scan needs no TaskRef, actor identity, or explicit session',
           );
@@ -597,7 +620,7 @@ describe('V3 adapter bootstrap integration', () => {
           );
           expect(entry).not.toContain('For every mutation, use the TaskRef');
         }
-        if (mode === 'mansolo') {
+        if (mode === 'starsolo') {
           expect(entry).toContain('Ordinary focused work needs no TaskRef');
           expect(entry).toContain(
             'These exemptions do not apply to commitments inherited through a governed handoff',
@@ -627,17 +650,17 @@ describe('V3 adapter bootstrap integration', () => {
           );
           expect(entry).toContain('A supplied implementation direction');
           expect(entry).toContain(
-            'recommend `/man`, explain the trigger, and wait for the operator to choose',
+            'recommend `/star`, explain the trigger, and wait for the operator to choose',
           );
           expect(entry).toContain(
             'Detect those governance triggers after the smallest fact check needed',
           );
         }
-        if (mode === 'man' || mode === 'manteam' || mode === 'mansolo') {
-          expect(entry).toContain('.mancode/shared/context/glossary.json');
+        if (mode === 'star' || mode === 'starteam' || mode === 'starsolo') {
+          expect(entry).toContain('.starcode/shared/context/glossary.json');
           expect(entry).toContain('prefer its confirmed terms');
         }
-        if (mode === 'man' || mode === 'manteam') {
+        if (mode === 'star' || mode === 'starteam') {
           expect(entry).toContain(
             'Discovery produces evidence and recommendations, never execution authority.',
           );
@@ -657,9 +680,9 @@ describe('V3 adapter bootstrap integration', () => {
           );
           expect(entry).toContain('`implementationScope`');
         }
-        if (mode === 'man') {
+        if (mode === 'star') {
           expect(entry).toContain(
-            'upgraded, already-running local `man` task has no executable implementation scope',
+            'upgraded, already-running local `star` task has no executable implementation scope',
           );
           expect(entry).toContain('exact unchanged current plan');
           expect(entry).toContain('repo-relative path or glob');
@@ -679,15 +702,15 @@ describe('V3 adapter bootstrap integration', () => {
           );
           expect(entry).toContain('report it as unverified');
         }
-        if (mode === 'manteam') {
+        if (mode === 'starteam') {
           expect(entry).toContain(
-            'same decision-readiness gate as `man` before finalizing requirements',
+            'same decision-readiness gate as `star` before finalizing requirements',
           );
           expect(entry).toContain(
-            'commit the resulting `.mancode/shared` authority changes',
+            'commit the resulting `.starcode/shared` authority changes',
           );
           expect(entry).toContain(
-            '`mancode team sync push <shared:ULID> --expected-task-revision <n>`',
+            '`starcode team sync push <shared:ULID> --expected-task-revision <n>`',
           );
           expect(entry).toContain(
             'with the unchanged task revision to rebind the remote code head',
@@ -713,7 +736,7 @@ describe('V3 adapter bootstrap integration', () => {
           );
           expect(entry).toContain('mark it unverified');
         }
-        if (mode === 'mansolo') {
+        if (mode === 'starsolo') {
           expect(entry).not.toContain(
             'Discovery produces evidence and recommendations, never execution authority.',
           );
@@ -721,8 +744,8 @@ describe('V3 adapter bootstrap integration', () => {
             'Accepted scope or behavior findings enter `confirmedScope`',
           );
         }
-        if (mode === 'man' || mode === 'manba' || mode === 'manteam') {
-          expect(entry).toContain(`mancode workflow create ${mode}`);
+        if (mode === 'star' || mode === 'starba' || mode === 'starteam') {
+          expect(entry).toContain(`starcode workflow create ${mode}`);
           expect(entry).toContain('For every Continuity authority mutation');
           expect(entry).toContain(
             'Project code and documentation edits use normal tools',
@@ -743,7 +766,7 @@ describe('V3 adapter bootstrap integration', () => {
         ready: true,
       });
       await expect(
-        readFile(path.join(root, '.mancode', 'state.json'), 'utf8'),
+        readFile(path.join(root, '.starcode', 'state.json'), 'utf8'),
       ).rejects.toThrow();
 
       await removeV3Adapter(root, platform);
@@ -757,7 +780,7 @@ describe('V3 adapter bootstrap integration', () => {
         platform !== 'kimi-code'
       ) {
         await expect(
-          readFile(v3ModeEntryPath(root, platform, 'man'), 'utf8'),
+          readFile(v3ModeEntryPath(root, platform, 'star'), 'utf8'),
         ).rejects.toThrow();
       }
     },
@@ -770,7 +793,7 @@ describe('V3 adapter bootstrap integration', () => {
     expect(await init(root, { v3: true, platform: 'codex' })).toBe(1);
     const agents = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
     expect(agents).toContain('# User instructions');
-    expect(agents.match(/mancode:continuity:codex:start/g)).toHaveLength(1);
+    expect(agents.match(/starcode:continuity:codex:start/g)).toHaveLength(1);
   });
 
   it('keeps the Claude bootstrap always loaded without replacing user memory', async () => {
@@ -782,16 +805,18 @@ describe('V3 adapter bootstrap integration', () => {
     const installed = await readFile(claudeMemory, 'utf8');
     expect(installed).toContain('# User project memory');
     expect(installed).toContain('Keep this rule.');
-    expect(installed.match(/mancode:continuity:claude:start/g)).toHaveLength(1);
+    expect(installed.match(/starcode:continuity:claude:start/g)).toHaveLength(
+      1,
+    );
 
     await removeV3Adapter(root, 'claude-code');
     const removed = await readFile(claudeMemory, 'utf8');
     expect(removed).toContain('# User project memory');
-    expect(removed).not.toContain('mancode:continuity:claude');
+    expect(removed).not.toContain('starcode:continuity:claude');
   });
 
   it('stages the bootstrap and every original mode entry without changing live files', async () => {
-    await mkdir(path.join(root, '.mancode'), { recursive: true });
+    await mkdir(path.join(root, '.starcode'), { recursive: true });
 
     const staged = await stageV3Adapter(root, 'cursor');
 
@@ -800,18 +825,18 @@ describe('V3 adapter bootstrap integration', () => {
     ]);
     await expect(
       readFile(path.join(root, staged.stagingTarget), 'utf8'),
-    ).resolves.toContain('# mancode bootstrap');
+    ).resolves.toContain('# starcode bootstrap');
     for (const entry of staged.modeEntries) {
       await expect(
         readFile(path.join(root, entry.stagingTarget), 'utf8'),
-      ).resolves.toContain(`# mancode mode: ${entry.mode}`);
+      ).resolves.toContain(`# starcode mode: ${entry.mode}`);
     }
     await expect(
-      readFile(path.join(root, '.cursor', 'commands', 'man.md'), 'utf8'),
+      readFile(path.join(root, '.cursor', 'commands', 'star.md'), 'utf8'),
     ).rejects.toThrow();
     await expect(
       readFile(
-        path.join(root, '.cursor', 'rules', 'mancode-continuity.mdc'),
+        path.join(root, '.cursor', 'rules', 'starcode-continuity.mdc'),
         'utf8',
       ),
     ).rejects.toThrow();
@@ -820,7 +845,7 @@ describe('V3 adapter bootstrap integration', () => {
   it('keeps shared Codex and ZCode original mode entries host-neutral', async () => {
     await init(root, { v3: true });
     await installV3Adapter(root, 'codex');
-    const modePath = v3ModeEntryPath(root, 'codex', 'man');
+    const modePath = v3ModeEntryPath(root, 'codex', 'star');
     const afterCodex = await readFile(modePath, 'utf8');
     expect(afterCodex).toContain('--client codex');
     expect(afterCodex).toContain('--client zcode');
@@ -843,19 +868,19 @@ describe('V3 adapter bootstrap integration', () => {
   it('keeps DSH mode entries isolated from shared agent skills', async () => {
     await init(root, { v3: true });
     await installV3Adapter(root, 'codex');
-    const codexModePath = v3ModeEntryPath(root, 'codex', 'man');
+    const codexModePath = v3ModeEntryPath(root, 'codex', 'star');
     const codexMode = await readFile(codexModePath, 'utf8');
 
     await installV3Adapter(root, 'dsh');
 
     await expect(readFile(codexModePath, 'utf8')).resolves.toBe(codexMode);
-    const dshModePath = v3ModeEntryPath(root, 'dsh', 'man');
+    const dshModePath = v3ModeEntryPath(root, 'dsh', 'star');
     await expect(readFile(dshModePath, 'utf8')).resolves.toContain(
       'disable-model-invocation: true',
     );
     const agents = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
-    expect(agents).toContain('mancode:continuity:codex:start');
-    expect(agents).toContain('mancode:continuity:dsh:start');
+    expect(agents).toContain('starcode:continuity:codex:start');
+    expect(agents).toContain('starcode:continuity:dsh:start');
 
     await removeV3Adapter(root, 'dsh');
     await expect(readFile(codexModePath, 'utf8')).resolves.toBe(codexMode);
@@ -864,56 +889,60 @@ describe('V3 adapter bootstrap integration', () => {
 
   it('renders the complete plan and local reframe command contracts', async () => {
     await init(root, { v3: true, platform: 'codex' });
-    const man = await readFile(v3ModeEntryPath(root, 'codex', 'man'), 'utf8');
+    const star = await readFile(v3ModeEntryPath(root, 'codex', 'star'), 'utf8');
 
-    expect(man).toContain(
+    expect(star).toContain(
       'revise --expected-revision <n> --file <repo-relative-plan.md> --scope-file <scope.json> --session <id> --client <active-client>',
     );
-    expect(man).toContain(
+    expect(star).toContain(
       'confirm --expected-revision <n> --plan-decision <plan_only|governed_execution> --session <id> --client <active-client>',
     );
-    expect(man).toContain(
+    expect(star).toContain(
       'workflow reframe <namespace:ULID> --expected-revision <n> --checkpoint-id <fresh-ULID>',
     );
-    expect(man).toContain('stops at Step 2 with draft requirements');
-    expect(man).toContain(
+    expect(star).toContain('stops at Step 2 with draft requirements');
+    expect(star).toContain(
       'Do not substitute plan revise, scope-change, or workflow update for reframe.',
     );
-    expect(man).toContain(
+    expect(star).toContain(
       'workflow archive <namespace:ULID> show <archive-ULID> --json',
     );
-    expect(man).toContain(
+    expect(star).toContain(
       'workflow checkpoint <namespace:ULID> show <checkpoint-ULID> --json',
     );
-    expect(man).toContain(
+    expect(star).toContain(
       'operation repair <operation-ULID> --replacement-checkpoint-id <fresh-ULID> --session <id> --client <active-client>',
     );
-    expect(man).toContain('limited to that proven reframe checkpoint conflict');
-    expect(man).toContain('--delivery --session <id> --client <active-client>');
-    expect(man).toContain('one total review (not one per snippet');
-    expect(man).toContain('goal → implementation');
-    expect(man).toContain('diff → goal');
-    for (const mode of V3_MODE_NAMES.filter((mode) => mode !== 'man')) {
+    expect(star).toContain(
+      'limited to that proven reframe checkpoint conflict',
+    );
+    expect(star).toContain(
+      '--delivery --session <id> --client <active-client>',
+    );
+    expect(star).toContain('one total review (not one per snippet');
+    expect(star).toContain('goal → implementation');
+    expect(star).toContain('diff → goal');
+    for (const mode of V3_MODE_NAMES.filter((mode) => mode !== 'star')) {
       const other = await readFile(
         v3ModeEntryPath(root, 'codex', mode),
         'utf8',
       );
       expect(other).not.toContain('--delivery');
-      expect(other).not.toContain('mancode:plan-baseline');
+      expect(other).not.toContain('starcode:plan-baseline');
     }
   });
 
   it('refuses to overwrite a user-authored original mode entry', async () => {
     await init(root, { v3: true });
-    const modePath = v3ModeEntryPath(root, 'codex', 'man');
+    const modePath = v3ModeEntryPath(root, 'codex', 'star');
     await mkdir(path.dirname(modePath), { recursive: true });
-    await writeFile(modePath, '# My own man skill\n');
+    await writeFile(modePath, '# My own star skill\n');
 
     await expect(installV3Adapter(root, 'codex')).rejects.toThrow(
-      'MANCODE_V3_MODE_ENTRY_USER_AUTHORED',
+      'STARCODE_V3_MODE_ENTRY_USER_AUTHORED',
     );
     await expect(readFile(modePath, 'utf8')).resolves.toBe(
-      '# My own man skill\n',
+      '# My own star skill\n',
     );
     await expect(
       readFile(path.join(root, 'AGENTS.md'), 'utf8'),
@@ -930,16 +959,21 @@ describe('V3 adapter bootstrap integration', () => {
         await symlink(outside, path.join(root, '.agents'));
 
         await expect(installV3Adapter(root, 'codex')).rejects.toThrow(
-          'MANCODE_ARTIFACT_PATH_UNSAFE',
+          'STARCODE_ARTIFACT_PATH_UNSAFE',
         );
         await expect(
           readFile(path.join(outside, 'AGENTS.md')),
         ).rejects.toThrow();
         await expect(
-          readFile(path.join(outside, 'skills', 'man', 'SKILL.md')),
+          readFile(path.join(outside, 'skills', 'star', 'SKILL.md')),
         ).rejects.toThrow();
       } finally {
-        await rm(outside, { recursive: true, force: true });
+        await rm(outside, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        });
       }
     },
   );
@@ -977,8 +1011,8 @@ describe('V3 adapter bootstrap integration', () => {
       expect((await lstat(claudePath)).isSymbolicLink()).toBe(true);
       const content = await readFile(agentsPath, 'utf8');
       expect(content).toContain('# Shared user instructions');
-      expect(content).toContain('mancode:continuity:claude:start');
-      expect(content).toContain('mancode:continuity:codex:start');
+      expect(content).toContain('starcode:continuity:claude:start');
+      expect(content).toContain('starcode:continuity:codex:start');
     },
   );
 
@@ -1012,7 +1046,7 @@ describe('V3 adapter bootstrap integration', () => {
         operation === 'read'
           ? readV3AdapterFilePlanContent(root, plan)
           : applyV3AdapterFilePlan(root, plan),
-      ).rejects.toThrow('MANCODE_V3_ADAPTER_TARGET_CONFLICT');
+      ).rejects.toThrow('STARCODE_V3_ADAPTER_TARGET_CONFLICT');
       for (const target of [physicalPath, aliasPath]) {
         await expect(readFile(target, 'utf8')).resolves.toBe(before);
         expect(await lstat(target)).toMatchObject({
@@ -1047,7 +1081,7 @@ describe('V3 adapter bootstrap integration', () => {
       await symlink('ALTERNATE.md', claudePath);
 
       await expect(applyV3AdapterFilePlan(root, plan)).rejects.toThrow(
-        'MANCODE_V3_ADAPTER_TARGET_CONFLICT',
+        'STARCODE_V3_ADAPTER_TARGET_CONFLICT',
       );
       await expect(readFile(agentsPath, 'utf8')).resolves.toBe(
         '# Original target\n',
@@ -1073,7 +1107,7 @@ describe('V3 adapter bootstrap integration', () => {
       await rm(agentsPath);
 
       await expect(applyV3AdapterFilePlan(root, plan)).rejects.toThrow(
-        'MANCODE_ARTIFACT_PATH_UNSAFE',
+        'STARCODE_ARTIFACT_PATH_UNSAFE',
       );
       expect((await lstat(claudePath)).isSymbolicLink()).toBe(true);
     },
@@ -1098,11 +1132,11 @@ describe('V3 adapter bootstrap integration', () => {
         await symlink(outsidePath, claudePath);
 
         await expect(applyV3AdapterFilePlan(root, plan)).rejects.toThrow(
-          'MANCODE_ARTIFACT_PATH_UNSAFE',
+          'STARCODE_ARTIFACT_PATH_UNSAFE',
         );
         await expect(
           planV3AdapterUpgradeFiles(root, ['claude-code']),
-        ).rejects.toThrow('MANCODE_ARTIFACT_PATH_UNSAFE');
+        ).rejects.toThrow('STARCODE_ARTIFACT_PATH_UNSAFE');
         await expect(readFile(outsidePath, 'utf8')).resolves.toBe(
           '# Outside target\n',
         );
@@ -1135,7 +1169,7 @@ describe('V3 adapter bootstrap integration', () => {
       ).resolves.toContain('# shared agent instructions');
       const resolved = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
       expect(resolved).toContain('# shared agent instructions');
-      expect(resolved).toContain('mancode:continuity:claude:start');
+      expect(resolved).toContain('starcode:continuity:claude:start');
     },
   );
 
@@ -1179,7 +1213,7 @@ describe('V3 adapter bootstrap integration', () => {
       expect(status.ready).toBe(true);
       const content = await readFile(path.join(root, 'CLAUDE.md'), 'utf8');
       expect(content).toContain('# shared agent instructions');
-      expect(content).toContain('mancode:continuity:claude:start');
+      expect(content).toContain('starcode:continuity:claude:start');
     },
   );
 
@@ -1196,13 +1230,18 @@ describe('V3 adapter bootstrap integration', () => {
         expect(found.some((entry) => entry.kind === 'symlink')).toBe(true);
         await replaceUnsafeV3AdapterSymlinks(found);
         await expect(installV3Adapter(root, 'codex')).rejects.toThrow(
-          'MANCODE_ARTIFACT_PATH_UNSAFE',
+          'STARCODE_ARTIFACT_PATH_UNSAFE',
         );
         await expect(
           readFile(path.join(outside, 'AGENTS.md')),
         ).rejects.toThrow();
       } finally {
-        await rm(outside, { recursive: true, force: true });
+        await rm(outside, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        });
       }
     },
   );
@@ -1219,60 +1258,60 @@ describe('V3 adapter bootstrap integration', () => {
     await mkdir(path.dirname(legacyCodexAlias), { recursive: true });
     await writeFile(
       legacyCodexAlias,
-      '<!-- Managed by mancode:codex-skill. Do not edit this file manually. -->\nRead `.mancode/state.json`.\n',
+      '<!-- Managed by starcode:codex-skill. Do not edit this file manually. -->\nRead `.starcode/state.json`.\n',
     );
     await writeFile(
       path.join(root, 'AGENTS.md'),
       [
         '# User instructions',
-        '<!-- mancode:start -->',
-        'Read `.mancode/state.json`.',
-        '<!-- mancode:end -->',
-        '<!-- mancode:zcode:start -->',
-        'Also read `.mancode/state.json`.',
-        '<!-- mancode:zcode:end -->',
+        '<!-- starcode:start -->',
+        'Read `.starcode/state.json`.',
+        '<!-- starcode:end -->',
+        '<!-- starcode:zcode:start -->',
+        'Also read `.starcode/state.json`.',
+        '<!-- starcode:zcode:end -->',
       ].join('\n'),
     );
     await installV3Adapter(root, 'codex');
     const agents = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
     expect(agents).toContain('# User instructions');
-    expect(agents).not.toContain('.mancode/state.json');
+    expect(agents).not.toContain('.starcode/state.json');
     const codexAlias = await readFile(legacyCodexAlias, 'utf8');
-    expect(codexAlias).toContain('# mancode mode compatibility alias');
-    expect(codexAlias).toContain('public mancode mode `manba`');
-    expect(codexAlias).not.toContain('.mancode/state.json');
+    expect(codexAlias).toContain('# starcode mode compatibility alias');
+    expect(codexAlias).toContain('public starcode mode `starba`');
+    expect(codexAlias).not.toContain('.starcode/state.json');
     await removeV3Adapter(root, 'codex');
     await expect(readFile(legacyCodexAlias, 'utf8')).rejects.toThrow();
 
     await mkdir(path.join(root, '.cursor', 'rules'), { recursive: true });
     await writeFile(
-      path.join(root, '.cursor', 'rules', 'mancode-context.mdc'),
-      '<!-- Managed by mancode:cursor-rule. Do not edit this marker. -->\nRead `.mancode/state.json`.\n',
+      path.join(root, '.cursor', 'rules', 'starcode-context.mdc'),
+      '<!-- Managed by starcode:cursor-rule. Do not edit this marker. -->\nRead `.starcode/state.json`.\n',
     );
     const legacyCursorAlias = path.join(
       root,
       '.cursor',
       'rules',
-      'mancode-mamba.mdc',
+      'starcode-mamba.mdc',
     );
     await writeFile(
       legacyCursorAlias,
-      '<!-- Managed by mancode:cursor-rule. Do not edit this marker. -->\nRead `.mancode/state.json`.\n',
+      '<!-- Managed by starcode:cursor-rule. Do not edit this marker. -->\nRead `.starcode/state.json`.\n',
     );
     await installV3Adapter(root, 'cursor');
     const cursorRule = await readFile(
-      path.join(root, '.cursor', 'rules', 'mancode-context.mdc'),
+      path.join(root, '.cursor', 'rules', 'starcode-context.mdc'),
       'utf8',
     );
     expect(cursorRule).toContain('alwaysApply: false');
-    expect(cursorRule).not.toContain('.mancode/state.json');
+    expect(cursorRule).not.toContain('.starcode/state.json');
     const cursorAlias = await readFile(legacyCursorAlias, 'utf8');
-    expect(cursorAlias).toContain('Use the `/manba` mancode mode command.');
-    expect(cursorAlias).not.toContain('.mancode/state.json');
+    expect(cursorAlias).toContain('Use the `/starba` starcode mode command.');
+    expect(cursorAlias).not.toContain('.starcode/state.json');
     await removeV3Adapter(root, 'cursor');
     await expect(
       readFile(
-        path.join(root, '.cursor', 'rules', 'mancode-context.mdc'),
+        path.join(root, '.cursor', 'rules', 'starcode-context.mdc'),
         'utf8',
       ),
     ).rejects.toThrow();
@@ -1283,7 +1322,7 @@ describe('V3 adapter bootstrap integration', () => {
     });
     await writeFile(
       path.join(root, '.claude', 'skills', 'solo', 'SKILL.md'),
-      '<!-- Managed by mancode:claude-skill. Do not edit this marker. -->\nRead `.mancode/state.json`.\n',
+      '<!-- Managed by starcode:claude-skill. Do not edit this marker. -->\nRead `.starcode/state.json`.\n',
     );
     await mkdir(path.join(root, '.claude'), { recursive: true });
     await writeFile(
@@ -1295,7 +1334,7 @@ describe('V3 adapter bootstrap integration', () => {
               hooks: [
                 {
                   type: 'command',
-                  command: 'node ".mancode/hooks/session-start.mjs"',
+                  command: 'node ".starcode/hooks/session-start.mjs"',
                 },
                 { type: 'command', command: 'node user-hook.mjs' },
               ],
@@ -1316,7 +1355,7 @@ describe('V3 adapter bootstrap integration', () => {
         path.join(root, '.claude', 'skills', 'solo', 'SKILL.md'),
         'utf8',
       ),
-    ).resolves.toContain('# mancode mode compatibility alias');
+    ).resolves.toContain('# starcode mode compatibility alias');
     await removeV3Adapter(root, 'claude-code');
     await expect(
       readFile(
@@ -1331,7 +1370,7 @@ describe('V3 adapter bootstrap integration', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       expect(await init(root, { v3: true })).toBe(0);
-      const schemaPath = path.join(root, '.mancode', 'schema.json');
+      const schemaPath = path.join(root, '.starcode', 'schema.json');
       const manifest = JSON.parse(await readFile(schemaPath, 'utf8'));
       await writeFile(
         schemaPath,
@@ -1360,7 +1399,7 @@ describe('V3 adapter bootstrap integration', () => {
         readFile(
           path.join(
             root,
-            '.mancode',
+            '.starcode',
             'staging',
             'adapters',
             'continuity',
@@ -1369,7 +1408,7 @@ describe('V3 adapter bootstrap integration', () => {
           ),
           'utf8',
         ),
-      ).resolves.toContain('# mancode bootstrap');
+      ).resolves.toContain('# starcode bootstrap');
       expect(logs.mock.calls.flat().join(' ')).toContain(
         'staged for shadow comparison',
       );
@@ -1392,7 +1431,7 @@ describe('V3 adapter bootstrap integration', () => {
 
       const initialFacts = JSON.parse(
         await readFile(
-          path.join(root, '.mancode', 'shared', 'context', 'project.json'),
+          path.join(root, '.starcode', 'shared', 'context', 'project.json'),
           'utf8',
         ),
       );
@@ -1417,7 +1456,7 @@ describe('V3 adapter bootstrap integration', () => {
       expect(await refreshProject(root)).toBe(0);
       const refreshedFacts = JSON.parse(
         await readFile(
-          path.join(root, '.mancode', 'shared', 'context', 'project.json'),
+          path.join(root, '.starcode', 'shared', 'context', 'project.json'),
           'utf8',
         ),
       );
@@ -1427,7 +1466,7 @@ describe('V3 adapter bootstrap integration', () => {
         uiLibrary: 'Tailwind CSS',
       });
       await expect(
-        readFile(path.join(root, '.mancode', 'state.json'), 'utf8'),
+        readFile(path.join(root, '.starcode', 'state.json'), 'utf8'),
       ).rejects.toThrow();
     } finally {
       logs.mockRestore();
@@ -1442,7 +1481,7 @@ describe('V3 adapter bootstrap integration', () => {
       expect(await init(root, { v3: true, platform: 'codex' })).toBe(0);
       expect(await listPlatforms(root)).toBe(0);
       expect(logs.mock.calls.flat().join(' ')).toContain(
-        'Available platforms (mancode bootstrap)',
+        'Available platforms (starcode bootstrap)',
       );
       expect(logs.mock.calls.flat().join(' ')).toContain('codex');
 
@@ -1451,7 +1490,7 @@ describe('V3 adapter bootstrap integration', () => {
         readFile(path.join(root, 'AGENTS.md'), 'utf8'),
       ).rejects.toThrow();
       await expect(
-        readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+        readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
       ).resolves.toContain('v3_active');
       expect(await uninstall(root, undefined, { all: true })).toBe(
         EXIT_V3_AUTHORITY_PROTECTED,

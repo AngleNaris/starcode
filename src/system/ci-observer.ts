@@ -27,7 +27,7 @@ export function ciObserverRequestBudget(contract: CiContract): number {
         sum + 6 + Math.max(1, Math.ceil(workflow.requiredJobs.length / 100)),
       0,
     );
-  if (minimum > 1000) throw new Error('MANCODE_CI_REQUEST_CONTRACT_TOO_LARGE');
+  if (minimum > 1000) throw new Error('STARCODE_CI_REQUEST_CONTRACT_TOO_LARGE');
   return Math.min(
     1000,
     Math.max(
@@ -72,7 +72,7 @@ export function assertCiObserverInvocation(
     (input.runnerArgv !== undefined &&
       JSON.stringify(input.runnerArgv) !== JSON.stringify(input.argv))
   )
-    throw new Error('MANCODE_EXECUTION_CI_OBSERVER_REQUIRED');
+    throw new Error('STARCODE_EXECUTION_CI_OBSERVER_REQUIRED');
 }
 
 export function buildCiObserverArgv(
@@ -442,7 +442,7 @@ if (
     });
     console.log(JSON.stringify(observation));
   })().catch(() => {
-    console.error('MANCODE_CI_OBSERVER_INPUT_INVALID');
+    console.error('STARCODE_CI_OBSERVER_INPUT_INVALID');
     process.exitCode = 1;
   });
 }

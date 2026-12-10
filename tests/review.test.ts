@@ -11,23 +11,28 @@ const execFile = promisify(execFileCallback);
 describe('review inspect command', () => {
   let root: string;
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), 'mancode-review-command-'));
+    root = await mkdtemp(path.join(tmpdir(), 'starcode-review-command-'));
   });
   afterEach(async () => {
     vi.restoreAllMocks();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('returns a nonzero structured failure without creating task authority', async () => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     expect(await reviewInspect({ base: 'HEAD', json: true }, root)).toBe(1);
     expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toMatchObject({
-      error: { code: 'MANCODE_REVIEW_GIT_REQUIRED' },
+      error: { code: 'STARCODE_REVIEW_GIT_REQUIRED' },
     });
-    await expect(access(path.join(root, '.mancode'))).rejects.toThrow();
+    await expect(access(path.join(root, '.starcode'))).rejects.toThrow();
   });
 
-  it('prints metadata only and preserves source for a repository without mancode initialization', async () => {
+  it('prints metadata only and preserves source for a repository without starcode initialization', async () => {
     const git = (args: string[]) => execFile('git', args, { cwd: root });
     await git(['init']);
     await git(['config', 'user.name', 'Review Test']);
@@ -48,7 +53,7 @@ describe('review inspect command', () => {
     expect(await readFile(path.join(root, 'app.txt'), 'utf8')).toBe(
       'SECRET SOURCE CONTENT\n',
     );
-    await expect(access(path.join(root, '.mancode'))).rejects.toThrow();
+    await expect(access(path.join(root, '.starcode'))).rejects.toThrow();
     output.mockClear();
     expect(await reviewInspect({ base: 'HEAD' }, root)).toBe(0);
     expect(output).toHaveBeenCalledWith('modified [working_tree]: "app.txt"');
@@ -58,7 +63,7 @@ describe('review inspect command', () => {
     const output = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await reviewInspect({ base: '' }, root)).toBe(1);
     expect(output).toHaveBeenCalledWith(
-      expect.stringContaining('MANCODE_REVIEW_BASE_REQUIRED'),
+      expect.stringContaining('STARCODE_REVIEW_BASE_REQUIRED'),
     );
   });
 });

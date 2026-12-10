@@ -22,7 +22,7 @@ let base: string;
 let root: string;
 let userHome: string;
 beforeEach(async () => {
-  base = await fs.mkdtemp(path.join(os.tmpdir(), 'mancode-init-privacy-'));
+  base = await fs.mkdtemp(path.join(os.tmpdir(), 'starcode-init-privacy-'));
   root = path.join(base, 'project');
   userHome = path.join(base, 'home');
   await fs.mkdir(root);
@@ -33,7 +33,12 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   vi.restoreAllMocks();
-  await fs.rm(base, { recursive: true, force: true });
+  await fs.rm(base, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 });
 const prompter = (
   select: NonNullable<InitPrompter['selectPrivacyProtection']>,
@@ -57,7 +62,7 @@ describe('first-init privacy choices', () => {
         }),
       ).toBe(EXIT_OK);
       const before = await fs.readFile(
-        path.join(root, '.mancode/schema.json'),
+        path.join(root, '.starcode/schema.json'),
         'utf8',
       );
       expect((await readPrivacyPolicyStatus(root)).enabled).toBe(sharedPrivacy);
@@ -65,7 +70,7 @@ describe('first-init privacy choices', () => {
         await init(root, { fromCli: true, sharedPrivacy: !sharedPrivacy }),
       ).toBe(EXIT_ALREADY_INITIALIZED);
       expect(
-        await fs.readFile(path.join(root, '.mancode/schema.json'), 'utf8'),
+        await fs.readFile(path.join(root, '.starcode/schema.json'), 'utf8'),
       ).toBe(before);
       expect((await readPrivacyPolicyStatus(root)).enabled).toBe(sharedPrivacy);
       expect(await fs.readdir(userHome)).toEqual([]);
@@ -173,7 +178,7 @@ describe('first-init privacy choices', () => {
       expect(question).toHaveBeenCalledOnce();
       expect(await fs.readdir(userHome)).toEqual([]);
       expect(vi.mocked(console.log).mock.calls.flat().join('\n')).not.toContain(
-        'mancode privacy gateway run',
+        'starcode privacy gateway run',
       );
       if (answer === 'q') expect(await fs.readdir(root)).toEqual([]);
     },

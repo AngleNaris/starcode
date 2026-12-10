@@ -1,0 +1,47 @@
+---
+name: starcode
+description: 接入和运行 Starcode 工程工作流，管理需求、模块计划、执行证据、独立复审与交付；已有任务沿原 TaskRef 接续，普通小改保留 Solo。
+---
+
+# Starcode
+
+此技能公开分发，安装根为宿主 skills 目录下的 `starcode`。所有命令必须从包内运行时启动：
+
+```powershell
+& '<SKILL_ROOT>\runtime\node.exe' '<SKILL_ROOT>\dist\cli.js' --version --json
+& '<SKILL_ROOT>\runtime\node.exe' '<SKILL_ROOT>\dist\cli.js' --self-test --json
+```
+
+工作目录设为目标项目根。`bin/starcode.exe` 是 Windows GUI 子系统的无控制台入口，透传参数和退出码；`bin/starcode.cmd` 供已有终端使用。宿主启动命令时启用 `windowsHide`。双击 `.cmd` 会由 Windows 创建终端，桌面入口使用 `.exe`。包内启动不查询系统 Node/npm，不要用全局同名命令替代。
+
+先自检，失败则保留错误并修复包，不创建项目权威。下文把固定的包内 Node 和 CLI 路径简写为 `starcode`。
+
+## 接入项目
+
+读取项目入口、Git 状态、需求和已有会话。尚未初始化时先执行 `starcode init --dry-run --json`，检查入口安装、原文档映射、治理三层报告。文档保持原位置；映射不等于内容已获批准。确认目标项目后执行 `starcode init --platform <宿主>`，空项目显式加 `--empty`。API 和 CLI 默认 V3；只有明确兼容需求才使用 `--legacy`。模式文件被修改时保留原件，按升级候选显式合并，不能删除校验标记绕过保护。
+
+可复查的预览工具遵循 [spec.json](spec.json)：输入 JSON 包含 `goal`、`projectRoot`，可选 `expectedDocument` 原相对路径。包外新建 RUN，依次执行包内 Node + `scripts/run.mjs start RUN INPUT.json`、`step RUN inspect`、`step RUN validate`、`finish RUN`。读取 `preview.json`、`report.json`，按 [callback.md](callback.md) 回传 `reply RUN RECEIPT.json`。每次收尾都要自省；`complete` 只证明本次预览，不表示项目已安装。返修按 `repairStep` 重跑，实物变化使旧证据失效。
+
+## 工程执行与接续
+
+普通小改直接 Solo，进行相称验证。正式治理使用项目已安装的 `star` / `starba` / `starteam` / `starps` / `starsolo` 入口；从本包 CLI help 获取契约，不凭其他版本的记忆调用。
+
+已有 `.starcode/schema.json` 时只读取一次 `starcode status --brief --json`；复用 TaskRef、session、policy、确认过的需求和计划。通过 `starcode context index --purpose <plan|implement|review|verify|handoff>` 按引用与版本读取约束。仅预览或分析时不创建 actor、会话或任务。
+
+新建正式模块用 `workflow create star "<目标>" --delivery`。保留范围与验收 → 已确认模块计划及文件边界 → 实施 → 验证 → 独立复审 → 修复与复验 → 完工。`plan_only` 不授予实施权；已有 scope 与重对齐协议继续有效。模块计划和验收保留原 `docs/<module>.md`、原账本，不另建平行权威。
+
+## UI 与完整视觉 Spec
+
+UI 工作运行 `starcode design context --json`，读取 `optionalSkills` 返回的真实 `skillFile`；只调用已安装技能，不假定相邻目录存在。安装 `develop-with-visual-spec` 时完整执行其 G1 交互、G2 视觉依据和变更确认、实现、G3 视觉/旅程/数据/工程分别验收。从零项目按该技能完整开发阶段推进。
+
+沿用既有体系走 Inherit；新方向走 Explore，在需要决定时提供方案并等待选择；单项素材走 Asset。读取已安装 KFL 的入口与工作流集成，保留操作频次分层、组件状态契约、全组件真实交互和逐像素检查。保留原 TaskRef、requirements、policy 和模块计划。技能缺失时明确报告并继续 Starcode 通用验收，不擅自安装或复制外部技能。
+
+## 完工证据
+
+正式模块交付必须登记受影响组件、代码路径、状态及对应测试。通过 `probe-tests --file <input.json> --json` 生成测试报告：当前适配 Vitest 3，包内 Node 启动项目测试工具，由测试 worker 捕获真实断言，再绑定 supervisor 回执。拒绝手填统计、全跳过、失败和零断言假绿；其他框架须先实现等价执行适配器。UI 每个受影响状态提供实际操作后的 PNG；门禁重新读取、解码，拒绝空白和跨状态复用像素。图片有效不等于审美通过，仍须亲自查看。
+
+已安装宿主级 KFL 的 UI 任务通过 `starcode probe-kfl --manifest affected.json --json` 执行每个申报状态（默认仅信任宿主级安装，拒绝项目内遮蔽副本与符号链接，自动使用本次运行独占 `--output-root`）。每状态需有通过的交互断言、与账本一致的 PNG，以及 focus、action-hierarchy、overflow-occlusion、surface 四项通过记录。缺项、违规、工具实现被篡改或未测均阻断。将回执放入 `proof.kfl`，适用的既有 grid 回执放入 `proof.kfl.grid`。
+
+证据结构和提交方法见 [references/delivery-proof.md](references/delivery-proof.md)。独立审查者在其独立上下文运行 `context session new --client <client> --reviewer-name <审查者标签> --json`，取得专属审查 actor/session，实施者身份不变。实际阅读需求、完整变更和证据后，以该会话提交 `workflow delivery <TaskRef> proof --file <proof.json> --expected-revision <n> --session <reviewer-session>`。审查身份必须不同于实施者，绑定当前 HEAD 和内容摘要；实施者自述 `reviewer: independent` 不能代替会话绑定。同机自建 `--reviewer-name` 仅证明会话与 actor 分离（`independenceLevel: "local_session_only"`，未做外部写隔离或密码学验证），仍须真实委派审查或接入外部验证回执。
+
+运行 `delivery ... inspect` 查看缺口，`delivery ... check` 检查资格，再调用正式 complete；不得改账本绕过门禁。旧 policy 保留历史兼容语义，新模块使用正式入口。交付报告实际检查、失败和未覆盖项，并核实本任务子进程与端口已经退出。

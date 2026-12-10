@@ -31,7 +31,7 @@ describe('actor identity and public profile contracts', () => {
     await expect(readLocalActor(root)).resolves.toEqual(actor);
     await expect(
       createLocalActor(root, { displayName: 'Another Alice' }),
-    ).rejects.toThrow('MANCODE_LOCAL_ACTOR_EXISTS');
+    ).rejects.toThrow('STARCODE_LOCAL_ACTOR_EXISTS');
     expect(() =>
       parseSharedActorProfile({
         ...createSharedActorProfile(actor),
@@ -68,13 +68,15 @@ describe('actor identity and public profile contracts', () => {
       displayName: '/Users/alice/private',
     });
     expect(() => createSharedActorProfile(actor)).toThrow(
-      'MANCODE_PRIVACY_BLOCKED',
+      'STARCODE_PRIVACY_BLOCKED',
     );
   });
 });
 
 async function temporaryRoot(): Promise<string> {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'mancode-actor-contract-'));
+  const root = await mkdtemp(
+    path.join(os.tmpdir(), 'starcode-actor-contract-'),
+  );
   roots.push(root);
   return root;
 }

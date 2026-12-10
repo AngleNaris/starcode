@@ -23,8 +23,18 @@ describe('optional host-installed skills detection', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    await rm(root, { recursive: true, force: true });
-    await rm(fakeHome, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
+    await rm(fakeHome, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('degrades gracefully when no external skills are installed in project or host', async () => {
@@ -71,11 +81,16 @@ describe('optional host-installed skills detection', () => {
     await writeFile(projectVisualSkill, '# visual spec', 'utf8');
     await writeFile(hostKflSkill, '# kfl', 'utf8');
 
+    const audit = path.join(path.dirname(hostKflSkill), 'tools/audit.mjs');
+    await mkdir(path.dirname(audit), { recursive: true });
+    await writeFile(audit, '// probe');
     const result = await detectInstalledOptionalSkills(root, {
       homeDir: fakeHome,
       env: {},
     });
-
+    expect(
+      result.skills.find((s) => s.name === 'kasidia-frontend-law')?.probes,
+    ).toEqual({ interaction: audit, grid: null });
     expect(result.installedNames).toEqual([
       'develop-with-visual-spec',
       'kasidia-frontend-law',

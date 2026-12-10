@@ -44,7 +44,7 @@ import {
 } from '../src/team/actor.js';
 import { parseCheckpoint } from '../src/team/checkpoints.js';
 import { acquireV3Claim } from '../src/team/claim-acquisition.js';
-import { confirmManteamPlan } from './helpers/manteam-plan.js';
+import { confirmStarteamPlan } from './helpers/starteam-plan.js';
 
 const execFile = promisify(execFileCallback);
 const NOW = new Date('2026-07-21T14:00:00.000Z');
@@ -55,13 +55,18 @@ describe('V3 reframe crash recovery', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-reframe-recovery-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-reframe-recovery-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('aborts preparation and forward-repairs every durable reframe write boundary exactly once', async () => {
@@ -79,7 +84,7 @@ describe('V3 reframe crash recovery', () => {
       const created = await createV3Workflow({
         projectRoot: caseRoot,
         task: 'Recover a shared reframe from every declared crash boundary.',
-        workflowMode: 'manteam',
+        workflowMode: 'starteam',
         sessionId: actors.sessionId,
         client: 'vitest',
         sharedPrivacyConfirmed: true,
@@ -91,7 +96,7 @@ describe('V3 reframe crash recovery', () => {
         operationId: id(11),
         now: NOW,
       });
-      const confirmed = await confirmManteamPlan({
+      const confirmed = await confirmStarteamPlan({
         projectRoot: caseRoot,
         taskRef: created.taskRef,
         sessionId: actors.sessionId,
@@ -141,7 +146,7 @@ describe('V3 reframe crash recovery', () => {
             now: NOW,
           }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       const payload = await readOperationRecoveryPayload(home, operationId);
       if (payload === null) throw new Error('missing reframe recovery payload');
@@ -204,7 +209,7 @@ describe('V3 reframe crash recovery', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Recover a reframe whose checkpoint ID belongs to another operation.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: actors.sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -216,7 +221,7 @@ describe('V3 reframe crash recovery', () => {
       operationId: id(501),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: created.taskRef,
       sessionId: actors.sessionId,
@@ -262,7 +267,7 @@ describe('V3 reframe crash recovery', () => {
             now: NOW,
           }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
     const runtime = await readProjectRuntimeContext(root);
     const home = resolveTaskEntityHomeStore(
@@ -286,7 +291,7 @@ describe('V3 reframe crash recovery', () => {
         replacementCheckpointId: conflictedCheckpointId,
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
+    ).rejects.toThrow('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
 
     await writeTaskCheckpointAtRoot(taskRoot, foreignCheckpoint);
 
@@ -299,7 +304,7 @@ describe('V3 reframe crash recovery', () => {
       }),
     ).resolves.toMatchObject({
       state: 'repair_required',
-      reason: 'MANCODE_OPERATION_RECOVERY_CONFLICT',
+      reason: 'STARCODE_OPERATION_RECOVERY_CONFLICT',
     });
     await expect(
       executeOperationRecovery({
@@ -309,7 +314,7 @@ describe('V3 reframe crash recovery', () => {
         sessionId: actors.sessionId,
         mode: 'abort',
       }),
-    ).rejects.toThrow('MANCODE_OPERATION_ABORT_UNSAFE');
+    ).rejects.toThrow('STARCODE_OPERATION_ABORT_UNSAFE');
 
     const journalBeforeReplacement = await readOperationJournal(
       home,
@@ -330,7 +335,7 @@ describe('V3 reframe crash recovery', () => {
         replacementCheckpointId: id(506),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_OPERATION_RECOVERY_CONFLICT');
+    ).rejects.toThrow('STARCODE_OPERATION_RECOVERY_CONFLICT');
     await writeFile(planPath, planContent);
     await expect(readOperationJournal(home, operationId)).resolves.toEqual(
       journalBeforeReplacement,
@@ -354,7 +359,7 @@ describe('V3 reframe crash recovery', () => {
         replacementCheckpointId: occupiedReplacementId,
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_REPLACEMENT_CHECKPOINT_ID_CONFLICT');
+    ).rejects.toThrow('STARCODE_REPLACEMENT_CHECKPOINT_ID_CONFLICT');
     await expect(readOperationJournal(home, operationId)).resolves.toEqual(
       journalBeforeReplacement,
     );
@@ -376,7 +381,7 @@ describe('V3 reframe crash recovery', () => {
             now: NOW,
           }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
     const reboundJournal = await readOperationJournal(home, operationId);
     expect(reboundJournal).toMatchObject({
@@ -397,7 +402,7 @@ describe('V3 reframe crash recovery', () => {
         sessionId: actors.sessionId,
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_REQUIRED');
+    ).rejects.toThrow('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_REQUIRED');
 
     await writeFile(planPath, `${planContent}\nDrift after payload rebind.\n`);
     await expect(
@@ -411,7 +416,7 @@ describe('V3 reframe crash recovery', () => {
       }),
     ).resolves.toMatchObject({
       state: 'repair_required',
-      reason: 'MANCODE_OPERATION_RECOVERY_CONFLICT',
+      reason: 'STARCODE_OPERATION_RECOVERY_CONFLICT',
     });
     await writeFile(planPath, planContent);
 
@@ -522,7 +527,7 @@ describe('V3 reframe crash recovery', () => {
         replacementCheckpointId: id(508),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
+    ).rejects.toThrow('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
   });
 
   it('repairs the legacy conflict after the checkpoint step was completed', async () => {
@@ -530,7 +535,7 @@ describe('V3 reframe crash recovery', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Recover the legacy completed-step checkpoint conflict.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId: actors.sessionId,
       client: 'vitest',
       implementationScope: {
@@ -541,7 +546,7 @@ describe('V3 reframe crash recovery', () => {
       operationId: id(511),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: created.taskRef,
       sessionId: actors.sessionId,
@@ -591,7 +596,7 @@ describe('V3 reframe crash recovery', () => {
       }),
     );
     pause.release();
-    await expect(attempt).rejects.toThrow('MANCODE_CHECKPOINT_ID_CONFLICT');
+    await expect(attempt).rejects.toThrow('STARCODE_CHECKPOINT_ID_CONFLICT');
 
     const runtime = await readProjectRuntimeContext(root);
     const home = resolveTaskEntityHomeStore(
@@ -616,7 +621,7 @@ describe('V3 reframe crash recovery', () => {
       }),
     ).resolves.toMatchObject({
       state: 'repair_required',
-      reason: 'MANCODE_OPERATION_RECOVERY_CONFLICT',
+      reason: 'STARCODE_OPERATION_RECOVERY_CONFLICT',
     });
     await expect(
       executeOperationRecovery({
@@ -641,7 +646,7 @@ describe('V3 reframe crash recovery', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Reject mismatched checkpoint path authority.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId: actors.sessionId,
       client: 'vitest',
       taskId: id(520),
@@ -668,7 +673,7 @@ describe('V3 reframe crash recovery', () => {
 
     await expect(
       readTaskCheckpointAtRoot(taskRoot, mismatchedPathId),
-    ).rejects.toThrow('MANCODE_CHECKPOINT_CORRUPT');
+    ).rejects.toThrow('STARCODE_CHECKPOINT_CORRUPT');
   });
 });
 

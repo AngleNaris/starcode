@@ -9,7 +9,6 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { init } from '../src/commands/init.js';
 import {
   EXIT_INSTALL_FAILED,
   EXIT_OK,
@@ -18,17 +17,23 @@ import {
 import { type StatusResult, status } from '../src/commands/status.js';
 import { uninstall } from '../src/commands/uninstall.js';
 import { getPlatformInstaller } from '../src/installers/registry.js';
+import { init } from './helpers/legacy-init.js';
 
 describe('DeepSeek Harness adapter', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-dsh-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-dsh-'));
     await mkdir(path.join(dir, '.git'), { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('installs an isolated AGENTS.md block and user-only DSH mode skills', async () => {
@@ -44,10 +49,10 @@ describe('DeepSeek Harness adapter', () => {
 
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('<!-- mancode:dsh:start -->');
+    expect(agents).toContain('<!-- starcode:dsh:start -->');
     expect(agents).toContain('Platform adapter: DeepSeek Harness');
-    expect(agents).toContain('/manba');
-    for (const mode of ['manba', 'man', 'manteam', 'manps', 'mansolo']) {
+    expect(agents).toContain('/starba');
+    for (const mode of ['starba', 'star', 'starteam', 'starps', 'starsolo']) {
       const skill = await readFile(
         path.join(dir, '.dsh', 'skills', mode, 'SKILL.md'),
         'utf-8',
@@ -55,12 +60,12 @@ describe('DeepSeek Harness adapter', () => {
       expect(skill).toContain(`name: ${mode}`);
       expect(skill).toContain('disable-model-invocation: true');
       expect(skill).toContain('user-invocable: true');
-      expect(skill).toContain('Managed by mancode:dsh-skill');
-      expect(skill).toContain('/manba');
+      expect(skill).toContain('Managed by starcode:dsh-skill');
+      expect(skill).toContain('/starba');
     }
 
     const config = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     );
     expect(config.platforms).toContain('dsh');
   });
@@ -72,7 +77,7 @@ describe('DeepSeek Harness adapter', () => {
       '# User Guidance\n\nKeep this.\n',
       'utf-8',
     );
-    const codexSkill = path.join(dir, '.agents', 'skills', 'man', 'SKILL.md');
+    const codexSkill = path.join(dir, '.agents', 'skills', 'star', 'SKILL.md');
     await mkdir(path.dirname(codexSkill), { recursive: true });
     await writeFile(codexSkill, '# Codex-owned skill\n', 'utf-8');
 
@@ -81,7 +86,7 @@ describe('DeepSeek Harness adapter', () => {
 
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
     expect(agents).toContain('# User Guidance\n\nKeep this.');
-    expect(count(agents, '<!-- mancode:dsh:start -->')).toBe(1);
+    expect(count(agents, '<!-- starcode:dsh:start -->')).toBe(1);
     await expect(readFile(codexSkill, 'utf-8')).resolves.toBe(
       '# Codex-owned skill\n',
     );
@@ -89,7 +94,7 @@ describe('DeepSeek Harness adapter', () => {
 
   it('refuses to overwrite a user-authored same-name DSH skill', async () => {
     await silentInit(dir);
-    const skillPath = path.join(dir, '.dsh', 'skills', 'man', 'SKILL.md');
+    const skillPath = path.join(dir, '.dsh', 'skills', 'star', 'SKILL.md');
     await mkdir(path.dirname(skillPath), { recursive: true });
     await writeFile(skillPath, '# Custom DSH skill\n', 'utf-8');
 
@@ -103,7 +108,7 @@ describe('DeepSeek Harness adapter', () => {
 
   it('rejects symlinked DSH artifact paths without writing outside the project', async () => {
     await silentInit(dir);
-    const outside = await mkdtemp(path.join(tmpdir(), 'mancode-dsh-outside-'));
+    const outside = await mkdtemp(path.join(tmpdir(), 'starcode-dsh-outside-'));
     const outsideAgents = path.join(outside, 'AGENTS.md');
     const outsideDsh = path.join(outside, 'dsh');
     await writeFile(outsideAgents, '# External\n', 'utf-8');
@@ -123,23 +128,28 @@ describe('DeepSeek Harness adapter', () => {
 
       expect(await install(dir, 'dsh')).toBe(EXIT_INSTALL_FAILED);
       await expect(
-        readFile(path.join(outsideDsh, 'skills', 'man', 'SKILL.md'), 'utf-8'),
+        readFile(path.join(outsideDsh, 'skills', 'star', 'SKILL.md'), 'utf-8'),
       ).rejects.toThrow();
     } finally {
-      await rm(outside, { recursive: true, force: true });
+      await rm(outside, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 
   it('rejects a symlinked AGENTS.md during uninstall', async () => {
     await silentInit(dir);
     await install(dir, 'dsh');
-    const outside = await mkdtemp(path.join(tmpdir(), 'mancode-dsh-outside-'));
+    const outside = await mkdtemp(path.join(tmpdir(), 'starcode-dsh-outside-'));
     const outsideAgents = path.join(outside, 'AGENTS.md');
     const externalContent = [
       '# External',
-      '<!-- mancode:dsh:start -->',
+      '<!-- starcode:dsh:start -->',
       'external managed-looking content',
-      '<!-- mancode:dsh:end -->',
+      '<!-- starcode:dsh:end -->',
       '',
     ].join('\n');
     await writeFile(outsideAgents, externalContent, 'utf-8');
@@ -149,13 +159,18 @@ describe('DeepSeek Harness adapter', () => {
       await symlink(outsideAgents, path.join(dir, 'AGENTS.md'));
 
       await expect(uninstall(dir, 'dsh', { force: true })).rejects.toThrow(
-        'MANCODE_ARTIFACT_PATH_UNSAFE',
+        'STARCODE_ARTIFACT_PATH_UNSAFE',
       );
       await expect(readFile(outsideAgents, 'utf-8')).resolves.toBe(
         externalContent,
       );
     } finally {
-      await rm(outside, { recursive: true, force: true });
+      await rm(outside, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 
@@ -177,7 +192,7 @@ describe('DeepSeek Harness adapter', () => {
     });
     await expect(readFile(customSkill, 'utf-8')).resolves.toBe('# Custom\n');
     await expect(
-      readFile(path.join(dir, '.dsh', 'skills', 'man', 'SKILL.md'), 'utf-8'),
+      readFile(path.join(dir, '.dsh', 'skills', 'star', 'SKILL.md'), 'utf-8'),
     ).rejects.toThrow();
   });
 
@@ -194,10 +209,10 @@ describe('DeepSeek Harness adapter', () => {
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
     expect(agents).toContain('# Keep');
-    expect(agents).not.toContain('mancode:dsh');
+    expect(agents).not.toContain('starcode:dsh');
     await expect(readFile(customSkill, 'utf-8')).resolves.toBe('# Custom\n');
     await expect(
-      readFile(path.join(dir, '.dsh', 'skills', 'man', 'SKILL.md'), 'utf-8'),
+      readFile(path.join(dir, '.dsh', 'skills', 'star', 'SKILL.md'), 'utf-8'),
     ).rejects.toThrow();
   });
 });

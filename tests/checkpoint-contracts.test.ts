@@ -33,7 +33,7 @@ describe('checkpoint contract', () => {
         ...rawCheckpoint(),
         summary: 'Authorization: Bearer super-secret',
       }),
-    ).toThrow(/MANCODE_PRIVACY_BLOCKED/);
+    ).toThrow(/STARCODE_PRIVACY_BLOCKED/);
   });
 });
 

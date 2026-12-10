@@ -1,4 +1,5 @@
-import { open } from 'node:fs/promises';
+import { mkdir, open, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { CURRENT_WRITER_CAPABILITIES } from '../context/compatibility.js';
 import {
   type ContextIndexRequest,
@@ -8,13 +9,14 @@ import {
   serializeContextIndex,
 } from '../context/context-index.js';
 import type { ContextLevel, ContextPurpose } from '../context/context-pack.js';
+import { LOCAL_REVIEWER_INDEPENDENCE_BOUNDARY } from '../context/delivery-proof.js';
 import {
   addGlossaryEntry,
   readProjectGlossary,
   removeGlossaryEntry,
   updateGlossaryEntry,
 } from '../context/glossary.js';
-import { isUlid } from '../context/ids.js';
+import { createUlid, isUlid } from '../context/ids.js';
 import { managedAdapterNames } from '../context/manifest.js';
 import { assertSafeSharedRelativePath } from '../context/privacy.js';
 import {
@@ -102,6 +104,7 @@ import {
 export interface ContextSessionNewOptions {
   client?: string;
   json?: boolean;
+  reviewerName?: string;
 }
 
 export interface ContextSessionShowOptions {
@@ -187,7 +190,7 @@ export interface ContextReconcileTaskHeadOptions extends ContextResumeOptions {
   dryRun?: boolean;
 }
 
-/** Implements `mancode context session new --client <name>`. */
+/** Implements `starcode context session new --client <name>`. */
 export async function contextSessionNew(
   rootDir: string,
   options: ContextSessionNewOptions,
@@ -196,7 +199,7 @@ export async function contextSessionNew(
     if (options.client === undefined) {
       return printV3Error(
         options.json,
-        'MANCODE_CLIENT_REQUIRED',
+        'STARCODE_CLIENT_REQUIRED',
         'context session new requires --client <name>.',
         EXIT_V3_INVALID_ARGUMENT,
       );
@@ -204,23 +207,78 @@ export async function contextSessionNew(
     const project = await readV3CommandProject(rootDir);
     const actor = await readLocalActor(project.projectRoot);
     if (actor === null) {
-      throw new Error('MANCODE_LOCAL_ACTOR_REQUIRED');
+      throw new Error('STARCODE_LOCAL_ACTOR_REQUIRED');
+    }
+    const client = commandClient(options.client);
+    let sessionActorId = actor.actorId;
+    let reviewer:
+      | {
+          actorId: string;
+          displayName: string;
+          independenceLevel: 'local_session_only';
+          independenceVerified: false;
+          isolationBoundary: 'same_host_same_write_permission';
+          boundaryNotice: string;
+        }
+      | undefined;
+    if (options.reviewerName !== undefined) {
+      const displayName = options.reviewerName.trim();
+      if (
+        !displayName ||
+        displayName.length > 160 ||
+        displayName.includes('\0')
+      )
+        throw new Error('STARCODE_REVIEWER_NAME_INVALID');
+      sessionActorId = createUlid();
+      reviewer = {
+        actorId: sessionActorId,
+        displayName,
+        independenceLevel: 'local_session_only',
+        independenceVerified: false,
+        isolationBoundary: 'same_host_same_write_permission',
+        boundaryNotice: LOCAL_REVIEWER_INDEPENDENCE_BOUNDARY,
+      };
+      const directory = path.join(
+        project.projectRoot,
+        '.starcode/local/reviewers',
+      );
+      await mkdir(directory, { recursive: true });
+      const now = new Date().toISOString();
+      await writeFile(
+        path.join(directory, `${sessionActorId}.json`),
+        JSON.stringify(
+          {
+            schemaVersion: 1,
+            ...reviewer,
+            createdAt: now,
+            updatedAt: now,
+            delegatedByActorId: actor.actorId,
+          },
+          null,
+          2,
+        ),
+        { encoding: 'utf8', flag: 'wx' },
+      );
     }
     const result = await createBootstrapSession(project.projectRoot, {
-      actorId: actor.actorId,
-      client: commandClient(options.client),
+      actorId: sessionActorId,
+      client,
     });
-    return printV3Result(options.json, { schemaVersion: 1, ...result });
+    return printV3Result(options.json, {
+      schemaVersion: 1,
+      ...result,
+      ...(reviewer ? { reviewer } : {}),
+    });
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_CONTEXT_SESSION_CREATE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_CONTEXT_SESSION_CREATE_FAILED'),
       error instanceof Error ? error.message : 'Unable to create a session.',
     );
   }
 }
 
-/** Implements `mancode context session show --session <id> ...`. */
+/** Implements `starcode context session show --session <id> ...`. */
 export async function contextSessionShow(
   rootDir: string,
   options: ContextSessionShowOptions,
@@ -228,7 +286,7 @@ export async function contextSessionShow(
   if (options.session === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_SESSION_REQUIRED',
+      'STARCODE_SESSION_REQUIRED',
       'context session show requires --session <id>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -236,7 +294,7 @@ export async function contextSessionShow(
   if (!isUlid(options.session)) {
     return printV3Error(
       options.json,
-      'MANCODE_SESSION_INVALID',
+      'STARCODE_SESSION_INVALID',
       'context session show requires a canonical ULID in --session <id>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -245,19 +303,19 @@ export async function contextSessionShow(
     const project = await readV3CommandProject(rootDir);
     const session = await readSession(project.projectRoot, options.session);
     if (session === null) {
-      throw new Error('MANCODE_SESSION_NOT_FOUND');
+      throw new Error('STARCODE_SESSION_NOT_FOUND');
     }
     if (
       options.client !== undefined &&
       session.client !== commandClient(options.client)
     ) {
-      throw new Error('MANCODE_SESSION_NOT_FOUND');
+      throw new Error('STARCODE_SESSION_NOT_FOUND');
     }
     return printV3Result(options.json, { schemaVersion: 1, session });
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_CONTEXT_SESSION_SHOW_FAILED'),
+      v3ErrorCode(error, 'STARCODE_CONTEXT_SESSION_SHOW_FAILED'),
       error instanceof Error ? error.message : 'Unable to show the session.',
     );
   }
@@ -290,15 +348,15 @@ export async function contextSessionSpike(
     const [firstWindowSessionKey, secondWindowSessionKey] =
       sessionMode === 'host'
         ? [
-            process.env.MANCODE_SPIKE_HOST_SESSION_KEY ?? null,
-            process.env.MANCODE_SPIKE_SECOND_WINDOW_HOST_SESSION_KEY ?? null,
+            process.env.STARCODE_SPIKE_HOST_SESSION_KEY ?? null,
+            process.env.STARCODE_SPIKE_SECOND_WINDOW_HOST_SESSION_KEY ?? null,
           ]
         : [
-            process.env.MANCODE_SPIKE_SESSION_ID ?? null,
-            process.env.MANCODE_SPIKE_SECOND_SESSION_ID ?? null,
+            process.env.STARCODE_SPIKE_SESSION_ID ?? null,
+            process.env.STARCODE_SPIKE_SECOND_SESSION_ID ?? null,
           ];
     if (firstWindowSessionKey === null || secondWindowSessionKey === null) {
-      throw new Error('MANCODE_PLATFORM_SPIKE_WINDOW_EVIDENCE_REQUIRED');
+      throw new Error('STARCODE_PLATFORM_SPIKE_WINDOW_EVIDENCE_REQUIRED');
     }
     if (sessionMode === 'explicit') {
       await assertExplicitSpikeSessions(
@@ -324,7 +382,7 @@ export async function contextSessionSpike(
       ),
       evidence: {
         releaseCandidate,
-        mancodeVersion: VERSION,
+        starcodeVersion: VERSION,
         hostVersion,
         nodeVersion: process.version,
         runtimePlatform: `${process.platform}-${process.arch}`,
@@ -334,7 +392,7 @@ export async function contextSessionSpike(
     const spikes = await listPlatformSessionSpikes(project.projectRoot);
     const evidenceRequirement = {
       releaseCandidate,
-      mancodeVersion: VERSION,
+      starcodeVersion: VERSION,
     };
     return printV3Result(options.json, {
       schemaVersion: 1,
@@ -346,7 +404,7 @@ export async function contextSessionSpike(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_PLATFORM_SPIKE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_PLATFORM_SPIKE_FAILED'),
       error instanceof Error
         ? error.message
         : 'Unable to record platform session evidence.',
@@ -361,7 +419,7 @@ async function assertExplicitSpikeSessions(
   secondSessionId: string,
 ): Promise<void> {
   if (firstSessionId === secondSessionId) {
-    throw new Error('MANCODE_PLATFORM_SPIKE_SESSION_COLLISION');
+    throw new Error('STARCODE_PLATFORM_SPIKE_SESSION_COLLISION');
   }
   const [first, second] = await Promise.all([
     readSession(projectRoot, firstSessionId),
@@ -373,10 +431,10 @@ async function assertExplicitSpikeSessions(
     first.status !== 'active' ||
     second.status !== 'active'
   ) {
-    throw new Error('MANCODE_PLATFORM_SPIKE_SESSION_NOT_FOUND');
+    throw new Error('STARCODE_PLATFORM_SPIKE_SESSION_NOT_FOUND');
   }
   if (first.client !== platform || second.client !== platform) {
-    throw new Error('MANCODE_PLATFORM_SPIKE_SESSION_CLIENT_MISMATCH');
+    throw new Error('STARCODE_PLATFORM_SPIKE_SESSION_CLIENT_MISMATCH');
   }
 }
 
@@ -394,7 +452,7 @@ export async function contextBeta(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_BETA_GATE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_BETA_GATE_FAILED'),
       error instanceof Error
         ? error.message
         : 'Unable to evaluate release readiness.',
@@ -402,7 +460,7 @@ export async function contextBeta(
   }
 }
 
-/** Implements `mancode context resume <namespace:id> ...`. */
+/** Implements `starcode context resume <namespace:id> ...`. */
 export async function contextResume(
   rootDir: string,
   task: string | undefined,
@@ -411,7 +469,7 @@ export async function contextResume(
   if (task === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_TASK_REQUIRED',
+      'STARCODE_TASK_REQUIRED',
       'context resume requires a TaskRef in namespace:ULID form.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -427,7 +485,7 @@ export async function contextResume(
       intent: 'mutate',
     });
     if (resolution.metadata === null || resolution.aggregate === null) {
-      throw new Error('MANCODE_CONTEXT_WRITE_BLOCKED');
+      throw new Error('STARCODE_CONTEXT_WRITE_BLOCKED');
     }
     let resumed = session;
     let packIsCurrent = false;
@@ -444,14 +502,14 @@ export async function contextResume(
         intent: 'mutate',
       });
       if (resolution.metadata === null || resolution.aggregate === null) {
-        throw new Error('MANCODE_CONTEXT_WRITE_BLOCKED');
+        throw new Error('STARCODE_CONTEXT_WRITE_BLOCKED');
       }
       if (resolution.aggregate.taskRevision === resumed.lastSeenRevision) {
         packIsCurrent = true;
         break;
       }
     }
-    if (!packIsCurrent) throw new Error('MANCODE_CONTEXT_CHANGED');
+    if (!packIsCurrent) throw new Error('STARCODE_CONTEXT_CHANGED');
     return printV3Result(options.json, {
       schemaVersion: 1,
       session: resumed,
@@ -462,7 +520,7 @@ export async function contextResume(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_CONTEXT_RESUME_FAILED'),
+      v3ErrorCode(error, 'STARCODE_CONTEXT_RESUME_FAILED'),
       error instanceof Error ? error.message : 'Unable to resume context.',
     );
   }
@@ -495,7 +553,7 @@ export async function contextIndexQuery(
         ? await readContextBatchFile(options.file)
         : undefined;
     if ((value?.length ?? 0) > 4096 || (options.cursor?.length ?? 0) > 128) {
-      throw new Error('MANCODE_CONTEXT_INDEX_ARGUMENT_INVALID');
+      throw new Error('STARCODE_CONTEXT_INDEX_ARGUMENT_INVALID');
     }
     if (
       (options.module?.length ?? 0) > 32 ||
@@ -507,7 +565,7 @@ export async function contextIndexQuery(
       options.module?.some((value) => !value.trim() || value.length > 128) ||
       options.path?.some((value) => value.length > 256)
     )
-      throw new Error('MANCODE_CONTEXT_INDEX_ARGUMENT_INVALID');
+      throw new Error('STARCODE_CONTEXT_INDEX_ARGUMENT_INVALID');
     const selectedPaths = options.path?.map(assertSafeSharedRelativePath);
     const project = await readV3CommandProject(rootDir);
     discloseErrors =
@@ -537,7 +595,7 @@ export async function contextIndexQuery(
             (taskRef ? `${taskRef.namespace}:${taskRef.taskId}` : undefined),
       )
     )
-      throw new Error('MANCODE_CONTEXT_BATCH_TASK_MISMATCH');
+      throw new Error('STARCODE_CONTEXT_BATCH_TASK_MISMATCH');
     const purpose = parsePurpose(options.purpose);
     const checkout = async () =>
       JSON.stringify({
@@ -601,19 +659,19 @@ export async function contextIndexQuery(
 }
 
 async function readContextBatchFile(file: string | undefined) {
-  if (!file) throw new Error('MANCODE_CONTEXT_BATCH_FILE_REQUIRED');
+  if (!file) throw new Error('STARCODE_CONTEXT_BATCH_FILE_REQUIRED');
   const handle = await open(file, 'r');
   try {
     const content = Buffer.alloc(32769);
     const { bytesRead } = await handle.read(content, 0, content.length, 0);
     if (bytesRead > 32768)
-      throw new Error('MANCODE_CONTEXT_BATCH_ARGUMENT_INVALID');
+      throw new Error('STARCODE_CONTEXT_BATCH_ARGUMENT_INVALID');
     try {
       return parseContextBatchRequests(
         JSON.parse(content.subarray(0, bytesRead).toString('utf8')),
       );
     } catch {
-      throw new Error('MANCODE_CONTEXT_BATCH_ARGUMENT_INVALID');
+      throw new Error('STARCODE_CONTEXT_BATCH_ARGUMENT_INVALID');
     }
   } finally {
     await handle.close();
@@ -629,29 +687,29 @@ export function contextIndexErrorCode(
   const fsCode = (error as NodeJS.ErrnoException | null)?.code;
   if (discloseErrors) {
     if (fsCode === 'EACCES' || fsCode === 'EPERM')
-      return 'MANCODE_CONTEXT_PERMISSION_DENIED';
+      return 'STARCODE_CONTEXT_PERMISSION_DENIED';
     if (
       fsCode === 'ENOENT' ||
-      /^MANCODE_(?:CONTEXT_ENTITY_UNAVAILABLE|TASK_NOT_FOUND)(?::|$)/.test(
+      /^STARCODE_(?:CONTEXT_ENTITY_UNAVAILABLE|TASK_NOT_FOUND)(?::|$)/.test(
         message,
       )
     )
-      return 'MANCODE_CONTEXT_NOT_FOUND';
+      return 'STARCODE_CONTEXT_NOT_FOUND';
     if (
       error instanceof SyntaxError ||
-      /^MANCODE_CONTEXT_ENTITY_CORRUPT(?::|$)/.test(message)
+      /^STARCODE_CONTEXT_ENTITY_CORRUPT(?::|$)/.test(message)
     )
-      return 'MANCODE_CONTEXT_CORRUPT';
+      return 'STARCODE_CONTEXT_CORRUPT';
   }
   if (
-    /^MANCODE_[A-Z_]{1,100}$/.test(message) &&
+    /^STARCODE_[A-Z_]{1,100}$/.test(message) &&
     !/PRIVACY|NOT_FOUND|CORRUPT|PERMISSION/.test(message)
   )
     return message;
-  return 'MANCODE_CONTEXT_INDEX_UNAVAILABLE';
+  return 'STARCODE_CONTEXT_INDEX_UNAVAILABLE';
 }
 
-/** Implements `mancode context show [--task ...] ...`. */
+/** Implements `starcode context show [--task ...] ...`. */
 export async function contextShow(
   rootDir: string,
   options: ContextShowOptions,
@@ -679,7 +737,7 @@ export async function contextShow(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_CONTEXT_SHOW_FAILED'),
+      v3ErrorCode(error, 'STARCODE_CONTEXT_SHOW_FAILED'),
       error instanceof Error ? error.message : 'Unable to resolve context.',
     );
   }
@@ -692,7 +750,7 @@ export async function contextClose(
   if (options.session === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_SESSION_REQUIRED',
+      'STARCODE_SESSION_REQUIRED',
       'context close requires --session <id>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -704,7 +762,7 @@ export async function contextClose(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_CONTEXT_CLOSE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_CONTEXT_CLOSE_FAILED'),
       error instanceof Error ? error.message : 'Unable to close the session.',
     );
   }
@@ -724,7 +782,7 @@ export async function contextWorktreeRegister(
     const store = new V3ContextStore(rootDir);
     const project = await store.readProjectSnapshot();
     if (project.manifest.activationState !== 'v3_active') {
-      throw new Error('MANCODE_MIGRATION_REQUIRED');
+      throw new Error('STARCODE_MIGRATION_REQUIRED');
     }
     const runtime = await ensureProjectRuntimeContext(rootDir);
     return printV3Result(options.json, {
@@ -737,10 +795,10 @@ export async function contextWorktreeRegister(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_WORKTREE_REGISTER_FAILED'),
+      v3ErrorCode(error, 'STARCODE_WORKTREE_REGISTER_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to register this worktree for mancode coordination.',
+        : 'Unable to register this worktree for starcode coordination.',
     );
   }
 }
@@ -787,7 +845,7 @@ export async function contextDoctor(
     } catch (error) {
       if (
         !(error instanceof Error) ||
-        error.message !== 'MANCODE_OPERATION_JOURNAL_NOT_FOUND'
+        error.message !== 'STARCODE_OPERATION_JOURNAL_NOT_FOUND'
       ) {
         throw error;
       }
@@ -824,11 +882,11 @@ export async function contextDoctor(
       } catch (error) {
         if (
           !(error instanceof Error) ||
-          error.message !== 'MANCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_NOT_FOUND'
+          error.message !== 'STARCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_NOT_FOUND'
         ) {
           throw error;
         }
-        throw new Error('MANCODE_OPERATION_JOURNAL_NOT_FOUND');
+        throw new Error('STARCODE_OPERATION_JOURNAL_NOT_FOUND');
       }
     }
     const projections =
@@ -852,7 +910,7 @@ export async function contextDoctor(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_CONTEXT_DOCTOR_FAILED'),
+      v3ErrorCode(error, 'STARCODE_CONTEXT_DOCTOR_FAILED'),
       error instanceof Error
         ? error.message
         : 'Unable to inspect repair state.',
@@ -874,7 +932,7 @@ export async function contextDiagnostics(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_DIAGNOSTICS_ACTION_INVALID',
+      'STARCODE_DIAGNOSTICS_ACTION_INVALID',
       'Use: context diagnostics [show|enable|disable].',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -903,7 +961,7 @@ export async function contextDiagnostics(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_DIAGNOSTICS_FAILED'),
+      v3ErrorCode(error, 'STARCODE_DIAGNOSTICS_FAILED'),
       error instanceof Error
         ? error.message
         : 'Unable to manage local diagnostics.',
@@ -937,15 +995,15 @@ export async function contextCompact(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_CONTEXT_COMPACT_FAILED'),
+      v3ErrorCode(error, 'STARCODE_CONTEXT_COMPACT_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to compact mancode context.',
+        : 'Unable to compact starcode context.',
     );
   }
 }
 
-/** Implements `mancode context publish <local:ULID> ...`. */
+/** Implements `starcode context publish <local:ULID> ...`. */
 export async function contextPublish(
   rootDir: string,
   task: string | undefined,
@@ -954,7 +1012,7 @@ export async function contextPublish(
   if (task === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_TASK_REQUIRED',
+      'STARCODE_TASK_REQUIRED',
       'context publish requires a local TaskRef in local:ULID form.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -965,7 +1023,7 @@ export async function contextPublish(
   if (expectedSourceRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'context publish requires --expected-revision <positive integer>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -973,7 +1031,7 @@ export async function contextPublish(
   if (options.confirmShared !== true) {
     return printV3Error(
       options.json,
-      'MANCODE_PRIVACY_CONFIRMATION_REQUIRED',
+      'STARCODE_PRIVACY_CONFIRMATION_REQUIRED',
       'context publish requires --confirm-shared before authority enters shared storage.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -987,7 +1045,7 @@ export async function contextPublish(
         sourceTaskRef: parseTaskRef(task),
         sessionActorId: session.actorId,
         expectedSourceRevision,
-        destinationWorkflowMode: 'man',
+        destinationWorkflowMode: 'star',
         client: commandClient(options.client),
       });
       return printV3Result(options.json, {
@@ -998,10 +1056,10 @@ export async function contextPublish(
     } catch (error) {
       return printV3Error(
         options.json,
-        v3ErrorCode(error, 'MANCODE_CONTEXT_PUBLISH_FAILED'),
+        v3ErrorCode(error, 'STARCODE_CONTEXT_PUBLISH_FAILED'),
         error instanceof Error
           ? error.message
-          : 'Unable to preview the local mancode task publish.',
+          : 'Unable to preview the local starcode task publish.',
       );
     }
   }
@@ -1013,7 +1071,7 @@ export async function contextPublish(
       sourceTaskRef: parseTaskRef(task),
       sessionId: session.sessionId,
       expectedSourceRevision,
-      destinationWorkflowMode: 'man',
+      destinationWorkflowMode: 'star',
       sharedPrivacyConfirmed: true,
       client: commandClient(options.client),
     });
@@ -1030,10 +1088,10 @@ export async function contextPublish(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_CONTEXT_PUBLISH_FAILED'),
+      v3ErrorCode(error, 'STARCODE_CONTEXT_PUBLISH_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to publish the local mancode task.',
+        : 'Unable to publish the local starcode task.',
     );
   }
 }
@@ -1047,7 +1105,7 @@ export async function contextReconcileTaskHead(
   if (task === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_TASK_REQUIRED',
+      'STARCODE_TASK_REQUIRED',
       'context reconcile-task-head requires a shared TaskRef in shared:ULID form.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1058,7 +1116,7 @@ export async function contextReconcileTaskHead(
   if (expectedFenceRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'context reconcile-task-head requires --expected-fence-revision <positive integer>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1066,7 +1124,7 @@ export async function contextReconcileTaskHead(
   if (options.fromGit !== true) {
     return printV3Error(
       options.json,
-      'MANCODE_GIT_SOURCE_CONFIRMATION_REQUIRED',
+      'STARCODE_GIT_SOURCE_CONFIRMATION_REQUIRED',
       'context reconcile-task-head requires --from-git.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1108,16 +1166,16 @@ export async function contextReconcileTaskHead(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_CONTEXT_RECONCILE_TASK_HEAD_FAILED'),
+      v3ErrorCode(error, 'STARCODE_CONTEXT_RECONCILE_TASK_HEAD_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to reconcile the mancode task head.',
+        : 'Unable to reconcile the starcode task head.',
     );
   }
 }
 
 /**
- * Implements `mancode context glossary <list|add|update|remove>`. Reading is
+ * Implements `starcode context glossary <list|add|update|remove>`. Reading is
  * session-free; every mutation writes shared authority and therefore requires
  * an active session plus an explicit glossary revision CAS.
  */
@@ -1134,7 +1192,7 @@ export async function contextGlossary(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_GLOSSARY_ACTION_INVALID',
+      'STARCODE_GLOSSARY_ACTION_INVALID',
       'Use: context glossary <list|add|update|remove>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1147,7 +1205,7 @@ export async function contextGlossary(
     } catch (error) {
       return printV3Error(
         options.json,
-        v3ErrorCode(error, 'MANCODE_GLOSSARY_LIST_FAILED'),
+        v3ErrorCode(error, 'STARCODE_GLOSSARY_LIST_FAILED'),
         error instanceof Error
           ? error.message
           : 'Unable to read the project glossary.',
@@ -1157,7 +1215,7 @@ export async function contextGlossary(
   if (options.term === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_GLOSSARY_TERM_REQUIRED',
+      'STARCODE_GLOSSARY_TERM_REQUIRED',
       `context glossary ${action} requires --term <term>.`,
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1168,7 +1226,7 @@ export async function contextGlossary(
   if (expectedRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_GLOSSARY_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_GLOSSARY_EXPECTED_REVISION_REQUIRED',
       'context glossary mutations require --expected-revision <n> (0 for an empty glossary).',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1176,7 +1234,7 @@ export async function contextGlossary(
   if (action === 'add' && options.definition === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_GLOSSARY_DEFINITION_REQUIRED',
+      'STARCODE_GLOSSARY_DEFINITION_REQUIRED',
       'context glossary add requires --definition <text>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1189,7 +1247,7 @@ export async function contextGlossary(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_GLOSSARY_UPDATE_EMPTY',
+      'STARCODE_GLOSSARY_UPDATE_EMPTY',
       'context glossary update requires --definition, --alias, or --task.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1238,7 +1296,7 @@ export async function contextGlossary(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_GLOSSARY_MUTATION_FAILED'),
+      v3ErrorCode(error, 'STARCODE_GLOSSARY_MUTATION_FAILED'),
       error instanceof Error
         ? error.message
         : 'Unable to change the project glossary.',
@@ -1304,7 +1362,7 @@ async function resolveContext(
 function parseLevel(value: string | undefined): ContextLevel {
   const level = value ?? 'task';
   if (level !== 'bootstrap' && level !== 'task' && level !== 'full') {
-    throw new Error('MANCODE_CONTEXT_LEVEL_INVALID');
+    throw new Error('STARCODE_CONTEXT_LEVEL_INVALID');
   }
   return level;
 }
@@ -1319,7 +1377,7 @@ function parsePurpose(value: string | undefined): ContextPurpose {
     purpose !== 'verify' &&
     purpose !== 'handoff'
   ) {
-    throw new Error('MANCODE_CONTEXT_PURPOSE_INVALID');
+    throw new Error('STARCODE_CONTEXT_PURPOSE_INVALID');
   }
   return purpose;
 }
@@ -1329,7 +1387,7 @@ function parseSpikePlatform(value: string | undefined): SessionSpikePlatform {
     value === undefined ||
     !SESSION_SPIKE_PLATFORMS.includes(value as SessionSpikePlatform)
   ) {
-    throw new Error('MANCODE_PLATFORM_SPIKE_PLATFORM_REQUIRED');
+    throw new Error('STARCODE_PLATFORM_SPIKE_PLATFORM_REQUIRED');
   }
   return value as SessionSpikePlatform;
 }
@@ -1338,7 +1396,7 @@ function parseSessionEvidenceMode(
   value: string | undefined,
 ): SessionEvidenceMode {
   if (value !== 'host' && value !== 'explicit') {
-    throw new Error('MANCODE_PLATFORM_SPIKE_SESSION_MODE_REQUIRED');
+    throw new Error('STARCODE_PLATFORM_SPIKE_SESSION_MODE_REQUIRED');
   }
   return value;
 }
@@ -1350,7 +1408,7 @@ function parseHostSessionSource(value: string | undefined): HostSessionSource {
     value !== 'api' &&
     value !== 'none'
   ) {
-    throw new Error('MANCODE_PLATFORM_SPIKE_HOST_SOURCE_REQUIRED');
+    throw new Error('STARCODE_PLATFORM_SPIKE_HOST_SOURCE_REQUIRED');
   }
   return value;
 }
@@ -1366,7 +1424,7 @@ function parseSpikeEvidenceStatus(
     value !== 'not_applicable'
   ) {
     throw new Error(
-      `MANCODE_PLATFORM_SPIKE_${label.toUpperCase().replaceAll(' ', '_')}_INVALID`,
+      `STARCODE_PLATFORM_SPIKE_${label.toUpperCase().replaceAll(' ', '_')}_INVALID`,
     );
   }
   return value;
@@ -1378,7 +1436,7 @@ function parseRequiredSpikeEvidenceStatus(
 ): SpikeEvidenceStatus {
   if (value === undefined) {
     throw new Error(
-      `MANCODE_PLATFORM_SPIKE_${label.toUpperCase().replaceAll(' ', '_')}_REQUIRED`,
+      `STARCODE_PLATFORM_SPIKE_${label.toUpperCase().replaceAll(' ', '_')}_REQUIRED`,
     );
   }
   return parseSpikeEvidenceStatus(value, label);
@@ -1391,7 +1449,7 @@ function parseHookApproval(value: string): HookApprovalStatus {
     value !== 'unknown' &&
     value !== 'not_applicable'
   ) {
-    throw new Error('MANCODE_PLATFORM_SPIKE_HOOK_APPROVAL_INVALID');
+    throw new Error('STARCODE_PLATFORM_SPIKE_HOOK_APPROVAL_INVALID');
   }
   return value;
 }
@@ -1401,7 +1459,7 @@ function parseReleaseCandidate(value: string | undefined): string {
     value === undefined ||
     !/^[A-Za-z0-9][A-Za-z0-9._:+/@-]{5,127}$/.test(value)
   ) {
-    throw new Error('MANCODE_BETA_RELEASE_CANDIDATE_REQUIRED');
+    throw new Error('STARCODE_BETA_RELEASE_CANDIDATE_REQUIRED');
   }
   return value;
 }
@@ -1413,7 +1471,7 @@ function parseHostVersion(value: string | undefined): string {
     value.includes('\0') ||
     value.trim().length > 256
   ) {
-    throw new Error('MANCODE_PLATFORM_SPIKE_HOST_VERSION_REQUIRED');
+    throw new Error('STARCODE_PLATFORM_SPIKE_HOST_VERSION_REQUIRED');
   }
   return value.trim();
 }

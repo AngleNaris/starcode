@@ -67,7 +67,7 @@ export async function updateV3Workflow(
 ): Promise<UpdatedV3Workflow> {
   const taskRef = parseTaskRefValue(input.taskRef);
   if (input.status === undefined && input.blockingReason === undefined) {
-    throw new Error('MANCODE_WORKFLOW_UPDATE_EMPTY');
+    throw new Error('STARCODE_WORKFLOW_UPDATE_EMPTY');
   }
   const now = input.now ?? new Date();
   const operationId = input.operationId ?? createUlid(now.getTime());
@@ -181,19 +181,19 @@ export function buildV3WorkflowUpdateMetadata(
   updatedAt: string,
 ): WorkflowMetadataV3 {
   if (isTerminal(previous.status)) {
-    throw new Error('MANCODE_WORKFLOW_TERMINAL');
+    throw new Error('STARCODE_WORKFLOW_TERMINAL');
   }
   const status = requestedStatus ?? previous.status;
   if (status === 'completed') {
-    throw new Error('MANCODE_WORKFLOW_COMPLETE_COMMAND_REQUIRED');
+    throw new Error('STARCODE_WORKFLOW_COMPLETE_COMMAND_REQUIRED');
   }
   if (status === 'superseded') {
-    throw new Error('MANCODE_WORKFLOW_PROMOTION_COMMAND_REQUIRED');
+    throw new Error('STARCODE_WORKFLOW_PROMOTION_COMMAND_REQUIRED');
   }
   if (status === 'blocked') {
     const blockingReason = requestedBlockingReason ?? previous.blockingReason;
     if (typeof blockingReason !== 'string' || !blockingReason.trim()) {
-      throw new Error('MANCODE_BLOCKING_REASON_REQUIRED');
+      throw new Error('STARCODE_BLOCKING_REASON_REQUIRED');
     }
     return parseAndAssertMetadata(previous, {
       status,
@@ -206,7 +206,7 @@ export function buildV3WorkflowUpdateMetadata(
     requestedBlockingReason !== undefined &&
     requestedBlockingReason !== null
   ) {
-    throw new Error('MANCODE_BLOCKING_REASON_STATUS_INVALID');
+    throw new Error('STARCODE_BLOCKING_REASON_STATUS_INVALID');
   }
   return parseAndAssertMetadata(previous, {
     status,
@@ -229,7 +229,7 @@ function parseAndAssertMetadata(
     previous.status === update.status &&
     previous.blockingReason === update.blockingReason
   ) {
-    throw new Error('MANCODE_WORKFLOW_UPDATE_NOOP');
+    throw new Error('STARCODE_WORKFLOW_UPDATE_NOOP');
   }
   const next = parseWorkflowMetadata({
     ...previous,

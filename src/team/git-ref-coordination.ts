@@ -1,6 +1,6 @@
 import { digestCanonicalJson } from '../context/canonical.js';
 import { type Ulid, assertUlid } from '../context/ids.js';
-import { assertManteamPlanContent } from '../context/manteam-plan.js';
+import { assertStarteamPlanContent } from '../context/starteam-plan.js';
 import {
   type TaskRef,
   formatTaskRef,
@@ -257,7 +257,7 @@ function openMutationContext(
   assertUlid(input.actorId, 'git-ref coordination actorId');
   const taskRef = parseTaskRefValue(input.taskRef);
   if (taskRef.namespace !== 'shared') {
-    throw new Error('MANCODE_REMOTE_COORDINATION_REQUIRES_SHARED_TASK');
+    throw new Error('STARCODE_REMOTE_COORDINATION_REQUIRES_SHARED_TASK');
   }
   assertNonNegativeInteger(
     input.expectedRemoteRevision,
@@ -268,12 +268,12 @@ function openMutationContext(
     'git-ref expectedOwnershipEpoch',
   );
   if (manifest.revision !== input.expectedRemoteRevision) {
-    throw new Error('MANCODE_TRANSPORT_REVISION_CONFLICT');
+    throw new Error('STARCODE_TRANSPORT_REVISION_CONFLICT');
   }
   if (
     !manifest.actorProfiles.some((profile) => profile.actorId === input.actorId)
   ) {
-    throw new Error('MANCODE_JOIN_REQUIRED');
+    throw new Error('STARCODE_JOIN_REQUIRED');
   }
   const now = input.now ?? new Date();
   if (Number.isNaN(now.getTime())) {
@@ -282,26 +282,26 @@ function openMutationContext(
   const fences = manifest.ownershipFences.filter((candidate) =>
     sameTaskRef(candidate.taskRef, taskRef),
   );
-  if (fences.length > 1) throw new Error('MANCODE_REMOTE_FENCE_DUPLICATE');
+  if (fences.length > 1) throw new Error('STARCODE_REMOTE_FENCE_DUPLICATE');
   const bundles = manifest.taskBundles.filter((candidate) =>
     sameTaskRef(candidate.taskRef, taskRef),
   );
-  if (bundles.length > 1) throw new Error('MANCODE_TASK_BUNDLE_DUPLICATE');
+  if (bundles.length > 1) throw new Error('STARCODE_TASK_BUNDLE_DUPLICATE');
   const fence = fences[0] ?? null;
   if (fence !== null && fence.ownershipEpoch !== input.expectedOwnershipEpoch) {
-    throw new Error('MANCODE_OWNERSHIP_EPOCH_STALE');
+    throw new Error('STARCODE_OWNERSHIP_EPOCH_STALE');
   }
   if (
     fence === null &&
     (input.kind !== 'ownership_fence' || input.expectedOwnershipEpoch !== 0)
   ) {
-    throw new Error('MANCODE_REMOTE_OWNERSHIP_FENCE_MISSING');
+    throw new Error('STARCODE_REMOTE_OWNERSHIP_FENCE_MISSING');
   }
   const taskBundle = bundles[0] ?? null;
   const metadata = taskBundle === null ? null : metadataFromBundle(taskBundle);
   if (fence !== null) {
     if (taskBundle === null || metadata === null) {
-      throw new Error('MANCODE_TASK_UNAVAILABLE');
+      throw new Error('STARCODE_TASK_UNAVAILABLE');
     }
     assertFenceBundleConsistent(fence, taskBundle, metadata);
   }
@@ -335,13 +335,13 @@ function prepareOwnershipFence(
   assertRemoteTaskCoordination(metadata);
   assertTaskBundleIdentity(taskBundle, context.taskRef);
   if (metadata.ownerActorId === null) {
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   }
   if (
     (context.taskBundle?.bundleDigest ?? null) !==
     expectedPredecessorBundleDigest
   ) {
-    throw new Error('MANCODE_TASK_BUNDLE_DIVERGED');
+    throw new Error('STARCODE_TASK_BUNDLE_DIVERGED');
   }
   if (context.fence === null) {
     assertRemoteTaskEligible(metadata);
@@ -350,7 +350,7 @@ function prepareOwnershipFence(
       metadata.ownershipEpoch !== 0 ||
       taskBundle.ownershipEpoch !== 0
     ) {
-      throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+      throw new Error('STARCODE_TASK_OWNER_REQUIRED');
     }
   } else {
     assertCurrentTaskOwner(context);
@@ -358,21 +358,21 @@ function prepareOwnershipFence(
       metadata.ownerActorId !== context.fence.ownerActorId ||
       metadata.ownershipEpoch !== context.fence.ownershipEpoch
     ) {
-      throw new Error('MANCODE_OWNERSHIP_EPOCH_STALE');
+      throw new Error('STARCODE_OWNERSHIP_EPOCH_STALE');
     }
     if (taskBundle.taskRevision < context.fence.taskRevision) {
-      throw new Error('MANCODE_TASK_REVISION_CONFLICT');
+      throw new Error('STARCODE_TASK_REVISION_CONFLICT');
     }
     if (taskBundle.taskRevision === context.fence.taskRevision) {
       assertRemoteTaskRebindEligible(metadata);
       if (taskBundle.aggregateDigest !== context.fence.aggregateDigest) {
-        throw new Error('MANCODE_SPLIT_BRAIN');
+        throw new Error('STARCODE_SPLIT_BRAIN');
       }
       if (
         taskBundle.codeRef.branch !== context.taskBundle?.codeRef.branch ||
         taskBundle.codeRef.head === context.taskBundle?.codeRef.head
       ) {
-        throw new Error('MANCODE_REMOTE_FENCE_NO_CHANGE');
+        throw new Error('STARCODE_REMOTE_FENCE_NO_CHANGE');
       }
       return prepared(
         context,
@@ -433,11 +433,11 @@ function prepareClaimAcquire(
 ): PreparedGitRefCoordinationMutation {
   const { fence, taskBundle, metadata } = requireTaskContext(context);
   assertRemoteTaskEligible(metadata);
-  assertRemoteManteamPlanReady(metadata, taskBundle);
+  assertRemoteStarteamPlanReady(metadata, taskBundle);
   assertOwnerOrParticipant(context, metadata);
   const source = parseClaim(proposal);
   if (context.claims.some((claim) => claim.claimId === source.claimId)) {
-    throw new Error('MANCODE_CLAIM_ID_CONFLICT');
+    throw new Error('STARCODE_CLAIM_ID_CONFLICT');
   }
   if (
     !sameTaskRef(source.taskRef, context.taskRef) ||
@@ -448,10 +448,10 @@ function prepareClaimAcquire(
     source.predecessorClaimId !== null ||
     source.successorClaimId !== null
   ) {
-    throw new Error('MANCODE_REMOTE_CLAIM_PROPOSAL_INVALID');
+    throw new Error('STARCODE_REMOTE_CLAIM_PROPOSAL_INVALID');
   }
   if (!source.coordinationDomainId.startsWith('git-ref:')) {
-    throw new Error('MANCODE_COORDINATION_DOMAIN_MISMATCH');
+    throw new Error('STARCODE_COORDINATION_DOMAIN_MISMATCH');
   }
   assertClaimSnapshotCurrent(source, fence, taskBundle, metadata, context.now);
   assertClaimScopeSubset(source.scope, {
@@ -471,7 +471,7 @@ function prepareClaimAcquire(
     conflict.acquisition === 'sync_or_confirm' ||
     conflict.acquisition === 'unavailable'
   ) {
-    throw new Error('MANCODE_SCOPE_CONFLICT');
+    throw new Error('STARCODE_SCOPE_CONFLICT');
   }
   const claim = bindClaim(context, {
     ...source,
@@ -498,21 +498,21 @@ function prepareClaimRenew(
   assertRemoteTaskEligible(metadata);
   const claim = requireClaim(context, claimId, expectedRevision);
   assertClaimOwner(context, claim);
-  if (claim.state !== 'active') throw new Error('MANCODE_CLAIM_NOT_ACTIVE');
+  if (claim.state !== 'active') throw new Error('STARCODE_CLAIM_NOT_ACTIVE');
   if (
     deriveClaimValidity(
       claim,
       claimValidation(fence, taskBundle, metadata, context.now),
     ) !== 'fresh'
   ) {
-    throw new Error('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+    throw new Error('STARCODE_CLAIM_REVALIDATION_REQUIRED');
   }
   assertTimestamp(expiresAt, 'git-ref claim expiresAt');
   if (
     Date.parse(expiresAt) <= Date.parse(claim.expiresAt) ||
     Date.parse(expiresAt) <= context.now.getTime()
   ) {
-    throw new Error('MANCODE_CLAIM_TTL_INVALID');
+    throw new Error('STARCODE_CLAIM_TTL_INVALID');
   }
   const next = bindClaim(context, {
     ...claim,
@@ -531,7 +531,7 @@ function prepareClaimRelease(
   const { fence, taskBundle } = requireTaskContext(context);
   const claim = requireClaim(context, claimId, expectedRevision);
   assertClaimOwner(context, claim);
-  if (claim.state !== 'active') throw new Error('MANCODE_CLAIM_NOT_ACTIVE');
+  if (claim.state !== 'active') throw new Error('STARCODE_CLAIM_NOT_ACTIVE');
   const next = bindClaim(context, {
     ...claim,
     state: 'released',
@@ -549,11 +549,11 @@ function prepareClaimReclaim(
 ): PreparedGitRefCoordinationMutation {
   const { fence, taskBundle } = requireTaskContext(context);
   assertCurrentTaskOwner(context);
-  if (!reason.trim()) throw new Error('MANCODE_RECLAIM_REASON_REQUIRED');
+  if (!reason.trim()) throw new Error('STARCODE_RECLAIM_REASON_REQUIRED');
   const claim = requireClaim(context, claimId, expectedRevision);
-  if (claim.state !== 'active') throw new Error('MANCODE_CLAIM_NOT_ACTIVE');
+  if (claim.state !== 'active') throw new Error('STARCODE_CLAIM_NOT_ACTIVE');
   if (Date.parse(claim.expiresAt) > context.now.getTime()) {
-    throw new Error('MANCODE_CLAIM_NOT_EXPIRED');
+    throw new Error('STARCODE_CLAIM_NOT_EXPIRED');
   }
   const next = bindClaim(context, {
     ...claim,
@@ -578,14 +578,14 @@ function prepareClaimRevalidate(
     claim.implementationScopeDigest !== metadata.implementationScope.digest ||
     Date.parse(claim.expiresAt) <= context.now.getTime()
   ) {
-    throw new Error('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+    throw new Error('STARCODE_CLAIM_REVALIDATION_REQUIRED');
   }
   const validity = deriveClaimValidity(
     claim,
     claimValidation(fence, taskBundle, metadata, context.now),
   );
   if (validity !== 'needs_revalidation' && validity !== 'code_ref_stale') {
-    throw new Error('MANCODE_CLAIM_REVALIDATION_NOT_REQUIRED');
+    throw new Error('STARCODE_CLAIM_REVALIDATION_NOT_REQUIRED');
   }
   const next = bindClaim(context, {
     ...claim,
@@ -616,20 +616,20 @@ function prepareClaimTransfer(
       claimValidation(fence, taskBundle, metadata, context.now),
     ) !== 'fresh'
   ) {
-    throw new Error('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+    throw new Error('STARCODE_CLAIM_REVALIDATION_REQUIRED');
   }
   if (toActorId === context.input.actorId) {
-    throw new Error('MANCODE_CLAIM_TRANSFER_TARGET_INVALID');
+    throw new Error('STARCODE_CLAIM_TRANSFER_TARGET_INVALID');
   }
   if (!metadata.participants.includes(toActorId)) {
-    throw new Error('MANCODE_PARTICIPANT_REQUIRED');
+    throw new Error('STARCODE_PARTICIPANT_REQUIRED');
   }
   assertJoinedActor(context, toActorId);
   if (
     successorClaimId === claim.claimId ||
     context.claims.some((candidate) => candidate.claimId === successorClaimId)
   ) {
-    throw new Error('MANCODE_CLAIM_ID_CONFLICT');
+    throw new Error('STARCODE_CLAIM_ID_CONFLICT');
   }
   const predecessor = bindClaim(context, {
     ...claim,
@@ -677,7 +677,7 @@ function prepareHandoffDraft(
   if (
     context.handoffs.some((handoff) => handoff.handoffId === source.handoffId)
   ) {
-    throw new Error('MANCODE_HANDOFF_ID_CONFLICT');
+    throw new Error('STARCODE_HANDOFF_ID_CONFLICT');
   }
   if (
     !sameTaskRef(source.taskRef, context.taskRef) ||
@@ -688,7 +688,7 @@ function prepareHandoffDraft(
     source.ownershipEpochAtOffer !== fence.ownershipEpoch ||
     !metadata.participants.includes(source.toActorId)
   ) {
-    throw new Error('MANCODE_REMOTE_HANDOFF_PROPOSAL_INVALID');
+    throw new Error('STARCODE_REMOTE_HANDOFF_PROPOSAL_INVALID');
   }
   assertJoinedActor(context, source.toActorId);
   assertHandoffClaims(source, context.claims, fence, context.now);
@@ -715,7 +715,7 @@ function prepareHandoffTransition(
   const handoff = requireHandoff(context, handoffId, expectedRevision);
   assertHandoffBundleCurrent(handoff, taskBundle);
   if (!metadata.participants.includes(handoff.toActorId)) {
-    throw new Error('MANCODE_HANDOFF_RECIPIENT_NOT_PARTICIPANT');
+    throw new Error('STARCODE_HANDOFF_RECIPIENT_NOT_PARTICIPANT');
   }
   let next: HandoffV1;
   if (kind === 'handoff_offer') {
@@ -724,7 +724,7 @@ function prepareHandoffTransition(
       context.input.actorId !== handoff.fromActorId ||
       context.input.actorId !== fence.ownerActorId
     ) {
-      throw new Error('MANCODE_HANDOFF_NOT_DRAFT');
+      throw new Error('STARCODE_HANDOFF_NOT_DRAFT');
     }
     next = parseHandoff({
       ...handoff,
@@ -735,24 +735,24 @@ function prepareHandoffTransition(
     });
   } else if (kind === 'handoff_reject') {
     if (handoff.state !== 'offered') {
-      throw new Error('MANCODE_HANDOFF_NOT_OFFERED');
+      throw new Error('STARCODE_HANDOFF_NOT_OFFERED');
     }
     if (context.input.actorId !== handoff.toActorId) {
-      throw new Error('MANCODE_HANDOFF_ACTOR_MISMATCH');
+      throw new Error('STARCODE_HANDOFF_ACTOR_MISMATCH');
     }
     if (reason === undefined || !reason.trim()) {
-      throw new Error('MANCODE_HANDOFF_REJECTION_REASON_REQUIRED');
+      throw new Error('STARCODE_HANDOFF_REJECTION_REASON_REQUIRED');
     }
     next = terminalHandoff(context, handoff, 'rejected', reason);
   } else {
     if (handoff.state !== 'draft' && handoff.state !== 'offered') {
-      throw new Error('MANCODE_HANDOFF_NOT_CANCELLABLE');
+      throw new Error('STARCODE_HANDOFF_NOT_CANCELLABLE');
     }
     if (
       context.input.actorId !== handoff.fromActorId &&
       context.input.actorId !== fence.ownerActorId
     ) {
-      throw new Error('MANCODE_HANDOFF_ACTOR_MISMATCH');
+      throw new Error('STARCODE_HANDOFF_ACTOR_MISMATCH');
     }
     next = terminalHandoff(context, handoff, 'cancelled', reason ?? null);
   }
@@ -783,19 +783,19 @@ function prepareHandoffAccept(
     input.expectedHandoffRevision,
   );
   if (handoff.state !== 'offered') {
-    throw new Error('MANCODE_HANDOFF_NOT_OFFERED');
+    throw new Error('STARCODE_HANDOFF_NOT_OFFERED');
   }
   if (context.input.actorId !== handoff.toActorId) {
-    throw new Error('MANCODE_HANDOFF_ACTOR_MISMATCH');
+    throw new Error('STARCODE_HANDOFF_ACTOR_MISMATCH');
   }
   if (
     fence.ownerActorId !== handoff.fromActorId ||
     fence.ownershipEpoch !== handoff.ownershipEpochAtOffer
   ) {
-    throw new Error('MANCODE_OWNERSHIP_EPOCH_STALE');
+    throw new Error('STARCODE_OWNERSHIP_EPOCH_STALE');
   }
   assertHandoffBundleCurrent(handoff, currentBundle);
-  if (!input.codeReachable) throw new Error('MANCODE_TASK_UNAVAILABLE');
+  if (!input.codeReachable) throw new Error('STARCODE_TASK_UNAVAILABLE');
 
   const nextMetadata = metadataFromBundle(input.taskBundle);
   const currentMetadata = metadataFromBundle(currentBundle);
@@ -813,7 +813,7 @@ function prepareHandoffAccept(
     input.taskBundle.codeRef.head !== currentBundle.codeRef.head ||
     !handoffMetadataOnlyTransfersOwner(currentMetadata, nextMetadata)
   ) {
-    throw new Error('MANCODE_OWNERSHIP_EPOCH_STALE');
+    throw new Error('STARCODE_OWNERSHIP_EPOCH_STALE');
   }
   const predecessors = handoff.claimIds.map((claimId) => {
     const claim = context.claims.find(
@@ -826,13 +826,13 @@ function prepareHandoffAccept(
       claim.ownershipEpochAtAcquire !== fence.ownershipEpoch ||
       Date.parse(claim.expiresAt) <= context.now.getTime()
     ) {
-      throw new Error('MANCODE_HANDOFF_CLAIM_UNAVAILABLE');
+      throw new Error('STARCODE_HANDOFF_CLAIM_UNAVAILABLE');
     }
     return claim;
   });
   assertHandoffClaims(handoff, context.claims, fence, context.now);
   if (input.successorClaimIds.length !== predecessors.length) {
-    throw new Error('MANCODE_HANDOFF_SUCCESSOR_CLAIM_COUNT_INVALID');
+    throw new Error('STARCODE_HANDOFF_SUCCESSOR_CLAIM_COUNT_INVALID');
   }
   const successorIds = new Set<Ulid>();
   for (const claimId of input.successorClaimIds) {
@@ -841,7 +841,7 @@ function prepareHandoffAccept(
       successorIds.has(claimId) ||
       context.claims.some((claim) => claim.claimId === claimId)
     ) {
-      throw new Error('MANCODE_HANDOFF_SUCCESSOR_CLAIM_INVALID');
+      throw new Error('STARCODE_HANDOFF_SUCCESSOR_CLAIM_INVALID');
     }
     successorIds.add(claimId);
   }
@@ -916,7 +916,7 @@ function requireTaskContext(context: MutationContext): {
     context.taskBundle === null ||
     context.metadata === null
   ) {
-    throw new Error('MANCODE_TASK_UNAVAILABLE');
+    throw new Error('STARCODE_TASK_UNAVAILABLE');
   }
   return {
     fence: context.fence,
@@ -940,7 +940,7 @@ function prepared(
         handoff.transport.taskBundleDigest !== taskBundle.bundleDigest,
     )
   ) {
-    throw new Error('MANCODE_TRANSPORT_HANDOFF_BUNDLE_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_HANDOFF_BUNDLE_MISMATCH');
   }
   return {
     operationId: context.input.operationId,
@@ -984,9 +984,9 @@ function requireClaim(
   const claim = context.claims.find(
     (candidate) => candidate.claimId === claimId,
   );
-  if (claim === undefined) throw new Error('MANCODE_CLAIM_NOT_FOUND');
+  if (claim === undefined) throw new Error('STARCODE_CLAIM_NOT_FOUND');
   if (claim.revision !== expectedRevision) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   return claim;
 }
@@ -1001,9 +1001,9 @@ function requireHandoff(
   const handoff = context.handoffs.find(
     (candidate) => candidate.handoffId === handoffId,
   );
-  if (handoff === undefined) throw new Error('MANCODE_HANDOFF_NOT_FOUND');
+  if (handoff === undefined) throw new Error('STARCODE_HANDOFF_NOT_FOUND');
   if (handoff.revision !== expectedRevision) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   return handoff;
 }
@@ -1080,7 +1080,7 @@ function assertCurrentTaskOwner(context: MutationContext): void {
     context.fence === null ||
     context.fence.ownerActorId !== context.input.actorId
   ) {
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   }
 }
 
@@ -1092,13 +1092,13 @@ function assertOwnerOrParticipant(
     context.fence?.ownerActorId !== context.input.actorId &&
     !metadata.participants.includes(context.input.actorId)
   ) {
-    throw new Error('MANCODE_PARTICIPANT_REQUIRED');
+    throw new Error('STARCODE_PARTICIPANT_REQUIRED');
   }
 }
 
 function assertClaimOwner(context: MutationContext, claim: ClaimV1): void {
   if (claim.ownerActorId !== context.input.actorId) {
-    throw new Error('MANCODE_CLAIM_OWNER_REQUIRED');
+    throw new Error('STARCODE_CLAIM_OWNER_REQUIRED');
   }
 }
 
@@ -1108,7 +1108,7 @@ function assertJoinedActor(context: MutationContext, actorId: Ulid): void {
       (profile) => profile.actorId === actorId,
     )
   ) {
-    throw new Error('MANCODE_PARTICIPANT_JOIN_REQUIRED');
+    throw new Error('STARCODE_PARTICIPANT_JOIN_REQUIRED');
   }
 }
 
@@ -1128,7 +1128,7 @@ function assertClaimSnapshotCurrent(
     claim.lastValidatedCodeRef.head !== taskBundle.codeRef.head ||
     Date.parse(claim.expiresAt) <= now.getTime()
   ) {
-    throw new Error('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+    throw new Error('STARCODE_CLAIM_REVALIDATION_REQUIRED');
   }
 }
 
@@ -1148,7 +1148,7 @@ function assertAllActiveClaimsFresh(
         ) !== 'fresh',
     )
   ) {
-    throw new Error('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+    throw new Error('STARCODE_CLAIM_REVALIDATION_REQUIRED');
   }
 }
 
@@ -1187,7 +1187,7 @@ function assertHandoffClaims(
     expected.length !== actual.length ||
     expected.some((claimId, index) => claimId !== actual[index])
   ) {
-    throw new Error('MANCODE_HANDOFF_CLAIM_SET_INVALID');
+    throw new Error('STARCODE_HANDOFF_CLAIM_SET_INVALID');
   }
   if (
     owned.some(
@@ -1196,7 +1196,7 @@ function assertHandoffClaims(
         Date.parse(claim.expiresAt) <= now.getTime(),
     )
   ) {
-    throw new Error('MANCODE_HANDOFF_CLAIM_UNAVAILABLE');
+    throw new Error('STARCODE_HANDOFF_CLAIM_UNAVAILABLE');
   }
 }
 
@@ -1215,7 +1215,7 @@ function assertHandoffBundleCurrent(
       (handoff.transport.mode !== 'git-ref' ||
         handoff.transport.state !== 'published'))
   ) {
-    throw new Error('MANCODE_HANDOFF_TASK_UNAVAILABLE');
+    throw new Error('STARCODE_HANDOFF_TASK_UNAVAILABLE');
   }
 }
 
@@ -1245,7 +1245,7 @@ function metadataFromBundle(
   const artifacts = taskBundle.artifacts.filter(
     (artifact) => artifact.kind === 'metadata',
   );
-  if (artifacts.length !== 1) throw new Error('MANCODE_TASK_UNAVAILABLE');
+  if (artifacts.length !== 1) throw new Error('STARCODE_TASK_UNAVAILABLE');
   const metadata = parseWorkflowMetadata(artifacts[0]?.content);
   if (
     !sameTaskRef(metadata.taskRef, taskBundle.taskRef) ||
@@ -1253,10 +1253,10 @@ function metadataFromBundle(
     metadata.ownershipEpoch !== taskBundle.ownershipEpoch ||
     taskBundle.aggregate.metadataDigest !== workflowMetadataDigest(metadata)
   ) {
-    throw new Error('MANCODE_TASK_BUNDLE_DIGEST_MISMATCH');
+    throw new Error('STARCODE_TASK_BUNDLE_DIGEST_MISMATCH');
   }
   if (metadata.transitionState !== 'stable') {
-    throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+    throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   }
   return metadata;
 }
@@ -1264,24 +1264,27 @@ function metadataFromBundle(
 function assertRemoteTaskEligible(metadata: WorkflowMetadataV3): void {
   assertRemoteTaskCoordination(metadata);
   if (metadata.status !== 'in_progress') {
-    throw new Error('MANCODE_REMOTE_COORDINATION_TASK_INVALID');
+    throw new Error('STARCODE_REMOTE_COORDINATION_TASK_INVALID');
   }
 }
 
 function assertRemoteTaskRebindEligible(metadata: WorkflowMetadataV3): void {
   assertRemoteTaskCoordination(metadata);
   if (metadata.status !== 'in_progress' && metadata.status !== 'blocked') {
-    throw new Error('MANCODE_REMOTE_COORDINATION_TASK_INVALID');
+    throw new Error('STARCODE_REMOTE_COORDINATION_TASK_INVALID');
   }
 }
 
 function assertRemoteTaskCoordination(metadata: WorkflowMetadataV3): void {
-  if (metadata.workflowMode !== 'manteam' || metadata.coordination !== 'team') {
-    throw new Error('MANCODE_REMOTE_COORDINATION_TASK_INVALID');
+  if (
+    metadata.workflowMode !== 'starteam' ||
+    metadata.coordination !== 'team'
+  ) {
+    throw new Error('STARCODE_REMOTE_COORDINATION_TASK_INVALID');
   }
 }
 
-function assertRemoteManteamPlanReady(
+function assertRemoteStarteamPlanReady(
   metadata: WorkflowMetadataV3,
   taskBundle: GitRefTaskBundleV1,
 ): void {
@@ -1289,15 +1292,15 @@ function assertRemoteManteamPlanReady(
     metadata.governance.planDecision !== 'governed_execution' ||
     metadata.currentStep < 5
   ) {
-    throw new Error('MANCODE_MANTEAM_PLAN_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_STARTEAM_PLAN_CONFIRMATION_REQUIRED');
   }
   const plan = taskBundle.artifacts.find(
     (artifact) => artifact.kind === 'plan',
   );
   if (plan === undefined || typeof plan.content !== 'string') {
-    throw new Error('MANCODE_MANTEAM_PLAN_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_STARTEAM_PLAN_CONFIRMATION_REQUIRED');
   }
-  assertManteamPlanContent(plan.content);
+  assertStarteamPlanContent(plan.content);
 }
 
 function handoffMetadataOnlyTransfersOwner(
@@ -1333,7 +1336,7 @@ function assertFenceBundleConsistent(
     fence.aggregateDigest !== taskBundle.aggregateDigest ||
     fence.ownerActorId !== metadata.ownerActorId
   ) {
-    throw new Error('MANCODE_REMOTE_OWNERSHIP_DIVERGED');
+    throw new Error('STARCODE_REMOTE_OWNERSHIP_DIVERGED');
   }
 }
 
@@ -1347,14 +1350,14 @@ function assertTaskBundleIdentity(
     taskBundle.aggregate.ownershipEpoch !== taskBundle.ownershipEpoch ||
     taskBundle.aggregateDigest !== digestCanonicalJson(taskBundle.aggregate)
   ) {
-    throw new Error('MANCODE_TASK_BUNDLE_DIGEST_MISMATCH');
+    throw new Error('STARCODE_TASK_BUNDLE_DIGEST_MISMATCH');
   }
 }
 
 function materializeHandoff(raw: HandoffV1, fetchedAt: string): HandoffV1 {
   const handoff = parseHandoff(raw);
   if (handoff.transport.mode !== 'git-ref') {
-    throw new Error('MANCODE_COORDINATION_DOMAIN_MISMATCH');
+    throw new Error('STARCODE_COORDINATION_DOMAIN_MISMATCH');
   }
   return parseHandoff({
     ...handoff,

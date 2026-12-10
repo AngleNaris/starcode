@@ -142,7 +142,7 @@ export async function writeTeamEvent(
     ) {
       return existing;
     }
-    throw new Error('MANCODE_TEAM_EVENT_ID_CONFLICT');
+    throw new Error('STARCODE_TEAM_EVENT_ID_CONFLICT');
   }
 }
 
@@ -158,7 +158,7 @@ export async function readTeamEvent(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError)
-      throw new Error('MANCODE_TEAM_EVENT_CORRUPT');
+      throw new Error('STARCODE_TEAM_EVENT_CORRUPT');
     throw error;
   }
 }
@@ -180,10 +180,10 @@ export async function listTeamEvents(
     try {
       assertUlid(eventId, 'team event filename');
     } catch {
-      throw new Error('MANCODE_TEAM_EVENT_CORRUPT');
+      throw new Error('STARCODE_TEAM_EVENT_CORRUPT');
     }
     const event = await readTeamEvent(projectRoot, eventId);
-    if (event === null) throw new Error('MANCODE_TEAM_EVENT_CORRUPT');
+    if (event === null) throw new Error('STARCODE_TEAM_EVENT_CORRUPT');
     events.push(event);
   }
   return events.sort((left, right) => compareUtf8(left.eventId, right.eventId));
@@ -207,7 +207,7 @@ export async function findTeamEventByDedupeKey(
 export function teamEventDirectory(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'shared',
     'team',
     'events',
@@ -236,7 +236,7 @@ export function dedupeTeamEvents(
       existingById !== undefined &&
       teamEventDigest(existingById) !== teamEventDigest(event)
     ) {
-      throw new Error('MANCODE_TEAM_EVENT_ID_CONFLICT');
+      throw new Error('STARCODE_TEAM_EVENT_ID_CONFLICT');
     }
     byEventId.set(event.eventId, event);
 
@@ -267,7 +267,7 @@ export function assertTeamEventDedupeCompatible(
     digestCanonicalJson(teamEventDedupePayload(existing)) !==
     digestCanonicalJson(teamEventDedupePayload(candidate))
   ) {
-    throw new Error('MANCODE_TEAM_EVENT_DEDUPE_CONFLICT');
+    throw new Error('STARCODE_TEAM_EVENT_DEDUPE_CONFLICT');
   }
 }
 

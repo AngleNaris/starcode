@@ -1,18 +1,10 @@
 {
-  "name": "mancode",
-  "version": "0.6.11",
-  "description": "AI coding agent workflow harness with mancode Continuity for cross-conversation tasks, decisions, verification, and team coordination.",
+  "name": "starcode",
+  "version": "0.6.12",
+  "description": "AI coding agent workflow harness with starcode Continuity for cross-conversation tasks, decisions, verification, and team coordination.",
   "type": "module",
   "license": "AGPL-3.0-only",
   "author": "whitelonng",
-  "homepage": "https://whitelonng.github.io/mancode/",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/whitelonng/mancode.git"
-  },
-  "bugs": {
-    "url": "https://github.com/whitelonng/mancode/issues"
-  },
   "keywords": [
     "claude-code",
     "ai-agent",
@@ -40,7 +32,7 @@
     "node": ">=22.5.0"
   },
   "bin": {
-    "mancode": "dist/cli.js"
+    "starcode": "dist/cli.js"
   },
   "exports": {
     ".": "./dist/index.js"
@@ -76,17 +68,21 @@
     "lint": "biome check src tests",
     "typecheck": "tsc --noEmit",
     "format": "biome format --write src tests",
-    "prepublishOnly": "npm run check"
+    "prepublishOnly": "npm run check",
+    "pack:skill": "node scripts/pack-skill.mjs",
+    "test:portable": "node scripts/test-portable.mjs"
   },
   "dependencies": {
     "commander": "^12.1.0",
     "js-tiktoken": "^1.0.21",
     "jsonc-parser": "^3.3.1",
+    "pngjs": "^7.0.0",
     "semver": "^7.8.5"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
     "@types/node": "^22.10.0",
+    "@types/pngjs": "^6.0.5",
     "@types/semver": "^7.8.0",
     "@vitest/coverage-v8": "^3.2.7",
     "tsup": "^8.3.5",

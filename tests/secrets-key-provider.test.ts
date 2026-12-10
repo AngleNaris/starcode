@@ -42,7 +42,7 @@ let context: vaultModule.VaultContext;
 let previousExit: typeof process.exitCode;
 beforeEach(async () => {
   root = await realpath(
-    await mkdtemp(path.join(os.tmpdir(), 'mancode-key-provider-')),
+    await mkdtemp(path.join(os.tmpdir(), 'starcode-key-provider-')),
   );
   context = {
     directory: path.join(root, 'vault'),
@@ -58,7 +58,12 @@ beforeEach(async () => {
 afterEach(async () => {
   process.exitCode = previousExit;
   vi.restoreAllMocks();
-  await rm(root, { recursive: true, force: true });
+  await rm(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 });
 
 describe.skipIf(process.platform === 'win32')(
@@ -77,7 +82,7 @@ describe.skipIf(process.platform === 'win32')(
           message: 'KEYSTORE_UNAVAILABLE',
         });
         expect(native.constructor).toHaveBeenCalledWith(
-          'mancode.secrets.v1',
+          'starcode.secrets.v1',
           expect.any(String),
         );
         expect(native.set).toHaveBeenCalledTimes(stage === 'set' ? 1 : 0);

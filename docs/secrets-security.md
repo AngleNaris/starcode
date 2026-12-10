@@ -1,6 +1,6 @@
 # Secrets V1 security boundary
 
-V1 reduces accidental disclosure through normal Agent prompts, argv, inherited environment and default tool output. It trusts the OS, mancode installation, Keychain, the reviewed Node runtime and the approved executor with its dependencies. It is not a sandbox against another process with the same user privileges. TTY checks, private POSIX modes, installation snapshots and hashes do not change that boundary.
+V1 reduces accidental disclosure through normal Agent prompts, argv, inherited environment and default tool output. It trusts the OS, starcode installation, Keychain, the reviewed Node runtime and the approved executor with its dependencies. It is not a sandbox against another process with the same user privileges. TTY checks, private POSIX modes, installation snapshots and hashes do not change that boundary.
 
 Records use AES-256-GCM, random 32-byte keys, fresh 12-byte nonces and 16-byte tags. AAD binds schema, vault, key, workspace, record kind/name and entry identity. No plaintext is released before tag validation. Approval records and catalogue metadata are independently authenticated encrypted records in the same atomic vault authority. Approval binds secret identity/revision, workspace, input schema, output policy and exact package/runtime identity. The untrusted display registry is never consulted for authorization. Valid old vault/approval snapshots can be replayed by a same-user attacker; this version does not claim rollback resistance.
 

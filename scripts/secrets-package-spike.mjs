@@ -12,7 +12,7 @@ const results=[];
 for(const optional of [true,false]){
  const install=path.join(base,optional?'installed':'without-keyring');await mkdir(install,{recursive:true});
  run('npm',['install','--ignore-scripts','--no-audit','--no-fund',...(optional?[]:['--omit=optional']),'--prefix',install,path.join(base,pack.filename)]);
- const pkg=path.join(install,'node_modules/mancode'),cli=path.join(pkg,'dist/cli.js');
+ const pkg=path.join(install,'node_modules/starcode'),cli=path.join(pkg,'dist/cli.js');
  for(const f of await readdir(path.join(pkg,'dist'))){if(!/\.(?:js|map|ts)$/.test(f))continue;assert(!/src\/gateway\/|src\/commands\/privacy-gateway|startGatewayServer|registerPrivacyGatewayCommands/.test(await readFile(path.join(pkg,'dist',f),'utf8')),f);}
  for(const args of [['privacy','gateway','run'],['init','--gateway-privacy'],['init','--no-gateway-privacy']]){const r=spawnSync(process.execPath,[cli,...args],{cwd:install,encoding:'utf8'});assert.notEqual(r.status,0);assert.match(r.stderr,/unknown/);}
  const project=path.join(install,'project');await mkdir(project,{recursive:true});

@@ -1,0 +1,104 @@
+<!-- starcode:context-document
+{
+  "schemaVersion": 1,
+  "id": "delivery-hard-gates",
+  "title": "程序化反偷懒交付硬门禁与独立复审契约",
+  "applicability": {
+    "modules": ["delivery-hard-gates", "verification", "review"],
+    "paths": [
+      "src/context/delivery-proof.ts",
+      "src/context/star-delivery-runtime.ts",
+      "src/context/verification-record.ts",
+      "src/commands/star-delivery.ts",
+      "src/commands/test-probe.ts",
+      "src/commands/kfl-probe.ts",
+      "src/commands/context.ts",
+      "src/system/tdd-evidence.ts",
+      "src/system/vitest-launcher.ts",
+      "src/system/vitest-assertion-runner.ts",
+      "src/system/vitest-evidence-reporter.ts",
+      "skills/starcode/references/delivery-proof.md"
+    ]
+  },
+  "dependsOn": ["starcode-project", "windows-process-supervision"],
+  "sections": [
+    { "id": "gate-invariants", "title": "交付硬门禁全局约束与信任边界", "global": true },
+    { "id": "proof-and-probes", "title": "交付证据结构、真实断言探针与 UI/KFL 校验", "global": false },
+    { "id": "independent-reviewer-session", "title": "独立复审会话与提交协议", "global": false }
+  ]
+}
+-->
+<!-- starcode:section gate-invariants -->
+# 程序化反偷懒交付硬门禁与独立复审契约
+
+本模块规定新建文档绑定模块交付任务（`starcode workflow create star "<目标>" --delivery`，planning policy 3）的程序化交付硬门禁，防止手填假测试、零断言假绿、复用空白截图以及实施者自审冒充独立复审。
+
+## 全局约束与兼容边界
+
+- **适用范围**：通过 `workflow create star "<目标>" --delivery` 创建的新正式模块交付任务强制适用 `deliveryProof` 门禁；受管 `solo_handoff` 继承同一门禁。历史 planning policy 1/2 保留原有兼容语义，不追溯升级；普通无 TaskRef 的 Solo 不受影响。
+- **每次检查重读实物**：`verifyDeliveryProof` 在提交 `delivery ... proof`、`delivery ... inspect`、`delivery ... check` 与完工阶段均从磁盘重读并校验 SHA-256、执行回执、PNG 解码数据与宿主实时已安装技能摘要；任何代码 `HEAD`、受影响文件、证据文件或已安装 KFL 工具变化都会立即触发 stale 阻断。
+- **证据隔离路径**：测试报告、截图、复审 JSON 与 proof 输入存放在 `.starcode/local/evidence/`，避免证据自身污染代码内容摘要（`changeDigest`）。所有证据路径必须为项目内安全相对路径且禁止符号链接。
+- **普通写入者隔离**：`src/context/verification-record.ts` 禁止非 `proof` 通道的全表 verification writer 新增或改写 `deliveryProof`（违规抛出 `STARCODE_INDEPENDENT_REVIEW_SESSION_REQUIRED`）。
+- **诚实信任边界**：
+  - 同机同写权限通过 `--reviewer-name` 自建的本地复审会话仅证明 `sessionId` 与 `actorId` 分离，显式标示 `independenceLevel: "local_session_only"`、`independenceVerified: false`、`isolationBoundary: "same_host_same_write_permission"` 与 `boundaryNotice`（未接入外部隔离写权限审查端，独立性未做密码学/进程隔离验证）；真正需要外部独立认证时通过 `externalAttestation` 与可插拔 `ExternalReviewAttestationVerifier` 扩展点核验，绝不把本地自签会话冒充为已证明外部独立审查。
+  - PNG 非空白/像素去重与 KFL 探针通过不能替代人工逐像素视觉审美与交互目检。
+  - 门禁在 CLI 权威层校验交付资格，不拦截宿主环境的任意文件编辑。
+<!-- starcode:section proof-and-probes -->
+## `deliveryProof` 覆盖与校验链
+
+`src/context/star-delivery-runtime.ts` 在 `inspectStarDelivery` 中合并当前已提交改动（相对于 `baseHead`）与工作区未提交文件（排除 `.starcode/`、绑定计划文档与 `项目进度.html`），并基于 requirements 的 `verificationSurfaces`（含 `browser` 或 `device`）推导 `uiRequired`，再交由 `src/context/delivery-proof.ts` 的 `verifyDeliveryProof` 逐项核验：
+
+1. **变更与组件全覆盖**：`proof.head`、`proof.changeDigest` 与 `proof.executorActorId` 必须与当前任务快照严格一致；每一个实际变更路径都必须落在 `proof.components[].paths` 中，否则拒绝（`STARCODE_AFFECTED_COMPONENT_MISSING`）。路径扩展名为 `.vue`/`.svelte`/`.tsx`/`.jsx`/`.html`/`.css`/`.scss` 或 `kind: "ui"` 的组件均视为 UI 组件；若 `uiRequired` 为真且无 UI 组件则阻断（`STARCODE_UI_COMPONENT_REQUIRED`）。
+2. **状态级真实测试探针（`starcode probe-tests`）**：
+   - 入口：`starcode probe-tests --file <input.json> --json`（`src/commands/test-probe.ts`），输入 `{ argv, head, changeDigest, component, state }`（其中 `argv` 为包内 Node 后的参数，指向业务项目自身安装的 Vitest 3；Starcode 不为业务项目捆绑测试框架）。
+   - 受管执行：`buildVitestArgv` 强制由包内 `process.execPath` 启动打包内置的 `dist/execution/vitest-launcher.js`，在测试 worker 中加载 `vitest-runner.js` 捕获每个用例真实的 `expect` 断言调用次数，并由 `vitest-reporter.js` 写出绑有 `runId`、`executorId` 的 `raw.json`，全程运行在 `runBoundedCommand` 有界 supervisor 之下（详见 `windows-process-supervision` 契约）。
+   - 强校验链：`verifyDeliveryProof` 同时核验 `report.json`、`raw.json` 以及 supervisor 目录下的 `request.json` 与 `result.json`——必须确认可执行路径与受管 launcher/reporter/runner 完全一致、`result.status === "succeeded"`、`exitCode === 0`、`started === true`、`cleanupConfirmed === true`、`collectionErrors === 0`、`unhandledErrors === 0`、`commandDigest` 与 `runId`/`executorId` 全链一致，且每行用例的 `name`/`status`/`assertions` 与 `raw.json` 精确匹配。
+   - 反假绿红线：每个 `(component, state)` 至少有一条 `status === "passed"` 且累计真实断言数 `> 0`；失败、全 `skipped`、0 断言空测或手填统计一律阻断（`STARCODE_REAL_ASSERTIONS_REQUIRED` / `STARCODE_TEST_PRODUCER_REQUIRED`）。
+   - Rust 或 Python 项目在同一输入中用 `"adapter":"cargo"` 或 `"adapter":"pytest"` 替代 `argv`。执行机需要可用的 Cargo 或安装了 pytest 的 Python。固定命令运行整个项目测试，汇总通过、失败和跳过的用例数。门禁重读受管执行器原始结果并核对 SHA-256、命令、运行身份、HEAD、changeDigest 和组件状态。失败、零通过、输出截断或未确认清理都会阻断。
+3. **UI 状态截图解码与像素级去重**：
+   - 每个 UI 组件的每个状态必须提供至少一张真实操作后的 PNG 截图。
+   - `assertNonblankPng` 校验 PNG 魔数、尺寸上限（宽/高 `<= 8192` 且总像素 `<= 16,000,000`），调用 `pngjs` 开启 `checkCRC: true` 完整解码，要求宽/高 `>= 2` 且经 Alpha 合成后存在至少一组 RGB 通道差值 `>= 8` 的像素变化，拒绝损坏图、纯色图与全透明空白图。
+   - 以解码后 RGBA 像素缓冲区计算 SHA-256 跨状态去重，即使重新压缩/重编码同一张截图也会因解码像素摘要碰撞而被拒绝（`STARCODE_SCREENSHOT_REUSED`）。
+4. **已安装 KFL 实时探针（`starcode probe-kfl`）**：
+   - 宿主信任根与防遮蔽：技能探测（`src/system/installed-skills.ts`）全程使用 `lstat` 拒绝符号链接/目录联接并区分 `missing`/`unreadable`/`symlink_rejected`/`incomplete`；`probe-kfl` 与 `verifyDeliveryProof` 默认仅信任 `source === "host"` 的宿主级 KFL，拒绝项目仓内 `.codex/skills`/`.agents/skills`/`.claude/skills`/`.dsh/skills` 遮蔽副本执行任意 JS 或伪造绿灯（`STARCODE_KFL_PROJECT_SHADOW_REJECTED`），仅在调用方通过受控配置显式批准并记录 `skillSource` 时才放行项目副本。
+   - 输入越界、超大清单与独占输出根：`--manifest`、`--html`、`--html-root` 规范化及 `realpath` 后必须留在 `projectRoot` 内且无符号链接；manifest 文件有 `1 MiB` 上限；调用 `tools/audit.mjs` 时强制传入本次运行独占的 `--output-root <runDirectory>/output` 与 `--html-root <projectRoot>`（不传 `--allow-overwrite`），防止覆写已有文件或越界读取。
+   - 完整实现摘要防篡改：`toolDigest`（`src/system/kfl-digest.ts`）同时绑定入口 `audit.mjs`、全部 `tools/lib/*` 辅助模块、`tools/package.json`/锁文件以及 `grid`/`surface` 入口，任意改动 `tools/lib/interaction-probes.mjs` 等实现文件均触发 `STARCODE_KFL_PROBE_STALE`。
+   - 若存在 UI 组件且当前宿主动态探测到已安装 `kasidia-frontend-law`，`proof.kfl` 为必填项（缺失即抛 `STARCODE_KFL_PROBE_REQUIRED`）；宿主 KFL 存在符号链接/不可读/不完整时同样阻断而非静默跳过。
+   - Report v2 按组件、状态、视口和主题逐格验收。每格需要专属截图和成功探针，硬违规须为空。保留 advisories 及有理由的豁免。未覆盖区域通过 `reviewBoundary.kflCoverage` 展示。可传 `--geometry rounded|square` 与 `--adopt-rules <csv>`。
+   - grid 项目继续用 `--file` 传入项目内 `{ manifest, html, viewports? }` 并将回执附入 `proof.kfl.grid`。门禁重算磁盘上当前 `SKILL.md` 与完整 KFL 工具树摘要，校验与 `skillDigest`/`toolDigest` 一致，核验 supervisor `request.json`/`result.json` 的身份、命令摘要、参数边界与 `cleanupConfirmed === true`，并确认报告 `results[]` 非空且每项均满足 `regions > 0`、`edges > 0`、`violations.length === 0`。缺少浏览器或依赖导致探针失败直接阻断，不可降级替换为工具单测。
+<!-- starcode:section independent-reviewer-session -->
+## 独立复审会话与提交协议
+
+### 创建独立复审身份与会话
+
+```bash
+starcode context session new \
+  --client <client> \
+  --reviewer-name "<审查者标签>" \
+  --json
+```
+
+实现于 `src/commands/context.ts`：
+
+- 前置要求项目已存在实施者本地身份（`.starcode/local/actor.json`），且 `--reviewer-name` 为非空、无 NUL、长度 `<= 160` 的标签。
+- 生成新的独立 ULID 作为 `reviewer.actorId`，独占写入 `.starcode/local/reviewers/<actorId>.json`（含 `delegatedByActorId` 指向当前实施者，并明确标示 `independenceLevel: "local_session_only"`、`independenceVerified: false`、`isolationBoundary: "same_host_same_write_permission"` 与 `boundaryNotice`），**绝不修改或覆盖实施者自身的 `.starcode/local/actor.json`**。
+- 基于该 `reviewer.actorId` 创建独立的 bootstrap session，返回 `{ session, reviewer }`；`inspect`/`proof`/`check` 均输出 `reviewBoundary` 如实标示边界。若未提供经外部校验器核验的 `externalAttestation`，禁止在 `proof.json` 或 `review.json` 中自称 `external_attested` / `independenceVerified: true`。
+
+### 复审报告与 `delivery proof` 提交
+
+1. 独立审查者在其独立上下文中阅读需求、完整变更 diff、测试报告、PNG 截图与 KFL 报告，输出复审 JSON（存放在 `.starcode/local/evidence/review.json`）：
+   - 必填字段：`head`、`changeDigest`、`reviewerActorId`、`status: "passed"`、`findings: []`；若存在未修复问题则须先修复、重跑受影响验证并按新摘要重审。
+2. 以复审者专属会话提交证据包：
+
+```bash
+starcode workflow delivery <TaskRef> proof \
+  --file .starcode/local/evidence/proof.json \
+  --expected-revision <n> \
+  --session <reviewer-session-id> \
+  --client <client> \
+  --json
+```
+
+3. 程序化身份与新鲜度阻断：
+   - `recordV3DeliveryProof` 强校验当前调用会话的 `session.actorId === proof.reviewerActorId`、`session.sessionId === proof.reviewerSessionId` 且 `proof.reviewerActorId !== proof.executorActorId`；实施者用自己会话代填不同 actor 字段会被直接拒绝。
+   - 同时调用 `inspectStarDelivery` 全链预检，存在 `delivery_proof_incomplete` 阻塞项即拒绝落盘；落盘后 `deliveryProof` 计入 verification ledger digest，随后依次执行 `workflow delivery <TaskRef> inspect`、`check` 与正式 `workflow complete`。

@@ -1,19 +1,19 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { installMancodeCore, readTextIfExists } from './common.js';
+import { installStarcodeCore, readTextIfExists } from './common.js';
 import { replaceManagedBlock } from './managed-block.js';
 import { installQoderCommands } from './mode-skills.js';
 import type { InstallAdapterOptions } from './registry.js';
 import { generateSharedContent } from './shared-content.js';
 
-export const QODER_MANCODE_START_MARKER = '<!-- mancode:qoder:start -->';
-export const QODER_MANCODE_END_MARKER = '<!-- mancode:qoder:end -->';
+export const QODER_STARCODE_START_MARKER = '<!-- starcode:qoder:start -->';
+export const QODER_STARCODE_END_MARKER = '<!-- starcode:qoder:end -->';
 
 export async function installQoder(
   projectRoot: string,
   options: InstallAdapterOptions,
 ): Promise<void> {
-  await installMancodeCore(projectRoot);
+  await installStarcodeCore(projectRoot);
 
   const agentsPath = path.join(projectRoot, 'AGENTS.md');
   const existing = await readTextIfExists(agentsPath);
@@ -33,13 +33,13 @@ export async function installQoder(
   });
 
   const block = [
-    QODER_MANCODE_START_MARKER,
-    '<!-- Managed by mancode. Do not edit this block manually. -->',
+    QODER_STARCODE_START_MARKER,
+    '<!-- Managed by starcode. Do not edit this block manually. -->',
     '',
-    '# mancode Configuration',
+    '# starcode Configuration',
     '',
     sharedContent.trim(),
-    QODER_MANCODE_END_MARKER,
+    QODER_STARCODE_END_MARKER,
   ].join('\n');
 
   await writeFile(
@@ -47,8 +47,8 @@ export async function installQoder(
     replaceManagedBlock(
       existing,
       block,
-      QODER_MANCODE_START_MARKER,
-      QODER_MANCODE_END_MARKER,
+      QODER_STARCODE_START_MARKER,
+      QODER_STARCODE_END_MARKER,
     ),
     'utf-8',
   );

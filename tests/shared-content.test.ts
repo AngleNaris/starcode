@@ -9,8 +9,8 @@ describe('generateSharedContent', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-shared-content-'));
-    await mkdir(path.join(dir, '.mancode', 'aesthetics'), {
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-shared-content-'));
+    await mkdir(path.join(dir, '.starcode', 'aesthetics'), {
       recursive: true,
     });
     await writeProfile({
@@ -21,7 +21,12 @@ describe('generateSharedContent', () => {
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('renders project context, practice rules, modes, and downgrade guidance', async () => {
@@ -46,8 +51,8 @@ describe('generateSharedContent', () => {
 
     expect(content).toContain('Platform adapter: Codex (ChatGPT desktop/CLI)');
     expect(content).toContain('Tech stack: React + TypeScript');
-    expect(content).toContain('read `.mancode/state.json`');
-    expect(content).toContain('read `.mancode/aesthetics/style-tokens.json`');
+    expect(content).toContain('read `.starcode/state.json`');
+    expect(content).toContain('read `.starcode/aesthetics/style-tokens.json`');
     expect(content).toContain('present 2-3 distinct product-appropriate');
     expect(content).toContain('then wait for the user to choose');
     expect(content).toContain('do not count as a selected visual direction');
@@ -58,14 +63,14 @@ describe('generateSharedContent', () => {
     );
     expect(content).toContain('never fall back to emoji');
     expect(content).toContain('YAGNI ladder');
-    expect(content).toContain('manba: diagnose bugs');
+    expect(content).toContain('starba: diagnose bugs');
     expect(content).toContain('Platform Downgrade');
     expect(content).toContain('Simulate the coaching staff');
     expect(content).toContain('Scout, Plan Coach, Head Coach');
     expect(content).toContain('semantic owner or source of truth is unclear');
     expect(content).toContain('historical compatibility');
     expect(content).toContain('NEEDS_REALIGNMENT');
-    expect(content).toContain('MANCODE_REFRAME_REQUIRED');
+    expect(content).toContain('STARCODE_REFRAME_REQUIRED');
     expect(content).toContain('do not call generic workflow update');
     expect(content).toContain(ACCEPTED_STATE_NARRATIVE_GUIDANCE);
     expect(countOccurrences(content, ACCEPTED_STATE_NARRATIVE_GUIDANCE)).toBe(
@@ -73,7 +78,7 @@ describe('generateSharedContent', () => {
     );
   });
 
-  it('renders the public manba name for legacy workflow state', async () => {
+  it('renders the public starba name for legacy workflow state', async () => {
     await writeState({ currentMode: 'mamba' });
 
     const content = await generateSharedContent(dir, {
@@ -89,7 +94,7 @@ describe('generateSharedContent', () => {
       uiLibrary: null,
     });
 
-    expect(content).toContain('Current mode: manba');
+    expect(content).toContain('Current mode: starba');
     expect(content).not.toContain('Current mode: mamba');
   });
 
@@ -253,7 +258,7 @@ describe('generateSharedContent', () => {
     });
 
     expect(content).not.toContain('stale=#123456');
-    expect(content).not.toContain('mancode Aesthetics');
+    expect(content).not.toContain('starcode Aesthetics');
   });
 
   it('omits mode and downgrade sections for minimal output', async () => {
@@ -271,18 +276,18 @@ describe('generateSharedContent', () => {
       uiLibrary: null,
     });
 
-    expect(content).toContain('mancode Practice Rules');
+    expect(content).toContain('starcode Practice Rules');
     expect(content).toContain(ACCEPTED_STATE_NARRATIVE_GUIDANCE);
     expect(countOccurrences(content, ACCEPTED_STATE_NARRATIVE_GUIDANCE)).toBe(
       1,
     );
-    expect(content).not.toContain('mancode Modes');
-    expect(content).not.toContain('mancode Platform Downgrade');
+    expect(content).not.toContain('starcode Modes');
+    expect(content).not.toContain('starcode Platform Downgrade');
   });
 
   async function writeState(value: unknown): Promise<void> {
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       `${JSON.stringify(value, null, 2)}\n`,
       'utf-8',
     );
@@ -290,7 +295,7 @@ describe('generateSharedContent', () => {
 
   async function writeTokens(value: unknown): Promise<void> {
     await writeFile(
-      path.join(dir, '.mancode', 'aesthetics', 'style-tokens.json'),
+      path.join(dir, '.starcode', 'aesthetics', 'style-tokens.json'),
       `${JSON.stringify(value, null, 2)}\n`,
       'utf-8',
     );
@@ -298,7 +303,7 @@ describe('generateSharedContent', () => {
 
   async function writeProfile(value: unknown): Promise<void> {
     await writeFile(
-      path.join(dir, '.mancode', 'project-profile.json'),
+      path.join(dir, '.starcode', 'project-profile.json'),
       `${JSON.stringify(value, null, 2)}\n`,
       'utf-8',
     );

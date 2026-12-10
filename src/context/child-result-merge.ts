@@ -68,7 +68,7 @@ export interface MergedV3ChildResult {
 }
 
 /**
- * Merges one completed `manba` child's typed outcome into its parent under
+ * Merges one completed `starba` child's typed outcome into its parent under
  * the parent lock.  A child snapshot is deliberately never refreshed here:
  * if the parent moved since the child was created, its result is stale and
  * the caller must explicitly recreate the diagnostic task instead of guessing
@@ -80,10 +80,10 @@ export async function mergeV3ChildResult(
   const parentTaskRef = parseTaskRefValue(input.parentTaskRef);
   const childTaskRef = parseTaskRefValue(input.childTaskRef);
   if (sameTaskRef(parentTaskRef, childTaskRef)) {
-    throw new Error('MANCODE_CHILD_RESULT_PARENT_REQUIRED');
+    throw new Error('STARCODE_CHILD_RESULT_PARENT_REQUIRED');
   }
   if (parentTaskRef.namespace !== childTaskRef.namespace) {
-    throw new Error('MANCODE_CHILD_RESULT_NAMESPACE_MISMATCH');
+    throw new Error('STARCODE_CHILD_RESULT_NAMESPACE_MISMATCH');
   }
   assertPositiveRevision(
     input.expectedParentRevision,
@@ -305,32 +305,32 @@ function assertChildResultMergeEligible(
 ): void {
   const parent = context.task.metadata;
   if (
-    (parent.workflowMode !== 'man' && parent.workflowMode !== 'manteam') ||
+    (parent.workflowMode !== 'star' && parent.workflowMode !== 'starteam') ||
     (parent.status !== 'in_progress' && parent.status !== 'blocked') ||
     parent.currentStep !== 6 ||
     parent.ownerActorId !== context.session.actorId
   ) {
-    throw new Error('MANCODE_CHILD_RESULT_PARENT_NOT_ELIGIBLE');
+    throw new Error('STARCODE_CHILD_RESULT_PARENT_NOT_ELIGIBLE');
   }
   if (
     child.aggregate === null ||
-    child.metadata.workflowMode !== 'manba' ||
+    child.metadata.workflowMode !== 'starba' ||
     child.metadata.status !== 'completed' ||
     child.metadata.outcome === null ||
     child.metadata.transitionState !== 'stable' ||
     child.metadata.revision !== expectedChildRevision ||
     childPendingOperationCount > 0
   ) {
-    throw new Error('MANCODE_CHILD_RESULT_NOT_READY');
+    throw new Error('STARCODE_CHILD_RESULT_NOT_READY');
   }
   try {
     assertParentWorkflowRelation(child.metadata, parent);
   } catch {
-    throw new Error('MANCODE_CHILD_RESULT_PARENT_MISMATCH');
+    throw new Error('STARCODE_CHILD_RESULT_PARENT_MISMATCH');
   }
   const snapshot = child.metadata.parent;
   if (snapshot === null || !sameTaskRef(snapshot.taskRef, parent.taskRef)) {
-    throw new Error('MANCODE_CHILD_RESULT_PARENT_MISMATCH');
+    throw new Error('STARCODE_CHILD_RESULT_PARENT_MISMATCH');
   }
   const stale =
     snapshot.revisionAtCreate !== parent.revision ||
@@ -341,7 +341,7 @@ function assertChildResultMergeEligible(
       parent.implementationScope.digest ||
     snapshot.visibility !== parent.visibility ||
     snapshot.coordination !== parent.coordination;
-  if (stale) throw new Error('MANCODE_PARENT_STALE');
+  if (stale) throw new Error('STARCODE_PARENT_STALE');
 }
 
 function assertChildSharedFence(
@@ -351,7 +351,7 @@ function assertChildSharedFence(
 ): void {
   if (child.metadata.taskRef.namespace !== 'shared') return;
   if (child.aggregate === null || fence === null || context.codeHead === null) {
-    throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+    throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
   }
   assertTaskHeadFenceMatchesAggregate(fence, child.aggregate, context.codeHead);
 }
@@ -384,7 +384,7 @@ function buildChildMergeCheckpoint(input: {
   timestamp: string;
 }): CheckpointV1 {
   const outcome = input.child.metadata.outcome;
-  if (outcome === null) throw new Error('MANCODE_CHILD_RESULT_NOT_READY');
+  if (outcome === null) throw new Error('STARCODE_CHILD_RESULT_NOT_READY');
   const childRef = `${input.child.metadata.taskRef.namespace}:${input.child.metadata.taskRef.taskId}`;
   const summary = `Merged completed child ${childRef} (${outcome}): ${input.summary}`;
   const nextAction =
@@ -471,7 +471,7 @@ function childMergeExpectedRevisions(
   if (context.taskRef.namespace === 'shared') {
     const parentFence = context.coordination.taskHeadFence;
     if (parentFence === null || childFence === null) {
-      throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+      throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
     }
     expected[taskHeadEntityKey(context.taskRef)] = parentFence.fenceRevision;
     expected[taskHeadEntityKey(child.metadata.taskRef)] =
@@ -483,7 +483,7 @@ function childMergeExpectedRevisions(
 function requireText(value: unknown, label: string): string {
   if (typeof value !== 'string' || !value.trim() || value.includes('\0')) {
     throw new Error(
-      `MANCODE_${label.toUpperCase().replaceAll(' ', '_')}_REQUIRED`,
+      `STARCODE_${label.toUpperCase().replaceAll(' ', '_')}_REQUIRED`,
     );
   }
   return value;

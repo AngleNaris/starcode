@@ -48,23 +48,23 @@ import { workflowMetadataDigest } from './workflow-metadata.js';
 export type ContextResolutionIntent = 'read' | 'mutate';
 
 export type ContextRepairCode =
-  | 'MANCODE_OPERATION_REPAIR_REQUIRED'
-  | 'MANCODE_TASK_TRANSITION_PENDING'
-  | 'MANCODE_TASK_AGGREGATE_INCONSISTENT'
-  | 'MANCODE_TASK_HEAD_FENCE_MISSING'
-  | 'MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE'
-  | 'MANCODE_TASK_HEAD_FENCE_MISMATCH'
-  | 'MANCODE_CONFIG_POLICY_INCONSISTENT'
-  | 'MANCODE_WORKSPACE_BINDING_MISMATCH'
-  | 'MANCODE_PARENT_RELATION_INVALID';
+  | 'STARCODE_OPERATION_REPAIR_REQUIRED'
+  | 'STARCODE_TASK_TRANSITION_PENDING'
+  | 'STARCODE_TASK_AGGREGATE_INCONSISTENT'
+  | 'STARCODE_TASK_HEAD_FENCE_MISSING'
+  | 'STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE'
+  | 'STARCODE_TASK_HEAD_FENCE_MISMATCH'
+  | 'STARCODE_CONFIG_POLICY_INCONSISTENT'
+  | 'STARCODE_WORKSPACE_BINDING_MISMATCH'
+  | 'STARCODE_PARENT_RELATION_INVALID';
 
 export type ContextWriteBlockerCode =
   | CompatibilityFailureCode
-  | 'MANCODE_SESSION_REQUIRED'
-  | 'MANCODE_PARENT_UNAVAILABLE'
-  | 'MANCODE_PARENT_STALE'
-  | 'MANCODE_TRANSPORT_NOT_FRESH'
-  | 'MANCODE_FOREIGN_ACTIVE_CLAIM'
+  | 'STARCODE_SESSION_REQUIRED'
+  | 'STARCODE_PARENT_UNAVAILABLE'
+  | 'STARCODE_PARENT_STALE'
+  | 'STARCODE_TRANSPORT_NOT_FRESH'
+  | 'STARCODE_FOREIGN_ACTIVE_CLAIM'
   | ContextRepairCode;
 
 export interface ContextResolverCompatibility {
@@ -192,17 +192,19 @@ export class ContextResolver {
     const session =
       request.session === null ? null : parseSessionState(request.session);
     if (session !== null && session.status !== 'active') {
-      throw new Error('MANCODE_SESSION_NOT_FOUND');
+      throw new Error('STARCODE_SESSION_NOT_FOUND');
     }
     const requestedTask = resolveRequestedTask(request.taskRef, session);
     const intent = request.intent ?? 'read';
     const maxReadAttempts = parseMaxReadAttempts(request.maxReadAttempts);
     const preflight = await this.readCompatibilityPreflight(request, intent);
     if (!preflight.readAllowed) {
-      throw new Error(preflight.failures[0] ?? 'MANCODE_CONTEXT_READ_BLOCKED');
+      throw new Error(preflight.failures[0] ?? 'STARCODE_CONTEXT_READ_BLOCKED');
     }
     if (intent === 'mutate' && !preflight.writeAllowed) {
-      throw new Error(preflight.failures[0] ?? 'MANCODE_CONTEXT_WRITE_BLOCKED');
+      throw new Error(
+        preflight.failures[0] ?? 'STARCODE_CONTEXT_WRITE_BLOCKED',
+      );
     }
     const taskRef = (await this.store.locateTask(requestedTask)).taskRef;
     const snapshot = await this.readStableSnapshot(
@@ -218,7 +220,7 @@ export class ContextResolver {
     );
     if (!compatibility.readAllowed) {
       throw new Error(
-        compatibility.failures[0] ?? 'MANCODE_CONTEXT_READ_BLOCKED',
+        compatibility.failures[0] ?? 'STARCODE_CONTEXT_READ_BLOCKED',
       );
     }
 
@@ -252,7 +254,7 @@ export class ContextResolver {
       throw new Error(
         repair?.issues[0]?.code ??
           writeBlockers[0]?.code ??
-          'MANCODE_CONTEXT_WRITE_BLOCKED',
+          'STARCODE_CONTEXT_WRITE_BLOCKED',
       );
     }
     return resolution;
@@ -301,7 +303,7 @@ export class ContextResolver {
     await recordLocalDiagnostic(this.store.projectRoot, {
       kind: 'context_stale',
     }).catch(() => undefined);
-    throw new Error('MANCODE_CONTEXT_READ_UNSTABLE');
+    throw new Error('STARCODE_CONTEXT_READ_UNSTABLE');
   }
 
   private async readSnapshot(
@@ -362,7 +364,7 @@ function resolveRequestedTask(
       : parseTaskRefValue(explicit);
   }
   if (session === null || session.activeTaskRef === null) {
-    throw new Error('MANCODE_TASK_REQUIRED');
+    throw new Error('STARCODE_TASK_REQUIRED');
   }
   return session.activeTaskRef;
 }
@@ -400,15 +402,15 @@ async function readParentForResolver(
       error:
         error instanceof Error
           ? normalizeParentReadError(error.message)
-          : 'MANCODE_PARENT_UNAVAILABLE',
+          : 'STARCODE_PARENT_UNAVAILABLE',
     };
   }
 }
 
 function normalizeParentReadError(message: string): string {
-  return message.startsWith('MANCODE_')
-    ? 'MANCODE_PARENT_UNAVAILABLE'
-    : 'MANCODE_PARENT_UNAVAILABLE';
+  return message.startsWith('STARCODE_')
+    ? 'STARCODE_PARENT_UNAVAILABLE'
+    : 'STARCODE_PARENT_UNAVAILABLE';
 }
 
 function collectRepairIssues(
@@ -417,16 +419,16 @@ function collectRepairIssues(
   const issues: ContextResolutionIssue[] = [];
   if (snapshot.task.aggregate === null) {
     issues.push({
-      code: 'MANCODE_TASK_AGGREGATE_INCONSISTENT',
+      code: 'STARCODE_TASK_AGGREGATE_INCONSISTENT',
       operationIds: [],
     });
   }
   if (snapshot.task.metadata.transitionState !== 'stable') {
-    issues.push({ code: 'MANCODE_TASK_TRANSITION_PENDING', operationIds: [] });
+    issues.push({ code: 'STARCODE_TASK_TRANSITION_PENDING', operationIds: [] });
   }
   if (snapshot.coordination.pendingOperations.length > 0) {
     issues.push({
-      code: 'MANCODE_OPERATION_REPAIR_REQUIRED',
+      code: 'STARCODE_OPERATION_REPAIR_REQUIRED',
       operationIds: operationIds(snapshot.coordination.pendingOperations),
     });
   }
@@ -434,7 +436,7 @@ function collectRepairIssues(
     snapshot.project.config.workspaceId !== snapshot.project.policy.workspaceId
   ) {
     issues.push({
-      code: 'MANCODE_CONFIG_POLICY_INCONSISTENT',
+      code: 'STARCODE_CONFIG_POLICY_INCONSISTENT',
       operationIds: [],
     });
   }
@@ -443,7 +445,7 @@ function collectRepairIssues(
     snapshot.coordination.homeStore.workspaceId
   ) {
     issues.push({
-      code: 'MANCODE_WORKSPACE_BINDING_MISMATCH',
+      code: 'STARCODE_WORKSPACE_BINDING_MISMATCH',
       operationIds: [],
     });
   }
@@ -456,7 +458,7 @@ function collectRepairIssues(
         );
       } catch {
         issues.push({
-          code: 'MANCODE_PARENT_RELATION_INVALID',
+          code: 'STARCODE_PARENT_RELATION_INVALID',
           operationIds: [],
         });
       }
@@ -467,12 +469,12 @@ function collectRepairIssues(
     const fence = snapshot.coordination.taskHeadFence;
     if (fence === null) {
       issues.push({
-        code: 'MANCODE_TASK_HEAD_FENCE_MISSING',
+        code: 'STARCODE_TASK_HEAD_FENCE_MISSING',
         operationIds: [],
       });
     } else if (snapshot.codeHead === null) {
       issues.push({
-        code: 'MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE',
+        code: 'STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE',
         operationIds: [],
       });
     } else if (
@@ -480,7 +482,7 @@ function collectRepairIssues(
       !fenceMatchesAggregate(fence, aggregate, snapshot.codeHead)
     ) {
       issues.push({
-        code: 'MANCODE_TASK_HEAD_FENCE_MISMATCH',
+        code: 'STARCODE_TASK_HEAD_FENCE_MISMATCH',
         operationIds: [],
       });
     }
@@ -500,21 +502,21 @@ function collectWriteBlockers(
   ];
   if (snapshot.task.metadata.parent !== null) {
     if (snapshot.parentReadError !== null) {
-      blockers.push({ code: 'MANCODE_PARENT_UNAVAILABLE', operationIds: [] });
+      blockers.push({ code: 'STARCODE_PARENT_UNAVAILABLE', operationIds: [] });
     } else if (snapshot.parent?.staleReasons.length) {
-      blockers.push({ code: 'MANCODE_PARENT_STALE', operationIds: [] });
+      blockers.push({ code: 'STARCODE_PARENT_STALE', operationIds: [] });
     }
   }
   if (
     snapshot.capabilities.transport === 'git-ref' &&
     snapshot.capabilities.transportFreshness !== 'fresh'
   ) {
-    blockers.push({ code: 'MANCODE_TRANSPORT_NOT_FRESH', operationIds: [] });
+    blockers.push({ code: 'STARCODE_TRANSPORT_NOT_FRESH', operationIds: [] });
   }
   if (actorId === null) {
-    blockers.push({ code: 'MANCODE_SESSION_REQUIRED', operationIds: [] });
+    blockers.push({ code: 'STARCODE_SESSION_REQUIRED', operationIds: [] });
   } else if (hasForeignActiveClaim(snapshot.coordination.claims, actorId)) {
-    blockers.push({ code: 'MANCODE_FOREIGN_ACTIVE_CLAIM', operationIds: [] });
+    blockers.push({ code: 'STARCODE_FOREIGN_ACTIVE_CLAIM', operationIds: [] });
   }
   return dedupeIssues(blockers);
 }

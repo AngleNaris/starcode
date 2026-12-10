@@ -24,12 +24,12 @@ export interface RefreshStyleOptions {
 }
 
 /**
- * `mancode refresh-style` 命令。
+ * `starcode refresh-style` 命令。
  *
  * 职责见 docs/project-intelligence.md：
  * 1. 检查项目已初始化
  * 2. 重新扫描项目审美 token
- * 3. 覆盖 .mancode/aesthetics/style-tokens.json
+ * 3. 覆盖 .starcode/aesthetics/style-tokens.json
  * 4. 输出扫描结果摘要
  *
  * 触发场景见 docs/project-intelligence.md：
@@ -49,22 +49,22 @@ export async function refreshStyle(
     console.error('✗  style scan root must stay inside the project root.');
     return EXIT_V3_REFRESH_FAILED;
   }
-  const stateFile = path.join(rootDir, '.mancode', 'state.json');
-  if (await pathExists(path.join(rootDir, '.mancode', 'schema.json'))) {
+  const stateFile = path.join(rootDir, '.starcode', 'state.json');
+  if (await pathExists(path.join(rootDir, '.starcode', 'schema.json'))) {
     return refreshV3Style(rootDir, scanTarget.root, scanTarget.scopeRoot);
   }
 
   // 1. 检查是否已初始化
   if (!(await pathExists(stateFile))) {
-    console.error('✗  mancode not initialized.');
-    console.error('   Run `mancode init` first.');
+    console.error('✗  starcode not initialized.');
+    console.error('   Run `starcode init` first.');
     return EXIT_NOT_INITIALIZED;
   }
 
   // 2. 刷新 project profile
   console.log('✓  刷新项目 profile...');
   const profile = await detectProjectProfile(rootDir);
-  const profilePath = path.join(rootDir, '.mancode', 'project-profile.json');
+  const profilePath = path.join(rootDir, '.starcode', 'project-profile.json');
   await fs.writeFile(
     profilePath,
     `${JSON.stringify(profile, null, 2)}\n`,
@@ -85,7 +85,7 @@ export async function refreshStyle(
     console.log(
       'ℹ️  No UI assets detected in project profile. Skipping style scan.',
     );
-    console.log('   Updated .mancode/project-profile.json.');
+    console.log('   Updated .starcode/project-profile.json.');
     await printStaticPlatformRefreshHint(rootDir);
     return EXIT_OK;
   }
@@ -101,7 +101,7 @@ export async function refreshStyle(
   // 5. 写入 style-tokens.json
   const tokensPath = path.join(
     rootDir,
-    '.mancode',
+    '.starcode',
     'aesthetics',
     'style-tokens.json',
   );
@@ -117,7 +117,7 @@ export async function refreshStyle(
 
   console.log('');
   console.log(
-    '已更新 .mancode/project-profile.json 和 .mancode/aesthetics/style-tokens.json',
+    '已更新 .starcode/project-profile.json 和 .starcode/aesthetics/style-tokens.json',
   );
   await printStaticPlatformRefreshHint(rootDir);
   return EXIT_OK;
@@ -177,9 +177,9 @@ async function refreshV3Style(
   try {
     const project = await new V3ContextStore(rootDir).readProjectSnapshot();
     if (project.manifest.activationState !== 'v3_active') {
-      throw new Error('MANCODE_V3_REFRESH_REQUIRES_ACTIVE');
+      throw new Error('STARCODE_V3_REFRESH_REQUIRES_ACTIVE');
     }
-    console.log('✓  刷新 mancode 项目 profile...');
+    console.log('✓  刷新 starcode 项目 profile...');
     const profile = await detectProjectProfile(rootDir);
     const scanProfile =
       scopeRoot === '.' ? profile : await detectProjectProfile(scanRoot);
@@ -196,7 +196,7 @@ async function refreshV3Style(
 
     const tokensPath = path.join(
       rootDir,
-      '.mancode',
+      '.starcode',
       'local',
       'cache',
       'style-tokens.json',
@@ -206,7 +206,7 @@ async function refreshV3Style(
       console.log(
         'ℹ️  No UI assets detected in project profile. Skipping style scan.',
       );
-      console.log('   Updated mancode project facts.');
+      console.log('   Updated starcode project facts.');
       return EXIT_OK;
     }
 
@@ -221,12 +221,12 @@ async function refreshV3Style(
     printAestheticsSummary(tokens);
     console.log('');
     console.log(
-      '已更新 .mancode/shared/context/project.json 和 .mancode/local/cache/style-tokens.json',
+      '已更新 .starcode/shared/context/project.json 和 .starcode/local/cache/style-tokens.json',
     );
     return EXIT_OK;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`✗  mancode style refresh failed: ${message}`);
+    console.error(`✗  starcode style refresh failed: ${message}`);
     return EXIT_V3_REFRESH_FAILED;
   }
 }
@@ -243,7 +243,7 @@ async function printStaticPlatformRefreshHint(rootDir: string): Promise<void> {
     `ℹ️  Style tokens updated. Non-Claude-Code platforms (${staticPlatforms.join(', ')}) use static generated instructions.`,
   );
   console.log(
-    '   Run `mancode install <platform> --force` to refresh their embedded style summaries.',
+    '   Run `starcode install <platform> --force` to refresh their embedded style summaries.',
   );
 }
 
@@ -252,7 +252,7 @@ async function refreshLegacyStateContext(
   profile: Awaited<ReturnType<typeof detectProjectProfile>>,
   uiLibrary: string | null,
 ): Promise<void> {
-  const statePath = path.join(rootDir, '.mancode', 'state.json');
+  const statePath = path.join(rootDir, '.starcode', 'state.json');
   try {
     const state = JSON.parse(await fs.readFile(statePath, 'utf-8')) as Record<
       string,
@@ -281,7 +281,7 @@ async function refreshLegacyStateContext(
 async function readInstalledPlatforms(rootDir: string): Promise<string[]> {
   try {
     const raw = await fs.readFile(
-      path.join(rootDir, '.mancode', 'config.json'),
+      path.join(rootDir, '.starcode', 'config.json'),
       'utf-8',
     );
     const config = JSON.parse(raw) as { platforms?: unknown };

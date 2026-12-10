@@ -10,12 +10,12 @@ import { initializeV3Project } from '../src/commands/v3-init.js';
 
 // Explicit build boundary: run this integration contract against a candidate CLI,
 // never accidentally against the installed governance binary.
-const binary = process.env.MANCODE_PROGRESS_CLI_BINARY;
+const binary = process.env.STARCODE_PROGRESS_CLI_BINARY;
 it.runIf(Boolean(binary))(
   'reflects two real CLI task mutations in preview and offline HTML within three seconds',
   async () => {
     if (!binary) throw new Error('candidate CLI path required');
-    const root = await mkdtemp(path.join(tmpdir(), 'mancode-progress-cli-'));
+    const root = await mkdtemp(path.join(tmpdir(), 'starcode-progress-cli-'));
     let preview: ChildProcess | undefined;
     const commands: string[][] = [];
     const cli = async (...args: string[]) => {
@@ -48,7 +48,7 @@ it.runIf(Boolean(binary))(
       await cli('progress', 'init', '--json');
       const tasks = [];
       for (const title of ['Preview event A', 'Preview event B']) {
-        const created = await cli('workflow', 'create', 'man', title, ...auth);
+        const created = await cli('workflow', 'create', 'star', title, ...auth);
         tasks.push({
           ref: `${created.taskRef.namespace}:${created.taskRef.taskId}`,
           revision: created.metadata.revision,
@@ -106,7 +106,7 @@ it.runIf(Boolean(binary))(
         const expected = index === 0 ? '已暂停' : '已放弃';
         const html = await readFile(path.join(root, '项目进度.html'), 'utf8');
         const snapshot = JSON.parse(
-          /id="mancode-progress-data">([\s\S]*?)<\/script>/.exec(html)?.[1] ??
+          /id="starcode-progress-data">([\s\S]*?)<\/script>/.exec(html)?.[1] ??
             'null',
         );
         expect(
@@ -151,8 +151,13 @@ it.runIf(Boolean(binary))(
         preview.kill('SIGTERM');
         await exited;
       }
-      if (process.env.MANCODE_KEEP_PROGRESS_FIXTURE !== '1')
-        await rm(root, { recursive: true, force: true });
+      if (process.env.STARCODE_KEEP_PROGRESS_FIXTURE !== '1')
+        await rm(root, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        });
     }
   },
   45000,

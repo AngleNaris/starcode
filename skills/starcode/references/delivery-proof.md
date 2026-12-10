@@ -1,0 +1,43 @@
+# 交付证据契约
+
+正式模块的 `delivery inspect` 返回 `head`、`subject.contentDigest`。测试报告、截图、复审 JSON 和 proof 输入放在 `.starcode/local/evidence/`，避免证据自身进入代码摘要。
+
+`proof.json`：
+
+```json
+{
+  "version": 1,
+  "head": "完整 Git HEAD",
+  "changeDigest": "sha256:来自 inspect 的内容摘要",
+  "executorActorId": "任务实施者 actorId",
+  "reviewerActorId": "不同的复审 actorId",
+  "reviewerSessionId": "独立复审的实际 sessionId",
+  "review": {"path":".starcode/local/evidence/review.json","sha256":"64位十六进制"},
+  "components": [{"id":"editor","paths":["src/editor.tsx"],"kind":"ui","states":["empty","loaded"]}],
+  "tests": [{"component":"editor","state":"empty","report":{"path":".starcode/local/evidence/empty.json","sha256":"64位十六进制"}}],
+  "screenshots": [{"component":"editor","state":"empty","image":{"path":".starcode/local/evidence/empty.png","sha256":"64位十六进制"}}],
+  "kfl": null
+}
+```
+
+每个状态都需要对应的 tests 行，UI 还需要截图行；示例须补齐 loaded 状态才能通过。路径必须在项目内、无链接、文件 SHA-256 必须一致。PNG 会完整解码并检查空白，去重使用解码后像素摘要，重新编码同一张图也不能蒙混过关。
+
+改动涉及 UI 时，每个受影响组件须填写 `uiCoverage`。例如 `{"interactions":[{"state":"menu-open","surfaces":["dropdown"]}]}`，状态名须出现在同组件的 `states`、测试和截图中。源码线索使用 `dialog`、`drawer`、`dropdown`、`popover`、`context-menu`、`hover-reveal`、`tabs`、`disclosure`、`tooltip`。自定义触发器可在源码标记 `data-starcode-interaction="bulk-actions"`，并声明同名交互面。纯静态范围用 `{"staticReason":"本次只是无交互的发布说明"}`，不能覆盖已识别的线索。缺口会列出组件、路径和交互面。静态扫描只能识别明确线索，复审仍需逐一核对实际触发器、交互结果及截图。
+
+不要手填测试统计。运行 `starcode probe-tests --file <input.json> --json`，输入为 `{argv:["<项目 vitest.mjs 绝对路径>","run","--config","<config>"],head,changeDigest,component,state}`，argv 是包内 Node 后面的参数。项目需安装 Vitest 3，Starcode 不为业务项目捆绑测试框架。将命令返回的 `{component,state,report}` 放入 proof.tests。
+
+生成报告为 `{version:1,head,changeDigest,component,state,tests:[{name,status:"passed|skipped",assertions:实际断言数}],execution:{directory,rawReport:{path,sha256}}}`。门禁核验实际 supervisor 请求/结果、测试报告 runId/executorId、受管 runner/reporter 和逐项断言数一致。至少一项 passed 且实际断言总数 > 0；失败、全 skip、零断言及只有手填统计的报告都阻断。内置适配器使用 `vitest-runner.js` 在测试 worker 捕获 `expect` 调用数，不能将进程退出 0 当成断言证据。其他框架须先实现等价执行适配器。
+
+独立审查者在独立上下文调用 `context session new --client <client> --reviewer-name <label> --json`，创建专属本地身份和会话，不覆盖 `.starcode/local/actor.json` 的实施者身份。保存返回的 `reviewer.actorId` 和 `session.sessionId`。同机同写权限自建的 `--reviewer-name` 仅证明 `sessionId` 与 `actorId` 分离，CLI 与落盘记录均显式标示 `independenceLevel: "local_session_only"`、`independenceVerified: false`（未接入外部隔离写权限审查端，独立性未做密码学或进程隔离验证）；必须真实委派并阅读实物。若接入外部写隔离审查端，通过 `externalAttestation` 字段与受控验证器扩展点核验，本地自签报告不得自称 `external_attested` 或 `independenceVerified: true`。
+
+独立复审 JSON 为 `{head,changeDigest,reviewerActorId,status:"passed",findings:[]}`，另保留可回查的完整审查说明。存在必修问题时先修复和复验，再记录当前摘要的通过结果。提交命令使用复审者会话，程序校验会话 actor，不接受实施者代填不同 actor 标签。`delivery inspect`/`proof`/`check` 会返回 `reviewBoundary` 如实说明当前审查独立性级别。
+
+已安装宿主级 KFL（默认仅信任 `source === "host"`，拒绝项目仓内同名遮蔽副本与符号链接）的 UI 任务运行 `probe-kfl --manifest affected.json`，输入路径须留在项目根内且清单不超过 `1 MiB`，命令会自动向 KFL 传入本次运行独占的 `--output-root <runDirectory>/output` 与 `--html-root <projectRoot>`。将命令返回的整个对象放入 `kfl`，并将 `screenshots` 指向该独占输出目录下的真实 PNG。门禁重验已安装技能及完整工具实现摘要（覆盖 `audit.mjs`、`tools/lib/*`、`tools/package.json`/锁文件及 `grid`/`surface` 入口）、原执行请求与结果、每状态四类探针、真实断言和截图。另有 grid 契约时将 grid 回执附入 `kfl.grid`，复核非零测量区域及无违规报告。工具缺失、遮蔽、符号链接、过期、失败或无法清理都阻断。未安装时仍须完成 Starcode 通用 UI 证据。
+
+已识别的交互线索只有在与任务 Git 基线相比确认为纯展示改动时才能用 `staticReason`，自动例外仅识别有限的 HTML 叶子文案和十六进制颜色替换。
+
+KFL manifest 必须与 proof UI 状态一一对应。申报的交互状态须显式写 `kind: "interaction"`、实际触发动作及结果断言，另交一份 `kind: "initial"` 对照截图。依赖首屏或等待不算触发。回执绑定 manifest 内容，修改后须重跑。没有安装 KFL 时，使用通用逐状态测试和独立 PNG，独立复审原始触发证据。
+
+提交：`starcode workflow delivery <TaskRef> proof --file <proof.json> --expected-revision <n> --session <reviewer-session> --client <client> --json`。证据保存在原 verification ledger 并参与摘要；后续更改 HEAD、代码、文件或技能时重新执行受影响验证和独立复审。
+
+历史 policy 1/2 保留原兼容语义；新 `star --delivery` 使用这些硬门禁。CLI 不拦截宿主任意文件编辑，也不能程序判断审美或证明外部报告绝对真实；必须保留执行产物、人工目检和独立复审。

@@ -80,7 +80,7 @@ export async function readPrivacyPolicyOperationTarget(
   const journal = await readOperationJournal(store, operationId);
   if (journal === null) return null;
   if (journal.type !== OPERATION)
-    throw new Error('MANCODE_OPERATION_JOURNAL_CONFLICT');
+    throw new Error('STARCODE_OPERATION_JOURNAL_CONFLICT');
   const payload = await readOperationRecoveryPayload(store, operationId);
   const action = payload?.actions.find(
     (item) =>
@@ -92,7 +92,7 @@ export async function readPrivacyPolicyOperationTarget(
     operationRecoveryPayloadDigest(payload) !== journal.recoveryPayloadDigest ||
     action?.kind !== 'project_authority_file'
   )
-    throw new Error('MANCODE_OPERATION_JOURNAL_CONFLICT');
+    throw new Error('STARCODE_OPERATION_JOURNAL_CONFLICT');
   const policy = parsePrivacyPolicy(JSON.parse(action.targetContent));
   return {
     candidate: parsePrivacyPolicyCandidate({
@@ -179,7 +179,7 @@ export async function updatePrivacyPolicy(input: PrivacyPolicyUpdateInput) {
   );
   const session = await readSession(root, input.sessionId);
   if (session === null || session.status !== 'active')
-    throw new Error('MANCODE_SESSION_NOT_FOUND');
+    throw new Error('STARCODE_SESSION_NOT_FOUND');
   const previousJournal = await readOperationJournal(localStore, operationId);
   if (previousJournal !== null) {
     if (
@@ -187,7 +187,7 @@ export async function updatePrivacyPolicy(input: PrivacyPolicyUpdateInput) {
       previousJournal.actorId !== session.actorId ||
       previousJournal.sessionId !== session.sessionId
     )
-      throw new Error('MANCODE_OPERATION_JOURNAL_CONFLICT');
+      throw new Error('STARCODE_OPERATION_JOURNAL_CONFLICT');
     const payload = await readOperationRecoveryPayload(localStore, operationId);
     const policyAction = payload?.actions.find(
       (action) =>
@@ -200,7 +200,7 @@ export async function updatePrivacyPolicy(input: PrivacyPolicyUpdateInput) {
         previousJournal.recoveryPayloadDigest ||
       policyAction?.kind !== 'project_authority_file'
     )
-      throw new Error('MANCODE_OPERATION_JOURNAL_CONFLICT');
+      throw new Error('STARCODE_OPERATION_JOURNAL_CONFLICT');
     const originalPolicy = parsePrivacyPolicy(
       JSON.parse(policyAction.targetContent),
     );
@@ -214,7 +214,7 @@ export async function updatePrivacyPolicy(input: PrivacyPolicyUpdateInput) {
           enabledRuleIds: originalPolicy.enabledRuleIds,
         })
     )
-      throw new Error('MANCODE_OPERATION_JOURNAL_CONFLICT');
+      throw new Error('STARCODE_OPERATION_JOURNAL_CONFLICT');
     const recovered = await executeOperationRecovery({
       projectRoot: root,
       operationId,
@@ -225,8 +225,8 @@ export async function updatePrivacyPolicy(input: PrivacyPolicyUpdateInput) {
     if (recovered.journal.state !== 'committed')
       throw new Error(
         recovered.journal.state === 'aborted'
-          ? 'MANCODE_PRIVACY_OPERATION_ABORTED'
-          : 'MANCODE_OPERATION_REPAIR_REQUIRED',
+          ? 'STARCODE_PRIVACY_OPERATION_ABORTED'
+          : 'STARCODE_OPERATION_REPAIR_REQUIRED',
       );
     return {
       state: 'committed' as const,
@@ -247,7 +247,7 @@ export async function updatePrivacyPolicy(input: PrivacyPolicyUpdateInput) {
     ? await scanPrivacyActivation(root, candidate.enabledRuleIds)
     : null;
   if (beforeScan?.blockers.length)
-    throw new Error('MANCODE_PRIVACY_ACTIVATION_BLOCKED');
+    throw new Error('STARCODE_PRIVACY_ACTIVATION_BLOCKED');
   const locks = await acquireOperationEntityLocks(
     operationId,
     [{ store: localStore, entityLockKeys: [PROJECT_SCHEMA_LOCK] }],
@@ -264,14 +264,14 @@ export async function updatePrivacyPolicy(input: PrivacyPolicyUpdateInput) {
     );
     await assertPreflight(root, project);
     if (project.fingerprint !== initial.fingerprint)
-      throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+      throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
     const scan = candidate.enabled
       ? await scanPrivacyActivation(root, candidate.enabledRuleIds)
       : null;
     if (scan?.fingerprint !== beforeScan?.fingerprint)
-      throw new Error('MANCODE_PRIVACY_BASELINE_CHANGED');
+      throw new Error('STARCODE_PRIVACY_BASELINE_CHANGED');
     if (scan?.blockers.length)
-      throw new Error('MANCODE_PRIVACY_ACTIVATION_BLOCKED');
+      throw new Error('STARCODE_PRIVACY_ACTIVATION_BLOCKED');
     const old = project.privacy ?? null;
     if (
       old !== null &&
@@ -302,7 +302,7 @@ export async function updatePrivacyPolicy(input: PrivacyPolicyUpdateInput) {
         previous !== undefined &&
         previous.entityDigest !== entry.entityDigest
       )
-        throw new Error('MANCODE_PRIVACY_EXCLUDED_ENTITY_CHANGED');
+        throw new Error('STARCODE_PRIVACY_EXCLUDED_ENTITY_CHANGED');
       merged.set(entry.relativePath, entry);
     }
     const exclusions = parsePrivacyExclusions({
@@ -483,7 +483,7 @@ export async function updatePrivacyPolicy(input: PrivacyPolicyUpdateInput) {
     }
     const snapshot = await readPrivacyPolicySnapshot(root);
     if (snapshot === null || snapshot.digest !== digestCanonicalJson(policy))
-      throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+      throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
     await (
       await import('../runtime/project-progress-events.js')
     ).notifyCommittedProgress(
@@ -519,9 +519,9 @@ async function assertPreflight(
   project: Awaited<ReturnType<V3ContextStore['readProjectSnapshot']>>,
 ) {
   if (project.manifest.activationState !== 'v3_active')
-    throw new Error('MANCODE_V3_WRITE_REQUIRES_ACTIVATION');
+    throw new Error('STARCODE_V3_WRITE_REQUIRES_ACTIVATION');
   if ((await listUnfinishedOperationRecoveries(root)).length > 0)
-    throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+    throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   const [legacy, adapters] = await Promise.all([
     scanLegacyAuthority(root),
     inspectV3AdapterVersions(
@@ -544,9 +544,9 @@ async function assertPreflight(
 
 function assertExpectedRevision(expected: number, current: number) {
   if (!Number.isSafeInteger(expected) || expected < 0)
-    throw new Error('MANCODE_PRIVACY_EXPECTED_REVISION_REQUIRED');
+    throw new Error('STARCODE_PRIVACY_EXPECTED_REVISION_REQUIRED');
   if (expected !== current)
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
 }
 function maxVersion(left: string, right: string) {
   return compareSemver(left, right) >= 0 ? left : right;
@@ -571,12 +571,12 @@ async function writeAuthority(
   content: string,
   operationId: Ulid,
 ) {
-  const directory = path.join(root, '.mancode', path.dirname(relative));
-  const target = path.join(root, '.mancode', relative);
+  const directory = path.join(root, '.starcode', path.dirname(relative));
+  const target = path.join(root, '.starcode', relative);
   await optionalContent(root, relative);
   const parent = await lstat(directory);
   if (!parent.isDirectory() || parent.isSymbolicLink())
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   const temporary = path.join(
     directory,
     `.${path.basename(relative)}.${operationId}.tmp`,

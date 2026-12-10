@@ -1,6 +1,6 @@
 # Continuity 架构
 
-mancode Continuity（跨会话与团队协作运行时）把跨会话任务状态、治理证据和团队协调放在显式、可校验的本地权威中。平台适配器只负责入口与 bootstrap，不保存任务副本。内部 layout/schema version 仍为 3；它是存储兼容版本，不是产品名称。
+starcode Continuity（跨会话与团队协作运行时）把跨会话任务状态、治理证据和团队协调放在显式、可校验的本地权威中。平台适配器只负责入口与 bootstrap，不保存任务副本。内部 layout/schema version 仍为 3；它是存储兼容版本，不是产品名称。
 
 ## 核心模型
 
@@ -26,7 +26,7 @@ Markdown 计划和报告是人类可读产物。完成门禁以结构化实体�
 ## 目录与权威
 
 ```text
-.mancode/
+.starcode/
 ├── schema.json                    # Continuity 激活状态和兼容门禁
 ├── shared/
 │   ├── config.json                # 项目策略与 transport 配置
@@ -45,9 +45,9 @@ Markdown 计划和报告是人类可读产物。完成门禁以结构化实体�
 └── runtime/                       # operation journal、reservation、repair
 ```
 
-旧架构的 `state.json`、`config.json`、`project-profile.json`、`workflows/` 和 `memory/` 与 Continuity 目录物理隔离。普通 `mancode init` 创建 Continuity 布局；只有显式 `--legacy` 才创建旧布局。
+旧架构的 `state.json`、`config.json`、`project-profile.json`、`workflows/` 和 `memory/` 与 Continuity 目录物理隔离。普通 `starcode init` 创建 Continuity 布局；只有显式 `--legacy` 才创建旧布局。
 
-`local/` 是 checkout-local 草稿区，但它下面出现 sessions/workflows/cache/quarantine/publish/runtime 任一子目录即视为 Continuity 业务内容。`.mancode` 只有权威内容（schema.json/shared/runtime 或上述 local 子目录）时初始化拒绝覆盖；只含其他工具的草稿时，初始化在命令层把它移开、成功后再归位（见 [12-lifecycle.md](12-lifecycle.md#初始化)）。发布门禁证据（release-check 输出）不属于 Continuity 草稿区，存于 `.release/`。
+`local/` 是 checkout-local 草稿区，但它下面出现 sessions/workflows/cache/quarantine/publish/runtime 任一子目录即视为 Continuity 业务内容。`.starcode` 只有权威内容（schema.json/shared/runtime 或上述 local 子目录）时初始化拒绝覆盖；只含其他工具的草稿时，初始化在命令层把它移开、成功后再归位（见 [12-lifecycle.md](12-lifecycle.md#初始化)）。发布门禁证据（release-check 输出）不属于 Continuity 草稿区，存于 `.release/`。
 
 ## 一致性与恢复
 
@@ -59,7 +59,7 @@ Markdown 计划和报告是人类可读产物。完成门禁以结构化实体�
 4. 按 operation definition 幂等应用步骤。
 5. 最后发布稳定 metadata，并清理 reservation。
 
-进程中断后，普通 writer 不会把新旧实体拼成稳定结果。`mancode context doctor` 和 `mancode operation` 根据 journal 继续 repair；只有能证明没有可见业务写时才允许 abort。
+进程中断后，普通 writer 不会把新旧实体拼成稳定结果。`starcode context doctor` 和 `starcode operation` 根据 journal 继续 repair；只有能证明没有可见业务写时才允许 abort。
 
 ## 索引投影
 
@@ -81,27 +81,27 @@ Reader 和 writer 必须先通过兼容门禁。legacy 迁移采用隔离 stage�
 
 ## Transport
 
-默认 `local` transport 在同一 Git common directory 内协调。可选 `git-ref` transport 使用 `refs/mancode/team` 在不同 clone 间显式同步：
+默认 `local` transport 在同一 Git common directory 内协调。可选 `git-ref` transport 使用 `refs/starcode/team` 在不同 clone 间显式同步：
 
 ```bash
-mancode team sync pull
-mancode team sync push shared:<ULID> --expected-task-revision N --session <ID>
+starcode team sync pull
+starcode team sync push shared:<ULID> --expected-task-revision N --session <ID>
 ```
 
 其中 workflow create、requirements、plan、review 和 verification mutation 不会在一条命令中
 同时提交业务代码与远程权威，因此使用显式延后发布边界：不带 `--sync`
-运行 mutation，将 `.mancode/shared` 与匹配的代码基线一起提交，再运行上述
+运行 mutation，将 `.starcode/shared` 与匹配的代码基线一起提交，再运行上述
 `team sync push`。直接传入 `--sync` 会稳定返回
-`MANCODE_GIT_REF_DEFERRED_SYNC_REQUIRED`，防止未发布的本地成功被误报为跨 clone 成功。
+`STARCODE_GIT_REF_DEFERRED_SYNC_REQUIRED`，防止未发布的本地成功被误报为跨 clone 成功。
 
 明确要求 `--sync` 的原子 git-ref mutation 会在一次 CAS 中更新远端 bundle/fence，随后
 materialize 本地投影。若仍可 resume 的 `in_progress` 或 `blocked` 任务留下 tracked
-`.mancode/shared` 变更，owner 提交该投影后必须用不变的 task revision 再执行
+`.starcode/shared` 变更，owner 提交该投影后必须用不变的 task revision 再执行
 `team sync push`。这个受限的 same-revision 操作只能把 code head 快进重绑到新提交；
 task revision、aggregate digest、owner 和 ownership epoch 都不得变化。另一 clone 应在
 该 receipt 到达后同步 Git、pull transport 并 resume。
 
-远端不会自动同步业务代码。bundle、ownership fence 和 remote revision 只协调 mancode 权威；调用者仍需自行同步 Git 分支。
+远端不会自动同步业务代码。bundle、ownership fence 和 remote revision 只协调 starcode 权威；调用者仍需自行同步 Git 分支。
 
 显式隐私升级使 git-ref manifest 使用格式 2，并携带完整策略/排除表快照。事务先 CAS 远端，再按 journal 提交本地 manifest 和策略文件。旧 clone 的策略引用不匹配时拒绝写入，必须先接收已提交的共享权威文件再 pull；旧缓存不能替代当前策略。敏感 actor/claim/handoff 历史不原地修改，dry-run 返回保留基础保护或明确建立新 workspace 的处理路径；活跃 bundle 的敏感 checkpoint 必须先用安全 checkpoint 替换并同步。
 
@@ -113,8 +113,10 @@ task revision、aggregate digest、owner 和 ownership epoch 都不得变化。�
 
 ### 可选执行证据
 
-verification policy 2 只由新建本地 `man --delivery --execution-policy` 显式启用，使用 `VerificationLedgerV2.execution` 保存策略、run、attempt、decision 和 CI observation。V1 保持严格 schema 与原语义；旧 writer 必须在 journal 前拒绝新 policy/capability。V2 自动证据只通过语义 mutation 登记，不开放整表 apply。
+verification policy 2 只由新建本地 `star --delivery --execution-policy` 显式启用，使用 `VerificationLedgerV2.execution` 保存策略、run、attempt、decision 和 CI observation。V1 保持严格 schema 与原语义；旧 writer 必须在 journal 前拒绝新 policy/capability。V2 自动证据只通过语义 mutation 登记，不开放整表 apply。
 
-执行使用 `reserve → start → finish` 的短事务和已有 `verification_record` journal。独立 supervisor 在启动真实命令前等待 start 提交，持有有限时间/输出预算，并将身份与结果写入私有本地 receipt。Windows 首版在 spawn 前明确拒绝执行，POSIX 保证限于原进程组。CLI 崩溃后 recover 读取 receipt，不能把有副作用的执行放进 journal 自动重放。账本保存摘要与适用性；本地 receipt 不是第二套任务权威。
+执行使用 `reserve → start → finish` 的短事务和已有 `verification_record` journal。独立 supervisor 在启动真实命令前等待 start 提交，持有有限时间/输出预算，并将身份与结果写入私有本地 receipt。Windows 通过隐藏的 PowerShell/Win32 Job Object 挂起创建进程、绑定 Job 后恢复；正常结束、超时、取消或调用方断开均终止 Job 后代并核验活动进程归零。POSIX 保证限于原进程组。CLI 崩溃后 recover 读取 receipt，不能把有副作用的执行放进 journal 自动重放。账本保存摘要与适用性；本地 receipt 不是第二套任务权威。
 
-完成门用新鲜 checkout subject 和 candidate SHA 计算场景 TDD、当前检查、未结束运行及精确 CI 缺口。历史 Red 不覆盖最终检查；预算达到上限只限制新增执行，合法最后一次成功不会被永久阻塞。例外/追加是保留历史的决定，不能重置计数或自动完成。原受管 handoff 继承门禁，报告式 manba 审核不创建任务或执行账本。
+新模块交付在原 verification ledger 的 `deliveryProof` 保存组件/状态、测试执行回执、PNG 及独立复审引用。完工重新核验原文件、执行身份、真实断言、图片像素去重、已安装 KFL 探针与当前 HEAD/内容摘要。独立复审只能由对应的非实施者会话提交；普通全表证据 writer 不能新增或改写它。历史 planning policy 1/2 不隐式升级，新 `star --delivery` 入口使用完整门禁。
+
+完成门用新鲜 checkout subject 和 candidate SHA 计算场景 TDD、当前检查、未结束运行及精确 CI 缺口。历史 Red 不覆盖最终检查；预算达到上限只限制新增执行，合法最后一次成功不会被永久阻塞。例外/追加是保留历史的决定，不能重置计数或自动完成。原受管 handoff 继承门禁，报告式 starba 审核不创建任务或执行账本。

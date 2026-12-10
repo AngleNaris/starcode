@@ -86,7 +86,7 @@ OpenAI Responses 和 Anthropic Messages 的支持范围包括严格 JSON 与增�
 | `npm run typecheck` | 通过 | 全仓TypeScript类型检查 |
 | `npm run build` | ESM与DTS构建通过 | CLI、模块和独立gateway worker均生成成功 |
 | `npm run test:dist` | 16个adapter全部通过 | 验证实际构建产物的适配器内容 |
-| 允许loopback的 `npx vitest run` | 147个测试文件、1,278项测试全部通过；100.55秒 | 含真实本机HTTP服务的完整契约回归；日志为 `/private/tmp/mancode-privacy-final-tests-20260912.log` |
+| 允许loopback的 `npx vitest run` | 147个测试文件、1,278项测试全部通过；100.55秒 | 含真实本机HTTP服务的完整契约回归；日志为 `<TEMP_DIR>/starcode-privacy-final-tests-20260912.log` |
 | 实际 `dist/gateway/worker.js` Worker启动探针 | `builtWorker: true` | 向构建产物发送begin及合成句末email canary，验证独立worker真实执行路径 |
 | `npm pack --dry-run --ignore-scripts`，使用任务临时cache | v0.6.5，39个entries；worker、规则来源、AGPL副本和使用指南均包含；research目录不包含 | 核对最终npm包文件清单，未发布软件包 |
 
@@ -98,6 +98,6 @@ OpenAI Responses 和 Anthropic Messages 的支持范围包括严格 JSON 与增�
 
 独立安装包复测发现 `client_password` / `DB_PASSWORD` 等带前缀的字段漏检，以及带引号多词密码只覆盖首词。修复集中在 `src/privacy/` 的公共扫描路径：完整匹配有界字段名，再用单向游标读取值，正确处理同一行多个赋值、转义引号与反斜杠、空值、未闭合引号，以及占位标记后追加敏感内容。原 UTF-16 偏移、失败关闭、1 MiB / 4,096 findings / 500 ms 预算保持不变。
 
-回归覆盖 raw JSON 与普通文本、CLI scan/preview、真实 shared workflow 写入前拒绝、两个协议的 gateway prose 及实际 HTTP 发往假上游的请求。保留 gateway 原有 metadata/嵌套 JSON 键语义路径；不改旧 `src/context/privacy.ts` 六分类契约、不迁移 live policy、不变更用户 provider 或本地开关。这些修复在首个 ruleset 发布前完成，因此保持 `mancode-sensitive-text:1`，已发布规则变更仍要求显式版本和兼容性审查。
+回归覆盖 raw JSON 与普通文本、CLI scan/preview、真实 shared workflow 写入前拒绝、两个协议的 gateway prose 及实际 HTTP 发往假上游的请求。保留 gateway 原有 metadata/嵌套 JSON 键语义路径；不改旧 `src/context/privacy.ts` 六分类契约、不迁移 live policy、不变更用户 provider 或本地开关。这些修复在首个 ruleset 发布前完成，因此保持 `starcode-sensitive-text:1`，已发布规则变更仍要求显式版本和兼容性审查。
 
 修复冻结前的定向验证：10 个测试文件、138 项全部通过，其中命名凭据 14、scanner 58、CLI 12、shared policy 22、旧 privacy 契约 2、gateway protocol/server/engine/mapping/SSE 共 30 项。包含 0/1/2 个前导短横线兼容、metric 负例与 1 MiB 长值/未闭合引号子进程硬期限回归；实际 HTTP 测试在允许 loopback 的本机环境运行。`npm run typecheck`、相关 9 个源/测试文件的 `biome check` 与 `git diff --check` 均通过。全量覆盖率及重新打包后的独立验收由主 Agent 另行记录，此处不宣称完成。

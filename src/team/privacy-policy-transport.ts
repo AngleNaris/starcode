@@ -72,7 +72,7 @@ export async function previewRemotePrivacyPolicyUpdate(
 ): Promise<GitRefPrivacyActivationPreview | null> {
   if (project.config.transport.mode !== 'git-ref') return null;
   const remote = project.config.transport.remote;
-  if (remote === null) throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+  if (remote === null) throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
   const transport = new GitRefTeamManifestStore({
     projectRoot: root,
     remote,
@@ -84,7 +84,7 @@ export async function previewRemotePrivacyPolicyUpdate(
   });
   const manifest = (await transport.inspectPrivacyPolicyAuthority()).manifest;
   if (manifest === null || manifest.authorityState !== 'active')
-    throw new Error('MANCODE_TRANSPORT_AUTHORITY_NOT_ACTIVE');
+    throw new Error('STARCODE_TRANSPORT_AUTHORITY_NOT_ACTIVE');
   assertGitRefPrivacyReference(
     manifest.privacyPolicy ?? null,
     project.privacy
@@ -175,7 +175,7 @@ export function parseGitRefPrivacyPolicyUpdate(
     'remote privacy update',
   );
   if (value.schemaVersion !== 1)
-    throw new Error('MANCODE_PRIVACY_REMOTE_INTENT_INVALID');
+    throw new Error('STARCODE_PRIVACY_REMOTE_INTENT_INVALID');
   assertUlid(value.operationId, 'remote privacy operationId');
   assertUlid(value.actorId, 'remote privacy actorId');
   assertUlid(value.workspaceId, 'remote privacy workspaceId');
@@ -186,14 +186,14 @@ export function parseGitRefPrivacyPolicyUpdate(
     'expectedRemoteRevision',
   ] as const) {
     if (!Number.isSafeInteger(value[key]) || Number(value[key]) < 1)
-      throw new Error('MANCODE_PRIVACY_REMOTE_INTENT_INVALID');
+      throw new Error('STARCODE_PRIVACY_REMOTE_INTENT_INVALID');
   }
   for (const key of ['configDigest', 'remoteIdentityHash'] as const) {
     if (
       typeof value[key] !== 'string' ||
       !/^sha256:[a-f0-9]{64}$/.test(value[key])
     )
-      throw new Error('MANCODE_PRIVACY_REMOTE_INTENT_INVALID');
+      throw new Error('STARCODE_PRIVACY_REMOTE_INTENT_INVALID');
   }
   let beforePrivacyPolicy: GitRefPrivacyPolicyUpdateV1['beforePrivacyPolicy'] =
     null;
@@ -210,7 +210,7 @@ export function parseGitRefPrivacyPolicyUpdate(
       typeof value.beforePrivacyPolicy.digest !== 'string' ||
       !/^sha256:[a-f0-9]{64}$/.test(value.beforePrivacyPolicy.digest)
     )
-      throw new Error('MANCODE_PRIVACY_REMOTE_INTENT_INVALID');
+      throw new Error('STARCODE_PRIVACY_REMOTE_INTENT_INVALID');
     beforePrivacyPolicy = {
       revision: Number(value.beforePrivacyPolicy.revision),
       digest: value.beforePrivacyPolicy.digest,
@@ -226,7 +226,7 @@ export function parseGitRefPrivacyPolicyUpdate(
     targetPrivacyPolicy.policy.lastOperationId !== value.operationId ||
     targetPrivacyPolicy.exclusions.lastOperationId !== value.operationId
   )
-    throw new Error('MANCODE_PRIVACY_REMOTE_INTENT_INVALID');
+    throw new Error('STARCODE_PRIVACY_REMOTE_INTENT_INVALID');
   return {
     schemaVersion: 1,
     operationId: value.operationId,
@@ -253,7 +253,7 @@ export async function prepareRemotePrivacyPolicyUpdate(
 ): Promise<GitRefPrivacyPolicyUpdateV1 | null> {
   if (project.config.transport.mode !== 'git-ref') return null;
   const remote = project.config.transport.remote;
-  if (remote === null) throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+  if (remote === null) throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
   const transport = new GitRefTeamManifestStore({
     projectRoot: root,
     remote,
@@ -266,9 +266,9 @@ export async function prepareRemotePrivacyPolicyUpdate(
   const snapshot = await transport.inspectPrivacyPolicyAuthority();
   const manifest = snapshot.manifest;
   if (manifest === null || manifest.authorityState !== 'active')
-    throw new Error('MANCODE_TRANSPORT_AUTHORITY_NOT_ACTIVE');
+    throw new Error('STARCODE_TRANSPORT_AUTHORITY_NOT_ACTIVE');
   if (!manifest.actorProfiles.some((profile) => profile.actorId === actorId))
-    throw new Error('MANCODE_TRANSPORT_ACTOR_NOT_JOINED');
+    throw new Error('STARCODE_TRANSPORT_ACTOR_NOT_JOINED');
   const beforePrivacyPolicy =
     project.privacy === null || project.privacy === undefined
       ? null
@@ -343,7 +343,7 @@ export async function applyRemotePrivacyPolicyUpdate(
   const transport = await transportForIntent(root, update);
   await transport.updatePrivacyPolicy(update);
   if ((await inspectRemotePrivacyPolicyUpdate(root, update)) !== 'target')
-    throw new Error('MANCODE_PRIVACY_REMOTE_POLICY_CHANGED');
+    throw new Error('STARCODE_PRIVACY_REMOTE_POLICY_CHANGED');
 }
 
 async function transportForIntent(
@@ -363,7 +363,7 @@ async function transportForIntent(
     (await resolveGitRefRemoteIdentityHash(root, config.transport.remote)) !==
       update.remoteIdentityHash
   )
-    throw new Error('MANCODE_PRIVACY_REMOTE_CONFIG_CHANGED');
+    throw new Error('STARCODE_PRIVACY_REMOTE_CONFIG_CHANGED');
   return new GitRefTeamManifestStore({
     projectRoot: root,
     remote: config.transport.remote,

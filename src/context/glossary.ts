@@ -77,7 +77,7 @@ export function parseProjectGlossary(value: unknown): ProjectGlossaryV1 {
     throw new Error('project glossary entries must be an array');
   }
   if (value.entries.length > GLOSSARY_MAX_ENTRIES) {
-    throw new Error('MANCODE_GLOSSARY_ENTRY_LIMIT_EXCEEDED');
+    throw new Error('STARCODE_GLOSSARY_ENTRY_LIMIT_EXCEEDED');
   }
   const entries = value.entries.map((entry) => parseGlossaryEntry(entry));
   assertGlobalTermUniqueness(entries);
@@ -111,7 +111,7 @@ export function parseGlossaryEntry(value: unknown): GlossaryEntryV1 {
   for (const alias of aliases) {
     const key = termKey(alias);
     if (localKeys.has(key)) {
-      throw new Error(`MANCODE_GLOSSARY_TERM_CONFLICT: ${alias}`);
+      throw new Error(`STARCODE_GLOSSARY_TERM_CONFLICT: ${alias}`);
     }
     localKeys.add(key);
   }
@@ -120,7 +120,7 @@ export function parseGlossaryEntry(value: unknown): GlossaryEntryV1 {
       ? null
       : parseTaskRefValue(value.sourceTaskRef);
   if (sourceTaskRef?.namespace === 'local') {
-    throw new Error('MANCODE_GLOSSARY_LOCAL_TASK_FORBIDDEN');
+    throw new Error('STARCODE_GLOSSARY_LOCAL_TASK_FORBIDDEN');
   }
   return {
     term,
@@ -134,7 +134,7 @@ export function parseGlossaryEntry(value: unknown): GlossaryEntryV1 {
 export function projectGlossaryPath(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'shared',
     'context',
     'glossary.json',
@@ -153,7 +153,7 @@ export async function readProjectGlossary(
     if (isNotFound(error)) return emptyProjectGlossary();
     if (error instanceof SyntaxError) {
       throw new Error(
-        'MANCODE_CONTEXT_ENTITY_CORRUPT: shared/context/glossary.json',
+        'STARCODE_CONTEXT_ENTITY_CORRUPT: shared/context/glossary.json',
       );
     }
     throw error;
@@ -186,10 +186,10 @@ export async function addGlossaryEntry(
     expectedRevision,
     (glossary) => {
       if (findGlossaryEntry(glossary, input.term) !== null) {
-        throw new Error(`MANCODE_GLOSSARY_TERM_EXISTS: ${input.term}`);
+        throw new Error(`STARCODE_GLOSSARY_TERM_EXISTS: ${input.term}`);
       }
       if (glossary.entries.length >= GLOSSARY_MAX_ENTRIES) {
-        throw new Error('MANCODE_GLOSSARY_ENTRY_LIMIT_EXCEEDED');
+        throw new Error('STARCODE_GLOSSARY_ENTRY_LIMIT_EXCEEDED');
       }
       return [
         ...glossary.entries,
@@ -221,7 +221,7 @@ export async function updateGlossaryEntry(
         (entry) => termKey(entry.term) === key,
       );
       if (index === -1) {
-        throw new Error(`MANCODE_GLOSSARY_TERM_NOT_FOUND: ${input.term}`);
+        throw new Error(`STARCODE_GLOSSARY_TERM_NOT_FOUND: ${input.term}`);
       }
       const previous = glossary.entries[index] as GlossaryEntryV1;
       const next: GlossaryEntryV1 = {
@@ -257,7 +257,7 @@ export async function removeGlossaryEntry(
         (entry) => termKey(entry.term) !== key,
       );
       if (remaining.length === glossary.entries.length) {
-        throw new Error(`MANCODE_GLOSSARY_TERM_NOT_FOUND: ${term}`);
+        throw new Error(`STARCODE_GLOSSARY_TERM_NOT_FOUND: ${term}`);
       }
       return remaining;
     },
@@ -278,7 +278,7 @@ async function mutateProjectGlossary(
 ): Promise<ProjectGlossaryV1> {
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
     throw new Error(
-      'MANCODE_GLOSSARY_EXPECTED_REVISION_INVALID: expected revision must be a non-negative integer',
+      'STARCODE_GLOSSARY_EXPECTED_REVISION_INVALID: expected revision must be a non-negative integer',
     );
   }
   const operationId = createUlid();
@@ -295,7 +295,7 @@ async function mutateProjectGlossary(
     const current = await readProjectGlossary(projectRoot);
     if (current.revision !== expectedRevision) {
       throw new Error(
-        `MANCODE_GLOSSARY_REVISION_CONFLICT: expected ${expectedRevision}, found ${current.revision}`,
+        `STARCODE_GLOSSARY_REVISION_CONFLICT: expected ${expectedRevision}, found ${current.revision}`,
       );
     }
     const next = parseProjectGlossary({
@@ -339,7 +339,7 @@ function assertGlobalTermUniqueness(entries: GlossaryEntryV1[]): void {
     for (const candidate of [entry.term, ...entry.aliases]) {
       const key = termKey(candidate);
       if (keys.has(key)) {
-        throw new Error(`MANCODE_GLOSSARY_TERM_CONFLICT: ${candidate}`);
+        throw new Error(`STARCODE_GLOSSARY_TERM_CONFLICT: ${candidate}`);
       }
       keys.add(key);
     }

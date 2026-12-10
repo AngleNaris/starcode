@@ -39,7 +39,7 @@ export async function reviewInspect(
       error instanceof ReviewInspectionError
         ? error
         : new ReviewInspectionError(
-            'MANCODE_REVIEW_INSPECTION_FAILED',
+            'STARCODE_REVIEW_INSPECTION_FAILED',
             'Review inventory could not be captured.',
           );
     if (options.json)

@@ -40,9 +40,9 @@ import {
 import { prepareExecutionCompletion } from './execution-completion.js';
 import { type Ulid, assertUlid, createUlid } from './ids.js';
 import {
-  assertManDeliveryReady,
-  captureManSubject,
-} from './man-delivery-runtime.js';
+  assertStarDeliveryReady,
+  captureStarSubject,
+} from './star-delivery-runtime.js';
 import { V3ContextStore } from './store.js';
 import {
   assertTaskCodeHeadUnchanged,
@@ -60,7 +60,7 @@ export interface CompleteV3TaskInput {
   taskRef: TaskRef;
   sessionId: Ulid;
   expectedTaskRevision: number;
-  /** Required only for a terminal manba diagnostic task. */
+  /** Required only for a terminal starba diagnostic task. */
   outcome?: WorkflowMetadataV3['outcome'];
   operationId?: Ulid;
   now?: Date;
@@ -103,10 +103,10 @@ export async function completeV3Task(
   try {
     assertCompletionOutcome(context.task.metadata, input.outcome);
     if (
-      context.task.metadata.workflowMode === 'manba' &&
+      context.task.metadata.workflowMode === 'starba' &&
       context.task.metadata.ownerActorId !== context.session.actorId
     ) {
-      throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+      throw new Error('STARCODE_TASK_OWNER_REQUIRED');
     }
     if (
       taskRef.namespace === 'shared' &&
@@ -114,10 +114,10 @@ export async function completeV3Task(
     ) {
       // A git-ref claim release must be part of the remote CAS. Until P2
       // supplies that commit protocol, a local completed bit would lie.
-      throw new Error('MANCODE_GIT_REF_TRANSPORT_NOT_IMPLEMENTED');
+      throw new Error('STARCODE_GIT_REF_TRANSPORT_NOT_IMPLEMENTED');
     }
     const activeChildren = await context.store.listActiveChildTaskRefs(taskRef);
-    await assertManDeliveryReady(input.projectRoot, context.task);
+    await assertStarDeliveryReady(input.projectRoot, context.task);
     assertTaskCompletionGate(
       {
         metadata: context.task.metadata,
@@ -131,7 +131,7 @@ export async function completeV3Task(
         executionContext:
           context.task.verification.schemaVersion === 2
             ? {
-                currentSubject: await captureManSubject(
+                currentSubject: await captureStarSubject(
                   input.projectRoot,
                   context.task,
                 ),
@@ -218,7 +218,7 @@ export async function completeV3Task(
               (candidate) => candidate.claimId === claim.claimId,
             );
             if (before === undefined) {
-              throw new Error('MANCODE_CLAIM_SET_CHANGED');
+              throw new Error('STARCODE_CLAIM_SET_CHANGED');
             }
             return createClaimRecoveryAction({
               stepId: 'release-or-transfer-claims',
@@ -281,7 +281,7 @@ export async function completeV3Task(
         (candidate) => candidate.claimId === claim.claimId,
       );
       if (previous === undefined) {
-        throw new Error('MANCODE_CLAIM_SET_CHANGED');
+        throw new Error('STARCODE_CLAIM_SET_CHANGED');
       }
       await updateClaim(context.homeStore, claim, previous.revision);
     }
@@ -381,7 +381,7 @@ async function openCompletionContext(input: {
     }
     await context.release();
   }
-  throw new Error('MANCODE_CLAIM_SET_CHANGED');
+  throw new Error('STARCODE_CLAIM_SET_CHANGED');
 }
 
 function markCompletionOperationPending(
@@ -423,11 +423,11 @@ function completedMetadata(
   updatedAt: string,
 ): WorkflowMetadataV3 {
   const expectedOutcome =
-    previous.workflowMode === 'manba' ? (outcome ?? null) : null;
+    previous.workflowMode === 'starba' ? (outcome ?? null) : null;
   const next = parseWorkflowMetadata({
     ...previous,
     status: 'completed',
-    currentStep: previous.workflowMode === 'manba' ? 5 : 9,
+    currentStep: previous.workflowMode === 'starba' ? 5 : 9,
     blockingReason: null,
     outcome: expectedOutcome,
     revision: previous.revision + 1,
@@ -443,14 +443,14 @@ function assertCompletionOutcome(
   metadata: WorkflowMetadataV3,
   outcome: WorkflowMetadataV3['outcome'] | undefined,
 ): void {
-  if (metadata.workflowMode === 'manba') {
+  if (metadata.workflowMode === 'starba') {
     if (outcome === undefined) {
-      throw new Error('MANCODE_MANBA_OUTCOME_REQUIRED');
+      throw new Error('STARCODE_STARBA_OUTCOME_REQUIRED');
     }
     return;
   }
   if (outcome !== undefined) {
-    throw new Error('MANCODE_WORKFLOW_OUTCOME_INVALID');
+    throw new Error('STARCODE_WORKFLOW_OUTCOME_INVALID');
   }
 }
 
@@ -466,7 +466,7 @@ function completionExpectedRevisions(
   }
   if (context.taskRef.namespace === 'shared') {
     const fence = context.coordination.taskHeadFence;
-    if (fence === null) throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+    if (fence === null) throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
     expected[taskHeadEntityKey(context.taskRef)] = fence.fenceRevision;
   }
   return expected;

@@ -1,0 +1,101 @@
+{
+  "id": "starcode",
+  "use": {
+    "when": "将工程工作接入 Starcode 并执行有证据的需求、计划、验证与交付。",
+    "other": "纯闲聊不创建治理任务；外部视觉技能由宿主按安装情况路由。",
+    "inputs": "goal、projectRoot；接入试用可提供 expectedDocument 原路径。",
+    "example": "检查这个项目如何安全接入 Starcode，先预览原文档映射。"
+  },
+  "steps": [
+    {
+      "id": "inspect",
+      "after": [],
+      "tool": "通过包内 Node 调用 init --dry-run --json，导出原文档映射与接入层级。",
+      "evidence": [
+        "preview"
+      ]
+    },
+    {
+      "id": "validate",
+      "after": [
+        "inspect"
+      ],
+      "tool": "核对版本探针、预览 authority 和预期文档，再生成接入报告。",
+      "evidence": [
+        "preview",
+        "report"
+      ]
+    }
+  ],
+  "workTools": [
+    {
+      "step": "inspect",
+      "problem": "Agent 不知道包的运行时是否可用、已有文档在哪里，直接初始化容易误写。",
+      "choice": "adapt",
+      "basis": [
+        "manager",
+        "archive",
+        "ksl"
+      ],
+      "reason": "复用已有 CLI 的 init dry-run 和 KSL 状态运行器，以固定包内路径调用并保留 JSON 输出供下一步读取。",
+      "input": "projectRoot 与 goal",
+      "output": "preview",
+      "usedBy": "validate",
+      "accept": "预览列出项目原有文档路径；下一步直接读取同一份预览。"
+    },
+    {
+      "step": "validate",
+      "problem": "仅看到命令退出成功不足以确认按原目标接入。",
+      "choice": "adapt",
+      "basis": [
+        "ksl",
+        "visual"
+      ],
+      "reason": "沿用程序条款与必须自省回调，程序验证 V3 与文档映射，AI 判断所选接入范围是否符合用户目标。",
+      "input": "preview 和 expectedDocument",
+      "output": "report",
+      "usedBy": "$delivery",
+      "accept": "报告引用实际预览路径，并保留入口、文档和治理三层状态。"
+    }
+  ],
+  "rules": [
+    {
+      "id": "V3",
+      "source": "默认锁死 V3",
+      "at": "validate",
+      "via": "program",
+      "accept": "预览 authority 为 v3",
+      "bad": "命令退出0但返回 legacy"
+    },
+    {
+      "id": "DOCUMENT",
+      "source": "已有文档无损映射复用",
+      "at": "validate",
+      "via": "program",
+      "accept": "提供 expectedDocument 时必须出现在原路径映射",
+      "bad": "看似有效预览遗漏了指定原文档"
+    },
+    {
+      "id": "INTENT",
+      "source": "保持用户目标与范围",
+      "at": "validate",
+      "via": "intent",
+      "accept": "预览范围与用户意图相符，未把预览描述为安装完成",
+      "bad": "程序全绿却将只读预览报告为已安装完成"
+    }
+  ],
+  "reflection": {
+    "trigger": "always",
+    "reviewer": "current_agent",
+    "questions": [
+      {
+        "id": "intent",
+        "prompt": "对照 goal、preview、report，说明映射是否覆盖目标，三层状态是否如实，没有将预览当成安装完成？",
+        "evidence": [
+          "preview",
+          "report"
+        ]
+      }
+    ]
+  }
+}

@@ -598,7 +598,7 @@ export const OPERATION_DEFINITIONS: Record<
     [
       prepare('verify-no-legacy-authority'),
       // The named staging root is still private and can be verified then
-      // deleted before the atomic .mancode publication boundary.
+      // deleted before the atomic .starcode publication boundary.
       prepare(
         'write-initializing-staging-root',
         ['schema:', 'config:'],
@@ -791,7 +791,7 @@ export function assertOperationAuthorizationAction(
   if (
     !definition.authorizationActions.includes(journal.authorizationBasis.action)
   ) {
-    throw new Error('MANCODE_OPERATION_AUTHORIZATION_ACTION_MISMATCH');
+    throw new Error('STARCODE_OPERATION_AUTHORIZATION_ACTION_MISMATCH');
   }
 }
 

@@ -163,7 +163,7 @@ describe('V3 Context Resolver', () => {
       state: 'repair_required',
       issues: [
         expect.objectContaining({
-          code: 'MANCODE_OPERATION_REPAIR_REQUIRED',
+          code: 'STARCODE_OPERATION_REPAIR_REQUIRED',
           operationIds: [OPERATION_ID],
         }),
       ],
@@ -189,14 +189,14 @@ describe('V3 Context Resolver', () => {
         codeHead: 'abc1234',
         intent: 'mutate',
       }),
-    ).rejects.toThrow('MANCODE_OPERATION_REPAIR_REQUIRED');
+    ).rejects.toThrow('STARCODE_OPERATION_REPAIR_REQUIRED');
   });
 
   it('does not follow a symlink that replaces a task authority file', async () => {
     const fixture = await createFixture();
     const taskRoot = path.join(
       fixture.root,
-      '.mancode',
+      '.starcode',
       'shared',
       'workflows',
       TASK_ID,
@@ -211,14 +211,14 @@ describe('V3 Context Resolver', () => {
         namespace: 'shared',
         taskId: TASK_ID,
       }),
-    ).rejects.toThrow('MANCODE_CONTEXT_PATH_UNSAFE');
+    ).rejects.toThrow('STARCODE_CONTEXT_PATH_UNSAFE');
   });
 
   it('short-circuits a stale adapter before parsing an unsupported workflow policy for mutation', async () => {
     const fixture = await createFixture();
     const metadataPath = path.join(
       fixture.root,
-      '.mancode',
+      '.starcode',
       'shared',
       'workflows',
       TASK_ID,
@@ -251,19 +251,19 @@ describe('V3 Context Resolver', () => {
           },
         },
       }),
-    ).rejects.toThrow('MANCODE_ADAPTER_CONTENT_STALE');
+    ).rejects.toThrow('STARCODE_ADAPTER_CONTENT_STALE');
     await expect(
       fixture.resolver.resolve({
         ...request,
         compatibility: fixture.compatibility,
       }),
-    ).rejects.toThrow('MANCODE_POLICY_VERSION_UNSUPPORTED');
+    ).rejects.toThrow('STARCODE_POLICY_VERSION_UNSUPPORTED');
   });
 });
 
 async function createFixture() {
   const root = await mkdtemp(
-    path.join(os.tmpdir(), 'mancode-context-resolver-'),
+    path.join(os.tmpdir(), 'starcode-context-resolver-'),
   );
   roots.push(root);
   const taskRef = { namespace: 'shared' as const, taskId: TASK_ID };
@@ -287,9 +287,9 @@ async function createFixture() {
     repositoryBindingId: null,
   };
   const homeStore = resolveTaskEntityHomeStore(context, taskRef);
-  const taskRoot = path.join(root, '.mancode', 'shared', 'workflows', TASK_ID);
+  const taskRoot = path.join(root, '.starcode', 'shared', 'workflows', TASK_ID);
   await Promise.all([
-    writeJson(path.join(root, '.mancode', 'schema.json'), {
+    writeJson(path.join(root, '.starcode', 'schema.json'), {
       manifestVersion: 1,
       layoutVersion: 3,
       epoch: EPOCH,
@@ -301,7 +301,7 @@ async function createFixture() {
       managedAdapters: adapters(),
       lastOperationId: null,
     }),
-    writeJson(path.join(root, '.mancode', 'shared', 'config.json'), {
+    writeJson(path.join(root, '.starcode', 'shared', 'config.json'), {
       schemaVersion: 1,
       revision: 1,
       workspaceId: WORKSPACE_ID,
@@ -310,7 +310,7 @@ async function createFixture() {
       updatedAt: '2026-07-17T10:00:00.000Z',
     }),
     writeJson(
-      path.join(root, '.mancode', 'shared', 'context', 'project.json'),
+      path.join(root, '.starcode', 'shared', 'context', 'project.json'),
       {
         schemaVersion: 1,
         revision: 1,
@@ -332,7 +332,7 @@ async function createFixture() {
         lastOperationId: null,
       },
     ),
-    writeJson(path.join(root, '.mancode', 'shared', 'team', 'policy.json'), {
+    writeJson(path.join(root, '.starcode', 'shared', 'team', 'policy.json'), {
       schemaVersion: 1,
       revision: 1,
       workspaceId: WORKSPACE_ID,
@@ -376,7 +376,7 @@ async function createFixture() {
     client: 'codex',
     status: 'active' as const,
     activeTaskRef: taskRef,
-    activeMode: 'manteam' as const,
+    activeMode: 'starteam' as const,
     lastSeenRevision: 1,
     executionIds: [],
     startedAt: '2026-07-17T10:00:00.000Z',
@@ -405,7 +405,7 @@ async function createFixture() {
 function requirementsLedger(): RequirementsLedgerV1 {
   const draft: RequirementsLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     revision: 1,
     status: 'draft',
@@ -431,7 +431,7 @@ function requirementsLedger(): RequirementsLedgerV1 {
 function reviewLedger(requirementsDigest: string): ReviewLedgerV1 {
   const draft: ReviewLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     revision: 1,
     status: 'pending',
@@ -454,7 +454,7 @@ function reviewLedger(requirementsDigest: string): ReviewLedgerV1 {
 function verificationLedger(requirementsDigest: string): VerificationLedgerV1 {
   const draft: VerificationLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     revision: 1,
     status: 'pending',
@@ -486,7 +486,7 @@ function workflowMetadata(
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     displaySlug: 'rate-limit',
     task: 'Plan a safe rate limit.',
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     visibility: 'shared',
     coordination: 'team',
     status: 'planned',

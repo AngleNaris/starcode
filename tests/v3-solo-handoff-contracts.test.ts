@@ -44,13 +44,18 @@ describe('V3 solo handoff', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-solo-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-solo-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('records an authoritative solo assignment, then completes through its dedicated completion gate', async () => {
@@ -58,7 +63,7 @@ describe('V3 solo handoff', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Execute the verified single-owner implementation plan.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(10),
@@ -158,7 +163,7 @@ describe('V3 solo handoff', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Do not permit an unplanned solo assignment.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(20),
@@ -174,7 +179,7 @@ describe('V3 solo handoff', () => {
         operationId: id(22),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_SOLO_HANDOFF_NOT_ELIGIBLE');
+    ).rejects.toThrow('STARCODE_SOLO_HANDOFF_NOT_ELIGIBLE');
   });
 
   it('refuses to hand an unbounded plan to solo execution', async () => {
@@ -182,7 +187,7 @@ describe('V3 solo handoff', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Do not execute a plan without an implementation boundary.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(30),
@@ -220,7 +225,7 @@ describe('V3 solo handoff', () => {
         operationId: id(34),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_IMPLEMENTATION_SCOPE_REQUIRED');
+    ).rejects.toThrow('STARCODE_IMPLEMENTATION_SCOPE_REQUIRED');
   });
 
   it('rebinds a missing scope for an active legacy solo assignment before completion', async () => {
@@ -228,7 +233,7 @@ describe('V3 solo handoff', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Restore the missing scope of an active solo assignment.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(70),
@@ -297,7 +302,7 @@ describe('V3 solo handoff', () => {
         operationId: id(75),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_IMPLEMENTATION_SCOPE_REQUIRED');
+    ).rejects.toThrow('STARCODE_IMPLEMENTATION_SCOPE_REQUIRED');
 
     const bound = await reviseV3Plan({
       projectRoot: root,

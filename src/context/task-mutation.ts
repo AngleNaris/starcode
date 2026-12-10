@@ -83,7 +83,7 @@ export function nextTaskHeadFence(
   const previous = context.coordination.taskHeadFence;
   const codeHead = context.codeHead;
   if (previous === null || codeHead === null) {
-    throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+    throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
   }
   const next: TaskHeadFenceV1 = {
     ...previous,
@@ -118,7 +118,7 @@ export function taskMutationExpectedRevisions(
   }
   if (taskRef.namespace === 'shared') {
     const fence = context.coordination.taskHeadFence;
-    if (fence === null) throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+    if (fence === null) throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
     expected[taskHeadEntityKey(taskRef)] = fence.fenceRevision;
   }
   return expected;
@@ -129,11 +129,11 @@ export async function assertTaskCodeHeadUnchanged(
   expectedCodeHead: string | null,
 ): Promise<void> {
   if (expectedCodeHead === null) {
-    throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+    throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
   }
   const currentCodeHead = await readCheckoutCodeHead(projectRoot);
   if (currentCodeHead !== expectedCodeHead) {
-    throw new Error('MANCODE_TASK_HEAD_CODE_REF_STALE');
+    throw new Error('STARCODE_TASK_HEAD_CODE_REF_STALE');
   }
 }
 

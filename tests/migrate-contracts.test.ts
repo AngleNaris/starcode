@@ -26,6 +26,7 @@ import {
   rollbackLegacyMigration,
   stageLegacyMigration,
 } from '../src/context/migrate.js';
+import { sealModeContent } from '../src/installers/mode-integrity.js';
 import {
   createOperationLockPauseForTesting,
   withOperationCrashInjectionForTesting,
@@ -43,7 +44,7 @@ const OWNER_ID = '01JZ4B6W5Z0A1B2C3D4E5F6G7J';
 const LEGACY_TASK_ID = '20260717-120000-login-rate-limit';
 const ACTIVATION_OPERATION_ID = '01JZ4B6W5Z0A1B2C3D4E5F6G7N';
 const SHARED_ADAPTER_CONTENT =
-  '# User instructions\r\nKeep this text unchanged.\r\n<!-- mancode:start -->\n<!-- Managed by mancode. Do not edit this block manually. -->\nLegacy Codex instructions.\n<!-- mancode:end -->\n';
+  '# User instructions\r\nKeep this text unchanged.\r\n<!-- starcode:start -->\n<!-- Managed by starcode. Do not edit this block manually. -->\nLegacy Codex instructions.\n<!-- starcode:end -->\n';
 
 describe('legacy migration stage contract', () => {
   let root: string;
@@ -51,14 +52,19 @@ describe('legacy migration stage contract', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-migrate-contract-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-migrate-contract-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await writeLegacyFixture(root);
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('dry-runs without creating V3 paths and makes missing active ownership explicit', async () => {
@@ -70,25 +76,25 @@ describe('legacy migration stage contract', () => {
     expect(report.tasks[0]).toMatchObject({
       legacyTaskId: LEGACY_TASK_ID,
       state: 'blocked',
-      blockers: ['MANCODE_MIGRATION_OWNER_REQUIRED'],
+      blockers: ['STARCODE_MIGRATION_OWNER_REQUIRED'],
     });
     await expect(
-      readFile(path.join(root, '.mancode', 'schema.json')),
+      readFile(path.join(root, '.starcode', 'schema.json')),
     ).rejects.toThrow();
     expect(await readLegacyAuthorityBytes(root)).toEqual(before);
   });
 
   it('requires an explicit adapter inventory when legacy evidence is absent', async () => {
-    await rm(path.join(root, '.mancode', 'state.json'), { force: false });
+    await rm(path.join(root, '.starcode', 'state.json'), { force: false });
 
     await expect(dryRunLegacyMigration(root)).rejects.toThrow(
-      'MANCODE_MIGRATION_ADAPTER_INVENTORY_REQUIRED',
+      'STARCODE_MIGRATION_ADAPTER_INVENTORY_REQUIRED',
     );
     await expect(stageLegacyMigration({ projectRoot: root })).rejects.toThrow(
-      'MANCODE_MIGRATION_ADAPTER_INVENTORY_REQUIRED',
+      'STARCODE_MIGRATION_ADAPTER_INVENTORY_REQUIRED',
     );
     await expect(
-      readFile(path.join(root, '.mancode', 'schema.json')),
+      readFile(path.join(root, '.starcode', 'schema.json')),
     ).rejects.toThrow();
   });
 
@@ -103,17 +109,17 @@ describe('legacy migration stage contract', () => {
   });
 
   it('infers multiple platforms from explicit markers in one shared AGENTS.md', async () => {
-    await rm(path.join(root, '.mancode', 'state.json'), { force: false });
+    await rm(path.join(root, '.starcode', 'state.json'), { force: false });
     await writeFile(
       path.join(root, 'AGENTS.md'),
       [
         '# User instructions',
-        '<!-- mancode:continuity:codex:start -->',
+        '<!-- starcode:continuity:codex:start -->',
         'Codex marker.',
-        '<!-- mancode:continuity:codex:end -->',
-        '<!-- mancode:zcode:start -->',
+        '<!-- starcode:continuity:codex:end -->',
+        '<!-- starcode:zcode:start -->',
         'ZCode marker.',
-        '<!-- mancode:zcode:end -->',
+        '<!-- starcode:zcode:end -->',
       ].join('\n'),
       'utf8',
     );
@@ -127,13 +133,13 @@ describe('legacy migration stage contract', () => {
   });
 
   it('recognizes the old generic managed block by its platform-specific file', async () => {
-    await rm(path.join(root, '.mancode', 'state.json'), { force: false });
+    await rm(path.join(root, '.starcode', 'state.json'), { force: false });
     await mkdir(path.join(root, '.github'), { recursive: true });
     const genericBlock = [
-      '<!-- mancode:start -->',
-      '<!-- Managed by mancode. Do not edit this block manually. -->',
+      '<!-- starcode:start -->',
+      '<!-- Managed by starcode. Do not edit this block manually. -->',
       'Legacy managed instructions.',
-      '<!-- mancode:end -->',
+      '<!-- starcode:end -->',
     ].join('\n');
     await writeFile(path.join(root, 'AGENTS.md'), genericBlock, 'utf8');
     await writeFile(
@@ -151,7 +157,7 @@ describe('legacy migration stage contract', () => {
   });
 
   it('honors an explicit empty inventory and persists it in the shell and stage', async () => {
-    await rm(path.join(root, '.mancode', 'state.json'), { force: false });
+    await rm(path.join(root, '.starcode', 'state.json'), { force: false });
 
     const staged = await stageLegacyMigration({
       projectRoot: root,
@@ -163,7 +169,7 @@ describe('legacy migration stage contract', () => {
     expect(staged.adapterEvidenceDigest).toMatch(/^sha256:[a-f0-9]{64}$/);
     const manifest = parseSchemaManifest(
       JSON.parse(
-        await readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+        await readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
       ),
     );
     expect(manifest.managedAdapters).toEqual({});
@@ -171,13 +177,15 @@ describe('legacy migration stage contract', () => {
 
   it('keeps an existing all-platform manifest authoritative and compatible', async () => {
     const initial = await stageLegacyMigration({ projectRoot: root });
-    const schemaPath = path.join(root, '.mancode', 'schema.json');
+    const schemaPath = path.join(root, '.starcode', 'schema.json');
     const manifest = parseSchemaManifest(
       JSON.parse(await readFile(schemaPath, 'utf8')),
     );
-    await rm(path.join(root, '.mancode', 'local'), {
+    await rm(path.join(root, '.starcode', 'local'), {
       recursive: true,
       force: true,
+      maxRetries: 10,
+      retryDelay: 100,
     });
     const allPlatforms = {
       'claude-code': '3',
@@ -204,7 +212,7 @@ describe('legacy migration stage contract', () => {
         stageId: staged.stageId,
         managedAdapters: { codex: '3' },
       }),
-    ).rejects.toThrow('MANCODE_MIGRATION_ADAPTER_INVENTORY_CONFLICT');
+    ).rejects.toThrow('STARCODE_MIGRATION_ADAPTER_INVENTORY_CONFLICT');
     expect(initial.stageId).not.toBe(staged.stageId);
   });
 
@@ -225,7 +233,7 @@ describe('legacy migration stage contract', () => {
         expectedStageRevision: staged.revision,
         ownerActorId: OWNER_ID,
       }),
-    ).rejects.toThrow('MANCODE_MIGRATION_ADAPTER_EVIDENCE_CHANGED');
+    ).rejects.toThrow('STARCODE_MIGRATION_ADAPTER_EVIDENCE_CHANGED');
   });
 
   it('activates exactly the selected inventory', async () => {
@@ -264,7 +272,7 @@ describe('legacy migration stage contract', () => {
     await expect(readFile(path.join(root, 'CLAUDE.md'))).rejects.toThrow();
     await expect(
       readFile(path.join(root, 'AGENTS.md'), 'utf8'),
-    ).resolves.toContain('mancode:continuity:codex:start');
+    ).resolves.toContain('starcode:continuity:codex:start');
   });
 
   it('keeps repeated staging idempotent for the inventory snapshot', async () => {
@@ -313,11 +321,11 @@ describe('legacy migration stage contract', () => {
               now: new Date('2026-07-17T12:00:00.000Z'),
             }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       if (!crashAfter.startsWith('schema') && crashAfter !== 'commit') {
         await expect(
-          readFile(path.join(caseRoot, '.mancode', 'schema.json')),
+          readFile(path.join(caseRoot, '.starcode', 'schema.json')),
         ).rejects.toThrow();
       }
 
@@ -351,7 +359,7 @@ describe('legacy migration stage contract', () => {
         },
         () => stageLegacyMigration({ projectRoot: caseRoot }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
     const state = await readDualReadBootstrapState(caseRoot);
     const stagingConfig = path.join(
       dualReadBootstrapStagingPath(caseRoot, state.operationId),
@@ -368,10 +376,10 @@ describe('legacy migration stage contract', () => {
   it('rejects a schema symlink instead of accepting a manifest through it', async () => {
     const manifestTarget = path.join(root, 'schema-target.json');
     await writeFile(manifestTarget, '{}\n', 'utf8');
-    await symlink(manifestTarget, path.join(root, '.mancode', 'schema.json'));
+    await symlink(manifestTarget, path.join(root, '.starcode', 'schema.json'));
 
     await expect(dryRunLegacyMigration(root)).rejects.toThrow(
-      'MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED',
+      'STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED',
     );
   });
 
@@ -387,20 +395,20 @@ describe('legacy migration stage contract', () => {
         },
         () => stageLegacyMigration({ projectRoot: caseRoot }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
-    await mkdir(path.join(caseRoot, '.mancode', 'shared'), {
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
+    await mkdir(path.join(caseRoot, '.starcode', 'shared'), {
       recursive: true,
     });
     const target = path.join(caseRoot, 'user-config.json');
     await writeFile(target, '{}\n', 'utf8');
     await symlink(
       target,
-      path.join(caseRoot, '.mancode', 'shared', 'config.json'),
+      path.join(caseRoot, '.starcode', 'shared', 'config.json'),
     );
 
     await expect(
       stageLegacyMigration({ projectRoot: caseRoot }),
-    ).rejects.toThrow('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    ).rejects.toThrow('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
     await expect(readDualReadBootstrapState(caseRoot)).resolves.toMatchObject({
       state: 'repair_required',
     });
@@ -418,7 +426,7 @@ describe('legacy migration stage contract', () => {
         },
         () => stageLegacyMigration({ projectRoot: rebuildRoot }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
     const rebuildState = await readDualReadBootstrapState(rebuildRoot);
     await writeFile(
       path.join(
@@ -443,7 +451,7 @@ describe('legacy migration stage contract', () => {
         },
         () => stageLegacyMigration({ projectRoot: unsafeRoot }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
     const unsafeState = await readDualReadBootstrapState(unsafeRoot);
     const unsafeTarget = path.join(unsafeRoot, 'user-owned.txt');
     await writeFile(unsafeTarget, 'keep\n', 'utf8');
@@ -457,7 +465,7 @@ describe('legacy migration stage contract', () => {
 
     await expect(
       stageLegacyMigration({ projectRoot: unsafeRoot }),
-    ).rejects.toThrow('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    ).rejects.toThrow('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
     await expect(readDualReadBootstrapState(unsafeRoot)).resolves.toMatchObject(
       { state: 'repair_required' },
     );
@@ -475,10 +483,10 @@ describe('legacy migration stage contract', () => {
         },
         () => stageLegacyMigration({ projectRoot: caseRoot }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
     await expect(dryRunLegacyMigration(caseRoot)).rejects.toThrow(
-      'MANCODE_MIGRATION_DUAL_READ_SHELL_RECOVERY_REQUIRED',
+      'STARCODE_MIGRATION_DUAL_READ_SHELL_RECOVERY_REQUIRED',
     );
     await stageLegacyMigration({ projectRoot: caseRoot });
     await assertDualReadBootstrapCommitted(caseRoot);
@@ -502,12 +510,17 @@ describe('legacy migration stage contract', () => {
     await writeLegacyFixture(caseRoot);
     await stageLegacyMigration({ projectRoot: caseRoot });
 
-    const configPath = path.join(caseRoot, '.mancode', 'shared', 'config.json');
+    const configPath = path.join(
+      caseRoot,
+      '.starcode',
+      'shared',
+      'config.json',
+    );
     await writeFile(configPath, '{ "external": true }\n', 'utf8');
 
     await expect(
       stageLegacyMigration({ projectRoot: caseRoot }),
-    ).rejects.toThrow('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    ).rejects.toThrow('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
     await expect(readDualReadBootstrapState(caseRoot)).resolves.toMatchObject({
       state: 'repair_required',
     });
@@ -528,7 +541,7 @@ describe('legacy migration stage contract', () => {
         },
         () => stageLegacyMigration({ projectRoot: caseRoot }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
     await writeFile(
       dualReadBootstrapStatePath(caseRoot),
       '{ broken journal\n',
@@ -537,9 +550,9 @@ describe('legacy migration stage contract', () => {
 
     await expect(
       stageLegacyMigration({ projectRoot: caseRoot }),
-    ).rejects.toThrow('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    ).rejects.toThrow('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
     await expect(
-      readFile(path.join(caseRoot, '.mancode', 'schema.json')),
+      readFile(path.join(caseRoot, '.starcode', 'schema.json')),
     ).rejects.toThrow();
   });
 
@@ -549,19 +562,22 @@ describe('legacy migration stage contract', () => {
     await writeLegacyFixture(caseRoot);
     await stageLegacyMigration({ projectRoot: caseRoot });
 
-    const schemaPath = path.join(caseRoot, '.mancode', 'schema.json');
+    const schemaPath = path.join(caseRoot, '.starcode', 'schema.json');
     const schemaBefore = await readFile(schemaPath, 'utf8');
     await rm(dualReadBootstrapStatePath(caseRoot), { force: false });
-    await rm(path.join(caseRoot, '.mancode', 'shared', 'config.json'), {
+    await rm(path.join(caseRoot, '.starcode', 'shared', 'config.json'), {
       force: false,
     });
-    await rm(path.join(caseRoot, '.mancode', 'shared', 'team', 'policy.json'), {
-      force: false,
-    });
+    await rm(
+      path.join(caseRoot, '.starcode', 'shared', 'team', 'policy.json'),
+      {
+        force: false,
+      },
+    );
 
     await expect(
       stageLegacyMigration({ projectRoot: caseRoot }),
-    ).rejects.toThrow('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    ).rejects.toThrow('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
     await expect(readFile(schemaPath, 'utf8')).resolves.toBe(schemaBefore);
   });
 
@@ -579,7 +595,7 @@ describe('legacy migration stage contract', () => {
           },
           () => stageLegacyMigration({ projectRoot: caseRoot }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
       const state = await readDualReadBootstrapState(caseRoot);
       const lockPath = dualReadBootstrapLockPath(caseRoot);
       const expired = '2020-01-01T00:00:00.000Z';
@@ -593,14 +609,17 @@ describe('legacy migration stage contract', () => {
             processId: 2_147_483_647,
             acquiredAt: expired,
             leaseExpiresAt: expired,
-            statePath: path.relative(
-              caseRoot,
-              dualReadBootstrapStatePath(caseRoot),
-            ),
-            stagingDirectory: path.relative(
-              caseRoot,
-              dualReadBootstrapStagingPath(caseRoot, state.operationId),
-            ),
+            statePath: path
+              .relative(caseRoot, dualReadBootstrapStatePath(caseRoot))
+              .split(path.sep)
+              .join('/'),
+            stagingDirectory: path
+              .relative(
+                caseRoot,
+                dualReadBootstrapStagingPath(caseRoot, state.operationId),
+              )
+              .split(path.sep)
+              .join('/'),
           },
           null,
           2,
@@ -613,7 +632,7 @@ describe('legacy migration stage contract', () => {
         await mkdir(`${lockPath}.reclaim`);
         await expect(
           stageLegacyMigration({ projectRoot: caseRoot }),
-        ).rejects.toThrow('MANCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED');
+        ).rejects.toThrow('STARCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED');
         await expect(lstat(lockPath)).resolves.toBeDefined();
         expect(await readDualReadBootstrapState(caseRoot)).toEqual(state);
         return;
@@ -635,7 +654,7 @@ describe('legacy migration stage contract', () => {
             await expect(
               stageLegacyMigration({ projectRoot: caseRoot }),
             ).rejects.toThrow(
-              'MANCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED',
+              'STARCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED',
             );
           } else {
             const ownerPath = path.join(lockPath, 'owner.json');
@@ -650,7 +669,7 @@ describe('legacy migration stage contract', () => {
         }
         if (scenario === 'changed-owner') {
           await expect(winner).rejects.toThrow(
-            'MANCODE_MIGRATION_BOOTSTRAP_LOCK_HELD',
+            'STARCODE_MIGRATION_BOOTSTRAP_LOCK_HELD',
           );
           expect(
             JSON.parse(
@@ -679,7 +698,7 @@ describe('legacy migration stage contract', () => {
         },
         () => stageLegacyMigration({ projectRoot: caseRoot }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
     const state = await readDualReadBootstrapState(caseRoot);
     const lockPath = dualReadBootstrapLockPath(caseRoot);
     const expired = '2020-01-01T00:00:00.000Z';
@@ -693,14 +712,17 @@ describe('legacy migration stage contract', () => {
           processId: process.pid,
           acquiredAt: expired,
           leaseExpiresAt: expired,
-          statePath: path.relative(
-            caseRoot,
-            dualReadBootstrapStatePath(caseRoot),
-          ),
-          stagingDirectory: path.relative(
-            caseRoot,
-            dualReadBootstrapStagingPath(caseRoot, state.operationId),
-          ),
+          statePath: path
+            .relative(caseRoot, dualReadBootstrapStatePath(caseRoot))
+            .split(path.sep)
+            .join('/'),
+          stagingDirectory: path
+            .relative(
+              caseRoot,
+              dualReadBootstrapStagingPath(caseRoot, state.operationId),
+            )
+            .split(path.sep)
+            .join('/'),
         },
         null,
         2,
@@ -712,10 +734,15 @@ describe('legacy migration stage contract', () => {
     try {
       await expect(
         stageLegacyMigration({ projectRoot: caseRoot }),
-      ).rejects.toThrow('MANCODE_MIGRATION_BOOTSTRAP_LOCK_HELD');
+      ).rejects.toThrow('STARCODE_MIGRATION_BOOTSTRAP_LOCK_HELD');
       await expect(lstat(lockPath)).resolves.toBeDefined();
     } finally {
-      await rm(lockPath, { recursive: true, force: true });
+      await rm(lockPath, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 
@@ -730,7 +757,7 @@ describe('legacy migration stage contract', () => {
           },
           () => stageLegacyMigration({ projectRoot: root }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
       const state = await readDualReadBootstrapState(root);
       const lockPath = dualReadBootstrapLockPath(root);
       const pause = createOperationLockPauseForTesting({
@@ -752,7 +779,7 @@ describe('legacy migration stage contract', () => {
         }
         await expect(
           stageLegacyMigration({ projectRoot: root }),
-        ).rejects.toThrow('MANCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED');
+        ).rejects.toThrow('STARCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED');
       } finally {
         pause.release();
         await pending.catch(() => undefined);
@@ -781,7 +808,7 @@ describe('legacy migration stage contract', () => {
         },
         () => stageLegacyMigration({ projectRoot: caseRoot }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
     const state = await readDualReadBootstrapState(caseRoot);
     const pause = createOperationLockPauseForTesting({
       operationId: state.operationId,
@@ -795,7 +822,7 @@ describe('legacy migration stage contract', () => {
 
     await expect(
       stageLegacyMigration({ projectRoot: caseRoot }),
-    ).rejects.toThrow('MANCODE_MIGRATION_BOOTSTRAP_LOCK_HELD');
+    ).rejects.toThrow('STARCODE_MIGRATION_BOOTSTRAP_LOCK_HELD');
     pause.release();
     await winner;
     await assertDualReadBootstrapCommitted(caseRoot);
@@ -811,13 +838,13 @@ describe('legacy migration stage contract', () => {
     expect(blocked).toMatchObject({
       legacyTaskId: LEGACY_TASK_ID,
       state: 'blocked',
-      blockers: ['MANCODE_MIGRATION_OWNER_REQUIRED'],
+      blockers: ['STARCODE_MIGRATION_OWNER_REQUIRED'],
     });
     expect(await readLegacyAuthorityBytes(root)).toEqual(before);
     expect(
       parseSchemaManifest(
         JSON.parse(
-          await readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+          await readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
         ),
       ).activationState,
     ).toBe('dual_read');
@@ -828,7 +855,7 @@ describe('legacy migration stage contract', () => {
       readFile(
         path.join(
           root,
-          '.mancode',
+          '.starcode',
           'local',
           'quarantine',
           blocked?.quarantineId ?? '',
@@ -862,19 +889,21 @@ describe('legacy migration stage contract', () => {
       root,
       '.agents',
       'skills',
-      'man',
+      'star',
       'SKILL.md',
     );
     await mkdir(path.dirname(legacyModePath), { recursive: true });
     await writeFile(
       legacyModePath,
-      [
-        '---',
-        'name: man',
-        '---',
-        '<!-- Managed by mancode:codex-skill. Do not edit this file manually. -->',
-        'Read and write `.mancode/state.json`.',
-      ].join('\n'),
+      sealModeContent(
+        [
+          '---',
+          'name: star',
+          '---',
+          '<!-- Managed by starcode:codex-skill. Do not edit this file manually. -->',
+          'Read and write `.starcode/state.json`.',
+        ].join('\n'),
+      ),
       'utf8',
     );
     const legacyAliasPath = path.join(
@@ -887,19 +916,19 @@ describe('legacy migration stage contract', () => {
     await mkdir(path.dirname(legacyAliasPath), { recursive: true });
     await writeFile(
       legacyAliasPath,
-      '<!-- Managed by mancode:codex-skill. Do not edit this file manually. -->\nRead and write `.mancode/state.json`.\n',
+      '<!-- Managed by starcode:codex-skill. Do not edit this file manually. -->\nRead and write `.starcode/state.json`.\n',
       'utf8',
     );
     await writeFile(
       path.join(root, 'AGENTS.md'),
       [
         '# User instructions',
-        '<!-- mancode:start -->',
-        'Legacy mancode instructions read `.mancode/state.json`.',
-        '<!-- mancode:end -->',
-        '<!-- mancode:zcode:start -->',
-        'Legacy ZCode mancode instructions.',
-        '<!-- mancode:zcode:end -->',
+        '<!-- starcode:start -->',
+        'Legacy starcode instructions read `.starcode/state.json`.',
+        '<!-- starcode:end -->',
+        '<!-- starcode:zcode:start -->',
+        'Legacy ZCode starcode instructions.',
+        '<!-- starcode:zcode:end -->',
       ].join('\n'),
       'utf8',
     );
@@ -908,7 +937,7 @@ describe('legacy migration stage contract', () => {
     });
     await writeFile(
       path.join(root, '.claude', 'skills', 'solo', 'SKILL.md'),
-      '<!-- Managed by mancode:claude-skill. Do not edit this marker. -->\nRead `.mancode/state.json`.\n',
+      '<!-- Managed by starcode:claude-skill. Do not edit this marker. -->\nRead `.starcode/state.json`.\n',
       'utf8',
     );
     await writeFile(
@@ -921,7 +950,7 @@ describe('legacy migration stage contract', () => {
                 hooks: [
                   {
                     type: 'command',
-                    command: 'node ".mancode/hooks/session-start.mjs"',
+                    command: 'node ".starcode/hooks/session-start.mjs"',
                   },
                   { type: 'command', command: 'node user-hook.mjs' },
                 ],
@@ -937,8 +966,8 @@ describe('legacy migration stage contract', () => {
     );
     await mkdir(path.join(root, '.cursor', 'rules'), { recursive: true });
     await writeFile(
-      path.join(root, '.cursor', 'rules', 'mancode-context.mdc'),
-      '<!-- Managed by mancode:cursor-rule. Do not edit this marker. -->\nRead `.mancode/state.json`.\n',
+      path.join(root, '.cursor', 'rules', 'starcode-context.mdc'),
+      '<!-- Managed by starcode:cursor-rule. Do not edit this marker. -->\nRead `.starcode/state.json`.\n',
       'utf8',
     );
     const before = await readLegacyAuthorityBytes(root);
@@ -977,7 +1006,7 @@ describe('legacy migration stage contract', () => {
       readFile(
         path.join(
           root,
-          '.mancode',
+          '.starcode',
           'local',
           'workflows',
           resolved.tasks[0]?.taskRef.taskId ?? '',
@@ -987,19 +1016,19 @@ describe('legacy migration stage contract', () => {
       ),
     ).resolves.toContain('legacy_migration');
     const migratedMode = await readFile(legacyModePath, 'utf8');
-    expect(migratedMode).toContain('# mancode mode: man');
-    expect(migratedMode).toContain('mancode workflow create man');
-    expect(migratedMode).not.toContain('.mancode/state.json');
+    expect(migratedMode).toContain('# starcode mode: star');
+    expect(migratedMode).toContain('starcode workflow create star');
+    expect(migratedMode).not.toContain('.starcode/state.json');
     const migratedAlias = await readFile(legacyAliasPath, 'utf8');
-    expect(migratedAlias).toContain('# mancode mode compatibility alias');
-    expect(migratedAlias).toContain('public mancode mode `manba`');
-    expect(migratedAlias).not.toContain('.mancode/state.json');
+    expect(migratedAlias).toContain('# starcode mode compatibility alias');
+    expect(migratedAlias).toContain('public starcode mode `starba`');
+    expect(migratedAlias).not.toContain('.starcode/state.json');
     const migratedAgents = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
     expect(migratedAgents).toContain('# User instructions');
-    expect(migratedAgents).not.toContain('Legacy mancode instructions');
-    expect(migratedAgents).not.toContain('Legacy ZCode mancode instructions');
-    expect(migratedAgents).toContain('mancode:continuity:codex:start');
-    expect(migratedAgents).toContain('mancode:continuity:zcode:start');
+    expect(migratedAgents).not.toContain('Legacy starcode instructions');
+    expect(migratedAgents).not.toContain('Legacy ZCode starcode instructions');
+    expect(migratedAgents).toContain('starcode:continuity:codex:start');
+    expect(migratedAgents).toContain('starcode:continuity:zcode:start');
     const migratedClaudeSettings = await readFile(
       path.join(root, '.claude', 'settings.json'),
       'utf8',
@@ -1012,13 +1041,13 @@ describe('legacy migration stage contract', () => {
         path.join(root, '.claude', 'skills', 'solo', 'SKILL.md'),
         'utf8',
       ),
-    ).resolves.toContain('# mancode mode compatibility alias');
+    ).resolves.toContain('# starcode mode compatibility alias');
     const retiredCursorRule = await readFile(
-      path.join(root, '.cursor', 'rules', 'mancode-context.mdc'),
+      path.join(root, '.cursor', 'rules', 'starcode-context.mdc'),
       'utf8',
     );
     expect(retiredCursorRule).toContain('alwaysApply: false');
-    expect(retiredCursorRule).not.toContain('.mancode/state.json');
+    expect(retiredCursorRule).not.toContain('.starcode/state.json');
     expect(await readLegacyAuthorityBytes(root)).toEqual(before);
   });
 
@@ -1027,11 +1056,12 @@ describe('legacy migration stage contract', () => {
       root,
       '.agents',
       'skills',
-      'man',
+      'star',
       'SKILL.md',
     );
-    const legacyModeContent =
-      '<!-- Managed by mancode:codex-skill. Do not edit this file manually. -->\nRead `.mancode/state.json`.\n';
+    const legacyModeContent = sealModeContent(
+      '<!-- Managed by starcode:codex-skill. Do not edit this file manually. -->\nRead `.starcode/state.json`.\n',
+    );
     await mkdir(path.dirname(legacyModePath), { recursive: true });
     await writeFile(legacyModePath, legacyModeContent, 'utf8');
     const staged = await stageLegacyMigration({ projectRoot: root });
@@ -1074,7 +1104,7 @@ describe('legacy migration stage contract', () => {
       readFile(
         path.join(
           root,
-          '.mancode',
+          '.starcode',
           'local',
           'workflows',
           resolved.tasks[0]?.taskRef.taskId ?? '',
@@ -1117,7 +1147,7 @@ describe('legacy migration stage contract', () => {
     await writeFile(
       path.join(
         root,
-        '.mancode',
+        '.starcode',
         'local',
         'workflows',
         resolved.tasks[0]?.taskRef.taskId ?? '',
@@ -1134,7 +1164,7 @@ describe('legacy migration stage contract', () => {
         sessionId: session.sessionId,
         explicitConfirmation: true,
       }),
-    ).rejects.toThrow('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+    ).rejects.toThrow('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
   });
 
   it.each(['absent', 'preexisting', 'user-file'])(
@@ -1142,7 +1172,7 @@ describe('legacy migration stage contract', () => {
     async (scenario) => {
       const platformRoot = path.join(root, '.claude');
       if (scenario === 'preexisting') {
-        await mkdir(path.join(platformRoot, 'skills', 'man'), {
+        await mkdir(path.join(platformRoot, 'skills', 'star'), {
           recursive: true,
         });
       }
@@ -1156,7 +1186,7 @@ describe('legacy migration stage contract', () => {
       });
       if (scenario === 'user-file') {
         await writeFile(
-          path.join(platformRoot, 'skills', 'man', 'user.txt'),
+          path.join(platformRoot, 'skills', 'star', 'user.txt'),
           'keep me',
         );
       }
@@ -1169,7 +1199,7 @@ describe('legacy migration stage contract', () => {
       if (scenario === 'user-file') {
         await expect(
           readFile(
-            path.join(platformRoot, 'skills', 'man', 'user.txt'),
+            path.join(platformRoot, 'skills', 'star', 'user.txt'),
             'utf8',
           ),
         ).resolves.toBe('keep me');
@@ -1179,7 +1209,7 @@ describe('legacy migration stage contract', () => {
         await expect(lstat(platformRoot)).rejects.toThrow();
       } else {
         await expect(
-          lstat(path.join(platformRoot, 'skills', 'man')),
+          lstat(path.join(platformRoot, 'skills', 'star')),
         ).resolves.toBeDefined();
       }
       const retry = await stageLegacyMigration({ projectRoot: root });
@@ -1212,7 +1242,7 @@ describe('legacy migration stage contract', () => {
               operationId: ACTIVATION_OPERATION_ID,
             }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
       const recovered = await executeOperationRecovery({
         projectRoot: root,
         operationId: ACTIVATION_OPERATION_ID,
@@ -1227,7 +1257,7 @@ describe('legacy migration stage contract', () => {
       );
       for (const platform of ['codex', 'claude']) {
         expect(
-          content.split(`<!-- mancode:continuity:${platform}:start -->`),
+          content.split(`<!-- starcode:continuity:${platform}:start -->`),
         ).toHaveLength(2);
       }
       await expect(readlink(path.join(root, 'CLAUDE.md'))).resolves.toBe(
@@ -1272,7 +1302,7 @@ describe('legacy migration stage contract', () => {
             operationId: ACTIVATION_OPERATION_ID,
           }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       const recovered = await executeOperationRecovery({
         projectRoot: caseRoot,
@@ -1315,7 +1345,7 @@ describe('legacy migration stage contract', () => {
         parseSchemaManifest(
           JSON.parse(
             await readFile(
-              path.join(caseRoot, '.mancode', 'schema.json'),
+              path.join(caseRoot, '.starcode', 'schema.json'),
               'utf8',
             ),
           ),
@@ -1380,21 +1410,26 @@ async function prepareActivationCase(
 }
 
 async function writeLegacyFixture(root: string): Promise<void> {
-  const workflowRoot = path.join(root, '.mancode', 'workflows', LEGACY_TASK_ID);
+  const workflowRoot = path.join(
+    root,
+    '.starcode',
+    'workflows',
+    LEGACY_TASK_ID,
+  );
   await mkdir(path.join(workflowRoot, 'reports'), { recursive: true });
   await writeFile(
-    path.join(root, '.mancode', 'state.json'),
+    path.join(root, '.starcode', 'state.json'),
     `${JSON.stringify(
       {
         version: '0.3.9',
-        currentMode: 'man',
+        currentMode: 'star',
         lastMode: 'solo',
         platform: 'claude-code',
         initializedAt: '2026-07-17T09:00:00.000Z',
         techStack: 'TypeScript',
         uiLibrary: 'None',
         currentTask: LEGACY_TASK_ID,
-        currentWorkflowMode: 'man',
+        currentWorkflowMode: 'star',
         skippedSteps: [],
         activeSoloPlan: null,
         teamModeAutoDetected: false,
@@ -1411,7 +1446,7 @@ async function writeLegacyFixture(root: string): Promise<void> {
       {
         taskId: LEGACY_TASK_ID,
         task: 'Add login rate limits.',
-        mode: 'man',
+        mode: 'star',
         currentStep: 9,
         skippedSteps: [],
         startedAt: '2026-07-17T10:00:00.000Z',
@@ -1561,9 +1596,9 @@ async function assertDualReadBootstrapCommitted(root: string): Promise<void> {
 async function readLegacyAuthorityBytes(
   root: string,
 ): Promise<Record<string, string>> {
-  const taskRoot = path.join(root, '.mancode', 'workflows', LEGACY_TASK_ID);
+  const taskRoot = path.join(root, '.starcode', 'workflows', LEGACY_TASK_ID);
   const files = [
-    path.join(root, '.mancode', 'state.json'),
+    path.join(root, '.starcode', 'state.json'),
     path.join(taskRoot, 'metadata.json'),
     path.join(taskRoot, 'requirements.json'),
     path.join(taskRoot, 'review-ledger.json'),

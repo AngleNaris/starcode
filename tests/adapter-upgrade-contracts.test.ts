@@ -15,6 +15,7 @@ import { initializeV3Project } from '../src/commands/v3-init.js';
 import { type Ulid, createUlid } from '../src/context/ids.js';
 import { V3ContextStore } from '../src/context/store.js';
 import { upgradeV3Adapters } from '../src/installers/adapter-upgrade.js';
+import { sealModeContent } from '../src/installers/mode-integrity.js';
 import {
   V3_ADAPTER_DIGEST_DOMAIN,
   V3_ADAPTER_PLATFORMS,
@@ -43,7 +44,7 @@ describe('adapter managed-content digest and upgrade', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-adapter-upgrade-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-adapter-upgrade-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await initializeV3Project({
@@ -70,7 +71,12 @@ describe('adapter managed-content digest and upgrade', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('uses the frozen domain-separated digest byte sequence', () => {
@@ -104,10 +110,10 @@ describe('adapter managed-content digest and upgrade', () => {
     );
     expect(statuses.every((status) => status.status === 'ready')).toBe(true);
     const codexMode = statuses[1]?.targets.find(
-      (target) => target.identity === 'agents-mode-man',
+      (target) => target.identity === 'agents-mode-star',
     );
     const zcodeMode = statuses[4]?.targets.find(
-      (target) => target.identity === 'agents-mode-man',
+      (target) => target.identity === 'agents-mode-star',
     );
     expect(codexMode?.actualDigest).toBe(zcodeMode?.actualDigest);
   });
@@ -119,7 +125,7 @@ describe('adapter managed-content digest and upgrade', () => {
 
     await writeFile(
       agentsPath,
-      original.replace('mancode bootstrap', 'changed bootstrap'),
+      original.replace('starcode bootstrap', 'changed bootstrap'),
     );
     await expect(inspectV3Adapter(root, 'codex')).resolves.toMatchObject({
       status: 'stale',
@@ -133,20 +139,23 @@ describe('adapter managed-content digest and upgrade', () => {
 
     await writeFile(
       agentsPath,
-      original.replace('<!-- mancode:continuity:codex:end -->', ''),
+      original.replace('<!-- starcode:continuity:codex:end -->', ''),
     );
     await expect(inspectV3Adapter(root, 'codex')).resolves.toMatchObject({
       status: 'stale',
     });
 
     await writeFile(agentsPath, original);
-    await unlink(v3ModeEntryPath(root, 'codex', 'man'));
+    await unlink(v3ModeEntryPath(root, 'codex', 'star'));
     await expect(inspectV3Adapter(root, 'codex')).resolves.toMatchObject({
       status: 'missing',
       installed: false,
     });
 
-    await writeFile(v3ModeEntryPath(root, 'codex', 'man'), Buffer.from([0xff]));
+    await writeFile(
+      v3ModeEntryPath(root, 'codex', 'star'),
+      Buffer.from([0xff]),
+    );
     await expect(inspectV3Adapter(root, 'codex')).resolves.toMatchObject({
       status: 'unreadable',
       ready: false,
@@ -166,7 +175,7 @@ describe('adapter managed-content digest and upgrade', () => {
   });
 
   it('stages a dry-run without publishing live targets, then commits explicitly', async () => {
-    const live = path.join(root, '.cursor', 'rules', 'mancode-continuity.mdc');
+    const live = path.join(root, '.cursor', 'rules', 'starcode-continuity.mdc');
     const preview = await upgradeV3Adapters({
       projectRoot: root,
       platforms: ['cursor'],
@@ -186,7 +195,7 @@ describe('adapter managed-content digest and upgrade', () => {
     await expect(readFile(live, 'utf8')).rejects.toThrow();
     await expect(
       readFile(path.join(root, preview.stagedTargets[0] ?? ''), 'utf8'),
-    ).resolves.toContain('# mancode bootstrap');
+    ).resolves.toContain('# starcode bootstrap');
 
     const committed = await upgradeV3Adapters({
       projectRoot: root,
@@ -207,13 +216,13 @@ describe('adapter managed-content digest and upgrade', () => {
       manifest: { managedAdapters: { cursor: '3' } },
     });
     await expect(readFile(live, 'utf8')).resolves.toContain(
-      '# mancode bootstrap',
+      '# starcode bootstrap',
     );
     await expect(
       readFile(
         path.join(
           root,
-          '.mancode',
+          '.starcode',
           'staging',
           'adapters',
           'upgrade',
@@ -237,10 +246,10 @@ describe('adapter managed-content digest and upgrade', () => {
         operationId,
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_EXPLICIT_CONFIRMATION_REQUIRED');
+    ).rejects.toThrow('STARCODE_EXPLICIT_CONFIRMATION_REQUIRED');
     await expect(
       readFile(
-        path.join(root, '.cursor', 'rules', 'mancode-continuity.mdc'),
+        path.join(root, '.cursor', 'rules', 'starcode-continuity.mdc'),
         'utf8',
       ),
     ).rejects.toThrow();
@@ -248,14 +257,14 @@ describe('adapter managed-content digest and upgrade', () => {
       readFile(
         path.join(
           root,
-          '.mancode',
+          '.starcode',
           'staging',
           'adapters',
           'upgrade',
           operationId,
           '.cursor',
           'rules',
-          'mancode-continuity.mdc',
+          'starcode-continuity.mdc',
         ),
         'utf8',
       ),
@@ -273,7 +282,7 @@ describe('adapter managed-content digest and upgrade', () => {
     });
     await mkdir(path.join(root, '.cursor', 'rules'), { recursive: true });
     await writeFile(
-      path.join(root, '.cursor', 'rules', 'mancode-continuity.mdc'),
+      path.join(root, '.cursor', 'rules', 'starcode-continuity.mdc'),
       '# User-owned cursor rule\n',
     );
 
@@ -290,17 +299,19 @@ describe('adapter managed-content digest and upgrade', () => {
   });
 
   it('migrates managed V3 bootstrap paths and markers to Continuity', async () => {
-    const legacyRule = path.join(root, '.cursor', 'rules', 'mancode-v3.mdc');
-    const legacyMode = path.join(root, '.cursor', 'commands', 'man.md');
+    const legacyRule = path.join(root, '.cursor', 'rules', 'starcode-v3.mdc');
+    const legacyMode = path.join(root, '.cursor', 'commands', 'star.md');
     await mkdir(path.dirname(legacyRule), { recursive: true });
     await mkdir(path.dirname(legacyMode), { recursive: true });
     await writeFile(
       legacyRule,
-      '<!-- Managed by mancode:v3-adapter. Do not edit this marker. -->\n# old bootstrap\n',
+      '<!-- Managed by starcode:v3-adapter. Do not edit this marker. -->\n# old bootstrap\n',
     );
     await writeFile(
       legacyMode,
-      '<!-- Managed by mancode:v3-mode-entry. Do not edit this marker. -->\n# old mode\n',
+      sealModeContent(
+        '<!-- Managed by starcode:v3-mode-entry. Do not edit this marker. -->\n# old mode\n',
+      ),
     );
 
     const operationId = id(15);
@@ -322,36 +333,36 @@ describe('adapter managed-content digest and upgrade', () => {
 
     await expect(readFile(legacyRule, 'utf8')).rejects.toThrow();
     await expect(readFile(legacyMode, 'utf8')).resolves.toContain(
-      'mancode:continuity-mode-entry',
+      'starcode:continuity-mode-entry',
     );
     await expect(inspectV3Adapter(root, 'cursor')).resolves.toMatchObject({
       status: 'ready',
-      target: '.cursor/rules/mancode-continuity.mdc',
+      target: '.cursor/rules/starcode-continuity.mdc',
     });
 
     const legacyClaudeSkill = path.join(
       root,
       '.claude',
       'skills',
-      'mancode-v3',
+      'starcode-v3',
       'SKILL.md',
     );
     await mkdir(path.dirname(legacyClaudeSkill), { recursive: true });
     await writeFile(
       legacyClaudeSkill,
-      '<!-- Managed by mancode:v3-adapter. Do not edit this marker. -->\n# old bootstrap\n',
+      '<!-- Managed by starcode:v3-adapter. Do not edit this marker. -->\n# old bootstrap\n',
     );
     const retiredContinuitySkill = path.join(
       root,
       '.claude',
       'skills',
-      'mancode-continuity',
+      'starcode-continuity',
       'SKILL.md',
     );
     await mkdir(path.dirname(retiredContinuitySkill), { recursive: true });
     await writeFile(
       retiredContinuitySkill,
-      '<!-- Managed by mancode:continuity-adapter. Do not edit this marker. -->\n# retired bootstrap\n',
+      '<!-- Managed by starcode:continuity-adapter. Do not edit this marker. -->\n# retired bootstrap\n',
     );
     await upgradeV3Adapters({
       projectRoot: root,
@@ -377,7 +388,7 @@ describe('adapter managed-content digest and upgrade', () => {
   });
 
   it('preserves a user-authored file at the retired V3 path', async () => {
-    const legacyRule = path.join(root, '.cursor', 'rules', 'mancode-v3.mdc');
+    const legacyRule = path.join(root, '.cursor', 'rules', 'starcode-v3.mdc');
     await mkdir(path.dirname(legacyRule), { recursive: true });
     await writeFile(legacyRule, '# User-owned legacy-named cursor rule\n');
 
@@ -419,9 +430,9 @@ describe('adapter managed-content digest and upgrade', () => {
         target,
         [
           '# User instructions',
-          `<!-- mancode:v3:${markerName}:start -->`,
+          `<!-- starcode:v3:${markerName}:start -->`,
           '# old managed bootstrap',
-          `<!-- mancode:v3:${markerName}:end -->`,
+          `<!-- starcode:v3:${markerName}:end -->`,
           '',
         ].join('\n'),
       );
@@ -445,10 +456,10 @@ describe('adapter managed-content digest and upgrade', () => {
 
       const content = await readFile(target, 'utf8');
       expect(content).toContain('# User instructions');
-      expect(content).not.toContain(`mancode:v3:${markerName}`);
+      expect(content).not.toContain(`starcode:v3:${markerName}`);
       expect(
         content.match(
-          new RegExp(`mancode:continuity:${markerName}:start`, 'g'),
+          new RegExp(`starcode:continuity:${markerName}:start`, 'g'),
         ),
       ).toHaveLength(1);
     },
@@ -480,11 +491,11 @@ describe('adapter managed-content digest and upgrade', () => {
       upgraded.filePlans.filter((plan) => plan.target === 'agents'),
     ).toHaveLength(1);
     expect(
-      upgraded.filePlans.filter((plan) => plan.target === 'agents-mode-man'),
+      upgraded.filePlans.filter((plan) => plan.target === 'agents-mode-star'),
     ).toHaveLength(1);
     const agents = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
-    expect(agents).toContain('<!-- mancode:continuity:codex:start -->');
-    expect(agents).toContain('<!-- mancode:continuity:zcode:start -->');
+    expect(agents).toContain('<!-- starcode:continuity:codex:start -->');
+    expect(agents).toContain('<!-- starcode:continuity:zcode:start -->');
   });
 
   it.skipIf(process.platform === 'win32')(
@@ -533,7 +544,7 @@ describe('adapter managed-content digest and upgrade', () => {
               now: NOW,
             }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       expect((await lstat(claudePath)).isSymbolicLink()).toBe(true);
       const runtime = await readProjectRuntimeContext(root);
@@ -566,8 +577,8 @@ describe('adapter managed-content digest and upgrade', () => {
       expect((await lstat(claudePath)).isSymbolicLink()).toBe(true);
       const content = await readFile(agentsPath, 'utf8');
       expect(content).toContain('# Shared user instructions');
-      expect(content).toContain('mancode:continuity:claude:start');
-      expect(content).toContain('mancode:continuity:codex:start');
+      expect(content).toContain('starcode:continuity:claude:start');
+      expect(content).toContain('starcode:continuity:codex:start');
     },
   );
 
@@ -621,8 +632,27 @@ describe('adapter managed-content digest and upgrade', () => {
                 operationId,
                 now: NOW,
               }),
-          ),
-        ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+          ).catch((error) => {
+            if (
+              !(error instanceof Error) ||
+              !error.message.includes('STARCODE_TEST_OPERATION_CRASH_INJECTED')
+            )
+              console.error(
+                `Unexpected adapter boundary error (${boundary}/${target})`,
+                error,
+              );
+            if (
+              error instanceof Error &&
+              !error.message.includes('STARCODE_TEST_OPERATION_CRASH_INJECTED')
+            ) {
+              const filesystemError = error as NodeJS.ErrnoException;
+              throw new Error(
+                `${error.message}; path=${filesystemError.path}; syscall=${filesystemError.syscall}; ${error.stack}`,
+              );
+            }
+            throw error;
+          }),
+        ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
         const repaired = await executeOperationRecovery({
           projectRoot: caseRoot,
@@ -657,7 +687,7 @@ describe('adapter managed-content digest and upgrade', () => {
         caseIndex += 1;
       }
     },
-    60_000,
+    process.platform === 'win32' ? 180_000 : 60_000,
   );
 });
 

@@ -74,41 +74,41 @@ describe('V3 context contract spike', () => {
   it('enforces the workflow mode, visibility, coordination, and parent matrix', () => {
     expect(
       parseWorkflowDescriptor({
-        workflowMode: 'man',
+        workflowMode: 'star',
         visibility: 'local',
         coordination: 'single',
         parent: null,
       }),
-    ).toMatchObject({ workflowMode: 'man' });
+    ).toMatchObject({ workflowMode: 'star' });
     expect(() =>
       parseWorkflowDescriptor({
-        workflowMode: 'manteam',
+        workflowMode: 'starteam',
         visibility: 'shared',
         coordination: 'single',
         parent: null,
       }),
-    ).toThrow(/manteam requires/);
+    ).toThrow(/starteam requires/);
     expect(() =>
       parseWorkflowDescriptor({
-        workflowMode: 'manba',
+        workflowMode: 'starba',
         visibility: 'shared',
         coordination: 'single',
         parent: null,
       }),
-    ).toThrow(/requires a shared man parent/);
+    ).toThrow(/requires a shared star parent/);
     expect(
       parseWorkflowDescriptor({
-        workflowMode: 'manba',
+        workflowMode: 'starba',
         visibility: 'shared',
         coordination: 'team',
         parent: {
           taskRef: { namespace: 'shared', taskId: SHARED_ID },
-          workflowMode: 'manteam',
+          workflowMode: 'starteam',
           visibility: 'shared',
           coordination: 'team',
         },
       }),
-    ).toMatchObject({ workflowMode: 'manba', coordination: 'team' });
+    ).toMatchObject({ workflowMode: 'starba', coordination: 'team' });
     expect(() =>
       parseWorkflowDescriptor({
         workflowMode: 'solo',
@@ -117,7 +117,7 @@ describe('V3 context contract spike', () => {
         parent: null,
       }),
     ).toThrow(/workflowMode/);
-    expect(normalizeLegacyWorkflowMode('mamba')).toBe('manba');
+    expect(normalizeLegacyWorkflowMode('mamba')).toBe('starba');
   });
 
   it('only allows publish/promote to supersede a local task with a new shared TaskRef', () => {

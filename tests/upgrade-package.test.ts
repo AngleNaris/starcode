@@ -19,7 +19,7 @@ let root: string;
 const target: UpgradeTarget = {
   version: '0.6.9',
   integrity: `sha512-${Buffer.alloc(64, 1).toString('base64')}`,
-  tarball: 'https://registry.example/mancode-0.6.9.tgz',
+  tarball: 'https://registry.example/starcode-0.6.9.tgz',
   registry: 'https://registry.example/',
 };
 const metadata = {
@@ -32,13 +32,13 @@ const output = (value: unknown) => ({
   stderr: '',
 });
 
-it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
+it.runIf(Boolean(process.env.STARCODE_UPGRADE_REAL_TEST_ROOT))(
   'real npm upgrades a temporary global prefix and ordinary local declarations using an isolated registry',
   async () => {
     const testRoot = await fs.realpath(
       await fs.mkdtemp(
         path.join(
-          process.env.MANCODE_UPGRADE_REAL_TEST_ROOT ?? root,
+          process.env.STARCODE_UPGRADE_REAL_TEST_ROOT ?? root,
           'package-spike-',
         ),
       ),
@@ -65,9 +65,9 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
       };
       packages.set(version, {
         metadata: {
-          name: 'mancode',
+          name: 'starcode',
           version,
-          bin: { mancode: 'dist/cli.js' },
+          bin: { starcode: 'dist/cli.js' },
           dist: { integrity: detail.integrity, shasum: detail.shasum },
         },
         tarball: await fs.readFile(path.join(packageRoot, detail.filename)),
@@ -79,7 +79,7 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
     const requests: string[] = [];
     const server = createServer((request, response) => {
       requests.push(request.url ?? '');
-      if (request.url?.startsWith('/mancode/-/')) {
+      if (request.url?.startsWith('/starcode/-/')) {
         if (stalled) {
           stalledResponse = response;
           stalledClosed = new Promise((resolve) =>
@@ -88,7 +88,7 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
           stalled();
           return;
         }
-        const version = /mancode-(.+)\.tgz/.exec(request.url)?.[1];
+        const version = /starcode-(.+)\.tgz/.exec(request.url)?.[1];
         const pkg = version ? packages.get(version) : undefined;
         if (pkg) {
           response.setHeader('content-type', 'application/octet-stream');
@@ -96,11 +96,11 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
           return;
         }
       }
-      if (request.url?.split('?')[0] === '/mancode') {
+      if (request.url?.split('?')[0] === '/starcode') {
         response.setHeader('content-type', 'application/json');
         response.end(
           JSON.stringify({
-            name: 'mancode',
+            name: 'starcode',
             'dist-tags': { latest: '0.6.9' },
             versions: Object.fromEntries(
               [...packages].map(([version, pkg]) => [version, pkg.metadata]),
@@ -121,7 +121,7 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
     const registry = `http://127.0.0.1:${address.port}/`;
     for (const [version, pkg] of packages)
       (pkg.metadata.dist as Record<string, unknown>).tarball =
-        `${registry}mancode/-/mancode-${version}.tgz`;
+        `${registry}starcode/-/starcode-${version}.tgz`;
     try {
       await write(
         path.join(testRoot, '.npmrc'),
@@ -131,7 +131,7 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
       await run(
         [
           'install',
-          'mancode@0.6.8',
+          'starcode@0.6.8',
           '--global',
           '--prefix',
           prefix,
@@ -146,8 +146,8 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
       const globalPackage = path.join(
         prefix,
         process.platform === 'win32'
-          ? 'node_modules/mancode'
-          : 'lib/node_modules/mancode',
+          ? 'node_modules/starcode'
+          : 'lib/node_modules/starcode',
       );
       const global = await detectUpgradeInstallation({
         cwd: testRoot,
@@ -190,7 +190,7 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
         await run(
           [
             'install',
-            'mancode@0.6.8',
+            'starcode@0.6.8',
             '--prefix',
             project,
             save,
@@ -207,7 +207,7 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
         );
         const installation = await detectUpgradeInstallation({
           cwd: project,
-          entryPath: path.join(project, 'node_modules/mancode/dist/cli.js'),
+          entryPath: path.join(project, 'node_modules/starcode/dist/cli.js'),
           selectedInstallation: true,
           run,
         });
@@ -231,9 +231,9 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
         const lock = JSON.parse(
           await fs.readFile(path.join(project, 'package-lock.json'), 'utf8'),
         );
-        expect(manifest[section].mancode).toBe(`${style}0.6.9`);
-        expect(lock.packages['node_modules/mancode'].version).toBe('0.6.9');
-        expect(lock.packages[''][section].mancode).toBe(`${style}0.6.9`);
+        expect(manifest[section].starcode).toBe(`${style}0.6.9`);
+        expect(lock.packages['node_modules/starcode'].version).toBe('0.6.9');
+        expect(lock.packages[''][section].starcode).toBe(`${style}0.6.9`);
       }
       const stoppedInstallations: Record<string, unknown>[] = [];
       for (const mode of ['cancel', 'timeout'] as const) {
@@ -245,7 +245,7 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
         const interrupted = runUpgradeNpm(
           [
             'install',
-            'mancode@0.6.9',
+            'starcode@0.6.9',
             '--global',
             '--prefix',
             destination,
@@ -267,7 +267,7 @@ it.runIf(Boolean(process.env.MANCODE_UPGRADE_REAL_TEST_ROOT))(
         await waitingForTarball;
         if (mode === 'cancel') controller.abort();
         expect(await interruptedResult).toMatchObject({
-          code: 'MANCODE_UPGRADE_NPM_FAILED',
+          code: 'STARCODE_UPGRADE_NPM_FAILED',
         });
         await stalledClosed;
         expect(stalledResponse?.destroyed).toBe(true);
@@ -334,9 +334,9 @@ async function write(file: string, value: unknown) {
 }
 async function packageFixture(packageRoot: string, version: string) {
   await write(path.join(packageRoot, 'package.json'), {
-    name: 'mancode',
+    name: 'starcode',
     version,
-    bin: { mancode: 'dist/cli.js' },
+    bin: { starcode: 'dist/cli.js' },
   });
   await write(
     path.join(packageRoot, 'dist/cli.js'),
@@ -346,12 +346,12 @@ async function packageFixture(packageRoot: string, version: string) {
 const candidateRun: UpgradeCommandRunner = async (args) => {
   const prefix = args[args.indexOf('--prefix') + 1] ?? '';
   await packageFixture(
-    path.join(prefix, 'node_modules/mancode'),
+    path.join(prefix, 'node_modules/starcode'),
     target.version,
   );
   await write(path.join(prefix, 'package-lock.json'), {
     packages: {
-      'node_modules/mancode': {
+      'node_modules/starcode': {
         integrity: target.integrity,
         resolved: target.tarball,
       },
@@ -365,7 +365,12 @@ beforeEach(async () => {
   );
 });
 afterEach(async () => {
-  await fs.rm(root, { recursive: true, force: true });
+  await fs.rm(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 });
 
 describe('frozen upgrade target', () => {
@@ -385,7 +390,7 @@ describe('frozen upgrade target', () => {
       const run = vi.fn(registryRun);
       await expect(
         resolveUpgradeTarget({ currentVersion: '0.6.8', to, cwd: root, run }),
-      ).rejects.toMatchObject({ code: 'MANCODE_UPGRADE_INVALID_TARGET' });
+      ).rejects.toMatchObject({ code: 'STARCODE_UPGRADE_INVALID_TARGET' });
       expect(run).not.toHaveBeenCalled();
     },
   );
@@ -406,7 +411,7 @@ describe('frozen upgrade target', () => {
         cwd: root,
         run: registryRun,
       }),
-    ).rejects.toMatchObject({ code: 'MANCODE_UPGRADE_DOWNGRADE' });
+    ).rejects.toMatchObject({ code: 'STARCODE_UPGRADE_DOWNGRADE' });
     await expect(
       resolveUpgradeTarget({
         currentVersion: '0.6.8',
@@ -414,7 +419,7 @@ describe('frozen upgrade target', () => {
         run: registryRun,
         nodeVersion: '20.0.0',
       }),
-    ).rejects.toMatchObject({ code: 'MANCODE_UPGRADE_NODE_ENGINE' });
+    ).rejects.toMatchObject({ code: 'STARCODE_UPGRADE_NODE_ENGINE' });
     const run: UpgradeCommandRunner = async (args) =>
       output(
         args[0] === 'config'
@@ -423,7 +428,7 @@ describe('frozen upgrade target', () => {
       );
     await expect(
       resolveUpgradeTarget({ currentVersion: '0.6.8', cwd: root, run }),
-    ).rejects.toMatchObject({ code: 'MANCODE_UPGRADE_INVALID_TARGET' });
+    ).rejects.toMatchObject({ code: 'STARCODE_UPGRADE_INVALID_TARGET' });
     expect(
       (
         await resolveUpgradeTarget({
@@ -456,7 +461,7 @@ describe('frozen upgrade target', () => {
       );
     await expect(
       resolveUpgradeTarget({ currentVersion: '0.6.8', cwd: root, run }),
-    ).rejects.toMatchObject({ code: 'MANCODE_UPGRADE_INSTALL_SCRIPTS' });
+    ).rejects.toMatchObject({ code: 'STARCODE_UPGRADE_INSTALL_SCRIPTS' });
   });
   it('redacts credentials from npm diagnostic output', () => {
     expect(
@@ -489,7 +494,7 @@ describe('candidate preparation and package installation', () => {
       const prefix = args[args.indexOf('--prefix') + 1] ?? '';
       await write(path.join(prefix, 'package-lock.json'), {
         packages: {
-          'node_modules/mancode': {
+          'node_modules/starcode': {
             integrity: 'different',
             resolved: target.tarball,
           },
@@ -499,7 +504,7 @@ describe('candidate preparation and package installation', () => {
     };
     await expect(
       prepareUpgradeCandidate({ target, cwd: root, tempRoot: root, run }),
-    ).rejects.toMatchObject({ code: 'MANCODE_UPGRADE_INTEGRITY' });
+    ).rejects.toMatchObject({ code: 'STARCODE_UPGRADE_INTEGRITY' });
     expect(await fs.readdir(root)).toEqual(['keep.txt']);
   });
   it.each(['dependencies', 'devDependencies', 'optionalDependencies'] as const)(
@@ -508,9 +513,9 @@ describe('candidate preparation and package installation', () => {
       const args = buildUpgradeInstallArgs(
         {
           kind: 'npm-local',
-          packageRoot: '/app/node_modules/mancode',
+          packageRoot: '/app/node_modules/starcode',
           projectRoot: '/app',
-          entryPath: '/app/node_modules/mancode/dist/cli.js',
+          entryPath: '/app/node_modules/starcode/dist/cli.js',
           version: '0.6.8',
           versionStyle: '~',
           dependencySection: section,
@@ -530,10 +535,10 @@ describe('candidate preparation and package installation', () => {
   );
   it('validates the changed local installation and preserves its declaration', async () => {
     const project = path.join(root, '中文 project');
-    const packageRoot = path.join(project, 'node_modules/mancode');
+    const packageRoot = path.join(project, 'node_modules/starcode');
     await packageFixture(packageRoot, '0.6.8');
     await write(path.join(project, 'package.json'), {
-      devDependencies: { mancode: '~0.6.8' },
+      devDependencies: { starcode: '~0.6.8' },
     });
     const installation = await detectUpgradeInstallation({
       cwd: project,
@@ -550,7 +555,7 @@ describe('candidate preparation and package installation', () => {
       if (args[0] !== 'install') return registryRun(args, { cwd: project });
       await packageFixture(packageRoot, target.version);
       await write(path.join(project, 'package.json'), {
-        devDependencies: { mancode: '~0.6.9' },
+        devDependencies: { starcode: '~0.6.9' },
       });
       return output('');
     };
@@ -569,10 +574,10 @@ describe('candidate preparation and package installation', () => {
   });
   it('does not install if the dependency changed after preview', async () => {
     const project = path.join(root, 'project');
-    const packageRoot = path.join(project, 'node_modules/mancode');
+    const packageRoot = path.join(project, 'node_modules/starcode');
     await packageFixture(packageRoot, '0.6.8');
     await write(path.join(project, 'package.json'), {
-      dependencies: { mancode: '^0.6.8' },
+      dependencies: { starcode: '^0.6.8' },
     });
     const installation = await detectUpgradeInstallation({
       cwd: project,
@@ -586,7 +591,7 @@ describe('candidate preparation and package installation', () => {
       run: candidateRun,
     });
     await write(path.join(project, 'package.json'), {
-      dependencies: { mancode: '~0.6.8' },
+      dependencies: { starcode: '~0.6.8' },
     });
     const run = vi.fn(registryRun);
     await expect(
@@ -597,14 +602,14 @@ describe('candidate preparation and package installation', () => {
         run,
         lockRoot: path.join(root, 'locks'),
       }),
-    ).rejects.toMatchObject({ code: 'MANCODE_UPGRADE_INSTALLATION_CHANGED' });
+    ).rejects.toMatchObject({ code: 'STARCODE_UPGRADE_INSTALLATION_CHANGED' });
     expect(run).not.toHaveBeenCalled();
   });
   it('serializes updates of the same installation until npm completes', async () => {
-    const packageRoot = path.join(root, 'node_modules/mancode');
+    const packageRoot = path.join(root, 'node_modules/starcode');
     await packageFixture(packageRoot, '0.6.8');
     await write(path.join(root, 'package.json'), {
-      dependencies: { mancode: '^0.6.8' },
+      dependencies: { starcode: '^0.6.8' },
     });
     const installation = await detectUpgradeInstallation({
       cwd: root,
@@ -631,7 +636,7 @@ describe('candidate preparation and package installation', () => {
       await released;
       await packageFixture(packageRoot, target.version);
       await write(path.join(root, 'package.json'), {
-        dependencies: { mancode: '^0.6.9' },
+        dependencies: { starcode: '^0.6.9' },
       });
       return output('');
     };
@@ -645,7 +650,7 @@ describe('candidate preparation and package installation', () => {
     const first = installUpgradePackage(input);
     await entered;
     await expect(installUpgradePackage(input)).rejects.toThrow(
-      'MANCODE_LOCK_HELD',
+      'STARCODE_LOCK_HELD',
     );
     finish();
     await expect(first).resolves.toMatchObject({ version: '0.6.9' });
@@ -653,11 +658,11 @@ describe('candidate preparation and package installation', () => {
   it.each(['missing', 'replaced', 'unchanged'])(
     'handles an existing script dependency that is %s',
     async (state) => {
-      const packageRoot = path.join(root, 'node_modules/mancode');
+      const packageRoot = path.join(root, 'node_modules/starcode');
       const dependency = path.join(root, 'node_modules/native-dependency');
       await packageFixture(packageRoot, '0.6.8');
       await write(path.join(root, 'package.json'), {
-        dependencies: { mancode: '^0.6.8', 'native-dependency': '1.0.0' },
+        dependencies: { starcode: '^0.6.8', 'native-dependency': '1.0.0' },
       });
       const lock = {
         packages: {
@@ -688,7 +693,7 @@ describe('candidate preparation and package installation', () => {
         if (args[0] !== 'install') return registryRun(args, { cwd: root });
         await packageFixture(packageRoot, target.version);
         await write(path.join(root, 'package.json'), {
-          dependencies: { mancode: '^0.6.9', 'native-dependency': '1.0.0' },
+          dependencies: { starcode: '^0.6.9', 'native-dependency': '1.0.0' },
         });
         if (state === 'replaced') {
           await fs.rename(dependency, `${dependency}-old`);
@@ -710,7 +715,7 @@ describe('candidate preparation and package installation', () => {
         await expect(promise).resolves.toMatchObject({ version: '0.6.9' });
       else
         await expect(promise).rejects.toMatchObject({
-          code: 'MANCODE_UPGRADE_INSTALL_SCRIPTS',
+          code: 'STARCODE_UPGRADE_INSTALL_SCRIPTS',
         });
       if (state === 'missing') expect(run).not.toHaveBeenCalled();
     },

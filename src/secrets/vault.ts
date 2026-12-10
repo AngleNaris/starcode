@@ -54,7 +54,7 @@ export async function vaultContext(root: string): Promise<VaultContext> {
   return {
     directory: path.join(
       home,
-      'Library/Application Support/mancode/secrets',
+      'Library/Application Support/starcode/secrets',
       runtime.workspaceId,
     ),
     workspaceId: runtime.workspaceId,

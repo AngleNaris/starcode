@@ -1,4 +1,4 @@
-# ============================# mancode .gitignore
+# ============================# starcode .gitignore
 # ============================
 # 内部法律文档（包含借鉴对象名，不公开）
 LEGAL.md
@@ -17,16 +17,20 @@ docs/
 !docs/
 docs/*
 !docs/README.md
+!docs/PROJECT.md
+!docs/modules/
+docs/modules/*
+!docs/modules/*.md
 !docs/architecture.md
 !docs/workflows.md
 !docs/project-intelligence.md
 !docs/platform-adapters.md
 !docs/engineering.md
 !docs/12-lifecycle.md
-!docs/man-module-delivery-plan.md
+!docs/star-module-delivery-plan.md
 !docs/agent-guidance-simplification-plan.md
 !docs/context-index-memory-plan.md
-!docs/man-review-completeness-plan.md
+!docs/star-review-completeness-plan.md
 !docs/website-seo.md
 !docs/privacy-rule-sources.md
 !docs/privacy-upstream-license.txt
@@ -47,8 +51,8 @@ dist/
 build/
 *.tsbuildinfo
 
-# mancode 运行时生成文件
-.mancode/
+# starcode 运行时生成文件
+.starcode/
 
 # 发布门禁证据（release-check 输出，checkout-local）
 .release/
@@ -112,7 +116,7 @@ examples/
 
 !docs/execution-gates-plan.md
 
-!docs/mancode-gateway-retirement-and-secrets-v1-plan.md
+!docs/starcode-gateway-retirement-and-secrets-v1-plan.md
 !docs/privacy-gateway-retirement.md
 !docs/secrets-guide.md
 !docs/secrets-security.md

@@ -3,19 +3,19 @@ import path from 'node:path';
 import process from 'node:process';
 import {
   LEGACY_CLAUDE_SKILL_SETTINGS,
-  isGeneratedMancodeHookCommand,
+  isGeneratedStarcodeHookCommand,
   removeClaudeGeneratedContent,
 } from '../installers/claude-code.js';
 import { removeCursorGeneratedRules } from '../installers/cursor.js';
 import {
-  DSH_MANCODE_END_MARKER,
-  DSH_MANCODE_START_MARKER,
+  DSH_STARCODE_END_MARKER,
+  DSH_STARCODE_START_MARKER,
   assertDshAdapterPathsSafe,
   writeDshAgentsFile,
 } from '../installers/dsh.js';
 import {
-  KIMI_MANCODE_END_MARKER,
-  KIMI_MANCODE_START_MARKER,
+  KIMI_STARCODE_END_MARKER,
+  KIMI_STARCODE_START_MARKER,
 } from '../installers/kimi-code.js';
 import { removeManagedBlock } from '../installers/managed-block.js';
 import {
@@ -28,8 +28,8 @@ import {
   removeZcodeSkills,
 } from '../installers/mode-skills.js';
 import {
-  QODER_MANCODE_END_MARKER,
-  QODER_MANCODE_START_MARKER,
+  QODER_STARCODE_END_MARKER,
+  QODER_STARCODE_START_MARKER,
 } from '../installers/qoder.js';
 import {
   formatPlatformName,
@@ -38,8 +38,8 @@ import {
 } from '../installers/registry.js';
 import { removeV3Adapter } from '../installers/v3-adapter.js';
 import {
-  ZCODE_MANCODE_END_MARKER,
-  ZCODE_MANCODE_START_MARKER,
+  ZCODE_STARCODE_END_MARKER,
+  ZCODE_STARCODE_START_MARKER,
 } from '../installers/zcode.js';
 
 export const EXIT_OK = 0;
@@ -50,15 +50,15 @@ export const EXIT_V3_AUTHORITY_PROTECTED = 3;
 export interface UninstallOptions {
   /** --force: skip confirmation */
   force?: boolean;
-  /** --all: remove everything including .mancode/ */
+  /** --all: remove everything including .starcode/ */
   all?: boolean;
 }
 
 /**
- * `mancode uninstall [platform]` command.
+ * `starcode uninstall [platform]` command.
  *
  * - With a platform name: removes that platform's generated files.
- * - Without a platform name (or --all): removes all mancode artifacts.
+ * - Without a platform name (or --all): removes all starcode artifacts.
  *
  * Always preserves user-authored content (custom rules, user AGENTS.md text,
  * user Claude Code settings).
@@ -68,14 +68,14 @@ export async function uninstall(
   platform?: string,
   options: UninstallOptions = {},
 ): Promise<number> {
-  const stateFile = path.join(rootDir, '.mancode', 'state.json');
-  const v3SchemaFile = path.join(rootDir, '.mancode', 'schema.json');
+  const stateFile = path.join(rootDir, '.starcode', 'state.json');
+  const v3SchemaFile = path.join(rootDir, '.starcode', 'schema.json');
   if (await pathExists(v3SchemaFile)) {
     return uninstallV3(rootDir, platform, options);
   }
   if (!(await pathExists(stateFile))) {
-    console.error('✗  mancode not initialized.');
-    console.error('   Run `mancode init` first.');
+    console.error('✗  starcode not initialized.');
+    console.error('   Run `starcode init` first.');
     return EXIT_NOT_INITIALIZED;
   }
 
@@ -97,7 +97,7 @@ export async function uninstall(
   if (!options.force) {
     const target = platform
       ? `${formatPlatformName(platform)} adapter`
-      : 'all mancode artifacts';
+      : 'all starcode artifacts';
     console.log(`ℹ️  This will remove ${target}.`);
     console.log('   User-authored content is preserved.');
     console.log('   Run with --force to skip this message.');
@@ -119,9 +119,9 @@ async function uninstallV3(
   options: UninstallOptions,
 ): Promise<number> {
   if (!platform || options.all) {
-    console.error('✗  mancode authority is protected from bulk uninstall.');
+    console.error('✗  starcode authority is protected from bulk uninstall.');
     console.error(
-      '   Remove a single bootstrap with `mancode uninstall <platform>`. Inspect runtime retention with `mancode context compact --dry-run`; Continuity workflow authority is not bulk-deleted.',
+      '   Remove a single bootstrap with `starcode uninstall <platform>`. Inspect runtime retention with `starcode context compact --dry-run`; Continuity workflow authority is not bulk-deleted.',
     );
     return EXIT_V3_AUTHORITY_PROTECTED;
   }
@@ -137,21 +137,21 @@ async function uninstallV3(
   }
   if (!options.force) {
     console.log(
-      `ℹ️  This will remove only the ${formatPlatformName(platform)} mancode bootstrap.`,
+      `ℹ️  This will remove only the ${formatPlatformName(platform)} starcode bootstrap.`,
     );
     console.log(
-      '   mancode task, session, and shared authority are preserved.',
+      '   starcode task, session, and shared authority are preserved.',
     );
   }
   try {
     await removeV3Adapter(rootDir, installer.name);
     console.log(
-      `✓  Removed ${formatPlatformName(platform)} mancode bootstrap.`,
+      `✓  Removed ${formatPlatformName(platform)} starcode bootstrap.`,
     );
     return EXIT_OK;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`✗  mancode bootstrap removal failed: ${message}`);
+    console.error(`✗  starcode bootstrap removal failed: ${message}`);
     return EXIT_V3_AUTHORITY_PROTECTED;
   }
 }
@@ -189,8 +189,8 @@ async function uninstallAll(rootDir: string): Promise<void> {
     await uninstallPlatform(rootDir, p);
   }
 
-  console.log('✓  Removing .mancode/ directory...');
-  await rm(path.join(rootDir, '.mancode'), {
+  console.log('✓  Removing .starcode/ directory...');
+  await rm(path.join(rootDir, '.starcode'), {
     recursive: true,
     force: true,
   });
@@ -256,7 +256,7 @@ function cleanClaudeHookValue(value: unknown): unknown | undefined {
   }
 
   const entries = Object.entries(value).flatMap(([key, item]) => {
-    if (key === 'mancode' && containsLegacyMancodeHookPath(item)) return [];
+    if (key === 'starcode' && containsLegacyStarcodeHookPath(item)) return [];
     const cleaned = cleanClaudeHookValue(item);
     return cleaned === undefined ? [] : [[key, cleaned] as const];
   });
@@ -267,30 +267,30 @@ function cleanClaudeHookEntry(entry: unknown): unknown[] {
   if (Array.isArray(entry)) return entry.flatMap(cleanClaudeHookEntry);
   if (!isRecord(entry)) return [entry];
   if (Array.isArray(entry.hooks)) {
-    const hooks = entry.hooks.filter((hook) => !isMancodeHookEntry(hook));
+    const hooks = entry.hooks.filter((hook) => !isStarcodeHookEntry(hook));
     return hooks.length > 0 ? [{ ...entry, hooks }] : [];
   }
-  return isMancodeHookEntry(entry) ? [] : [entry];
+  return isStarcodeHookEntry(entry) ? [] : [entry];
 }
 
-function isMancodeHookEntry(value: unknown): boolean {
+function isStarcodeHookEntry(value: unknown): boolean {
   return (
     isRecord(value) &&
     typeof value.command === 'string' &&
-    isGeneratedMancodeHookCommand(value.command)
+    isGeneratedStarcodeHookCommand(value.command)
   );
 }
 
-function containsLegacyMancodeHookPath(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(containsLegacyMancodeHookPath);
+function containsLegacyStarcodeHookPath(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsLegacyStarcodeHookPath);
   if (!isRecord(value)) return false;
   if (
     typeof value.command === 'string' &&
-    value.command.includes('.mancode/hooks/')
+    value.command.includes('.starcode/hooks/')
   ) {
     return true;
   }
-  return Object.values(value).some(containsLegacyMancodeHookPath);
+  return Object.values(value).some(containsLegacyStarcodeHookPath);
 }
 
 async function uninstallCursor(rootDir: string): Promise<void> {
@@ -340,8 +340,8 @@ async function uninstallZcode(rootDir: string): Promise<void> {
     const content = await readFile(agentsPath, 'utf-8');
     const cleaned = removeManagedBlock(
       content,
-      ZCODE_MANCODE_START_MARKER,
-      ZCODE_MANCODE_END_MARKER,
+      ZCODE_STARCODE_START_MARKER,
+      ZCODE_STARCODE_END_MARKER,
     );
     if (cleaned.trim()) {
       await writeFile(agentsPath, `${cleaned}\n`, 'utf-8');
@@ -360,8 +360,8 @@ async function uninstallKimiCode(rootDir: string): Promise<void> {
     const content = await readFile(agentsPath, 'utf-8');
     const cleaned = removeManagedBlock(
       content,
-      KIMI_MANCODE_START_MARKER,
-      KIMI_MANCODE_END_MARKER,
+      KIMI_STARCODE_START_MARKER,
+      KIMI_STARCODE_END_MARKER,
     );
     if (cleaned.trim()) {
       await writeFile(agentsPath, `${cleaned}\n`, 'utf-8');
@@ -380,8 +380,8 @@ async function uninstallQoder(rootDir: string): Promise<void> {
     const content = await readFile(agentsPath, 'utf-8');
     const cleaned = removeManagedBlock(
       content,
-      QODER_MANCODE_START_MARKER,
-      QODER_MANCODE_END_MARKER,
+      QODER_STARCODE_START_MARKER,
+      QODER_STARCODE_END_MARKER,
     );
     if (cleaned.trim()) {
       await writeFile(agentsPath, `${cleaned}\n`, 'utf-8');
@@ -401,8 +401,8 @@ async function uninstallDsh(rootDir: string): Promise<void> {
     const content = await readFile(agentsPath, 'utf-8');
     const cleaned = removeManagedBlock(
       content,
-      DSH_MANCODE_START_MARKER,
-      DSH_MANCODE_END_MARKER,
+      DSH_STARCODE_START_MARKER,
+      DSH_STARCODE_END_MARKER,
     );
     if (cleaned.trim()) {
       await writeDshAgentsFile(rootDir, `${cleaned}\n`);
@@ -420,7 +420,7 @@ async function removeFromConfig(
   rootDir: string,
   platform: string,
 ): Promise<void> {
-  const configPath = path.join(rootDir, '.mancode', 'config.json');
+  const configPath = path.join(rootDir, '.starcode', 'config.json');
   try {
     const raw = await readFile(configPath, 'utf-8');
     const config = JSON.parse(raw) as {

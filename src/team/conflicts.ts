@@ -137,10 +137,10 @@ export function assertClaimScopeSubset(
   const result = evaluateClaimScopeSubset(scope, boundary);
   if (result.allowed) return;
   if (result.reasons.includes('scope_confirmation_required')) {
-    throw new Error('MANCODE_SCOPE_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_SCOPE_CONFIRMATION_REQUIRED');
   }
   throw new Error(
-    `MANCODE_SCOPE_OUTSIDE_IMPLEMENTATION_SCOPE: ${result.reasons.join(',')}`,
+    `STARCODE_SCOPE_OUTSIDE_IMPLEMENTATION_SCOPE: ${result.reasons.join(',')}`,
   );
 }
 

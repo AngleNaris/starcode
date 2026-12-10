@@ -64,7 +64,7 @@ export const DEFAULT_DESIGN_POLICY: Readonly<DesignPolicyV1> = {
 export function designPolicyPath(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'shared',
     'context',
     'design-policy.json',
@@ -147,7 +147,7 @@ export async function readDesignPolicy(
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
       throw new Error(
-        'MANCODE_CONTEXT_ENTITY_CORRUPT: shared/context/design-policy.json',
+        'STARCODE_CONTEXT_ENTITY_CORRUPT: shared/context/design-policy.json',
       );
     }
     throw error;
@@ -174,7 +174,7 @@ export async function configureDesignPolicy(
     const current = await readDesignPolicy(root);
     const currentRevision = current?.revision ?? 0;
     if (currentRevision !== input.expectedRevision) {
-      throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+      throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
     }
     const emojiPolicy =
       input.emojiPolicy ??
@@ -207,7 +207,7 @@ export async function configureDesignPolicy(
       next.preset === 'experimental' &&
       input.confirmExperimental !== true
     ) {
-      throw new Error('MANCODE_DESIGN_EXPERIMENTAL_CONFIRMATION_REQUIRED');
+      throw new Error('STARCODE_DESIGN_EXPERIMENTAL_CONFIRMATION_REQUIRED');
     }
     await writeDesignPolicy(root, next);
     return { policy: next, operationId, digest: digestCanonicalJson(next) };
@@ -271,13 +271,13 @@ async function assertDesignPolicyPathSafe(projectRoot: string): Promise<void> {
   const contextDir = path.dirname(policyPath);
   try {
     for (const directory of [
-      path.join(root, '.mancode'),
-      path.join(root, '.mancode', 'shared'),
+      path.join(root, '.starcode'),
+      path.join(root, '.starcode', 'shared'),
       contextDir,
     ]) {
       const info = await lstat(directory);
       if (info.isSymbolicLink() || !info.isDirectory()) {
-        throw new Error('MANCODE_DESIGN_POLICY_PATH_UNSAFE');
+        throw new Error('STARCODE_DESIGN_POLICY_PATH_UNSAFE');
       }
     }
 
@@ -291,13 +291,13 @@ async function assertDesignPolicyPathSafe(projectRoot: string): Promise<void> {
       relative === '..' ||
       relative.startsWith(`..${path.sep}`)
     ) {
-      throw new Error('MANCODE_DESIGN_POLICY_PATH_UNSAFE');
+      throw new Error('STARCODE_DESIGN_POLICY_PATH_UNSAFE');
     }
 
     try {
       const info = await lstat(policyPath);
       if (info.isSymbolicLink() || !info.isFile()) {
-        throw new Error('MANCODE_DESIGN_POLICY_PATH_UNSAFE');
+        throw new Error('STARCODE_DESIGN_POLICY_PATH_UNSAFE');
       }
     } catch (error) {
       if (!isNotFound(error)) throw error;
@@ -305,17 +305,17 @@ async function assertDesignPolicyPathSafe(projectRoot: string): Promise<void> {
   } catch (error) {
     if (
       error instanceof Error &&
-      error.message === 'MANCODE_DESIGN_POLICY_PATH_UNSAFE'
+      error.message === 'STARCODE_DESIGN_POLICY_PATH_UNSAFE'
     ) {
       throw error;
     }
-    throw new Error('MANCODE_DESIGN_POLICY_PATH_UNSAFE');
+    throw new Error('STARCODE_DESIGN_POLICY_PATH_UNSAFE');
   }
 }
 
 function assertNonNegativeRevision(value: number): void {
   if (!Number.isSafeInteger(value) || value < 0) {
-    throw new Error('MANCODE_EXPECTED_REVISION_REQUIRED');
+    throw new Error('STARCODE_EXPECTED_REVISION_REQUIRED');
   }
 }
 

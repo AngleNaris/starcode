@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.repository == 'whitelonng/mancode'
+    if: github.repository == 'whitelonng/starcode'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

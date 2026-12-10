@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { MancodeState } from '../commands/init.js';
+import type { StarcodeState } from '../commands/init.js';
 import {
   type RequirementsLedger as LegacyRequirementsLedger,
   requirementsAreReady as legacyRequirementsAreReady,
@@ -76,7 +76,7 @@ export interface LegacyTaskMigrationSource {
   requirements: LegacyRequirementsLedger;
   review: LegacyReviewLedger;
   verification: LegacyVerificationLedger;
-  state: Partial<MancodeState> | null;
+  state: Partial<StarcodeState> | null;
   sourceDigests: LegacySourceDigests;
 }
 
@@ -104,7 +104,7 @@ export interface MigrationResumeHintV1 {
   source: 'legacy_state';
   taskRef: TaskRef;
   currentMode: string;
-  currentWorkflowMode: 'man' | 'manba' | 'manteam' | null;
+  currentWorkflowMode: 'star' | 'starba' | 'starteam' | null;
   lastMode: string | null;
 }
 
@@ -263,7 +263,7 @@ export function createLegacyTaskAliasMap(
  * an old pointer resolves to zero or multiple tasks.
  */
 export function assertLegacyStatePointers(
-  state: Partial<MancodeState> | null,
+  state: Partial<StarcodeState> | null,
   aliases: LegacyTaskAliasMap,
 ): void {
   if (state === null) return;
@@ -272,7 +272,7 @@ export function assertLegacyStatePointers(
       typeof state.currentTask !== 'string' ||
       aliases[state.currentTask] === undefined
     ) {
-      throw new Error('MANCODE_MIGRATION_CURRENT_TASK_ALIAS_MISSING');
+      throw new Error('STARCODE_MIGRATION_CURRENT_TASK_ALIAS_MISSING');
     }
   }
   const activeSoloPlan = state.activeSoloPlan;
@@ -283,7 +283,7 @@ export function assertLegacyStatePointers(
       !Number.isSafeInteger(activeSoloPlan.planVersion) ||
       activeSoloPlan.planVersion < 1
     ) {
-      throw new Error('MANCODE_MIGRATION_SOLO_PLAN_ALIAS_MISSING');
+      throw new Error('STARCODE_MIGRATION_SOLO_PLAN_ALIAS_MISSING');
     }
   }
   if (
@@ -291,7 +291,7 @@ export function assertLegacyStatePointers(
     state.currentWorkflowMode !== undefined &&
     normalizeLegacyWorkflowMode(state.currentWorkflowMode) === null
   ) {
-    throw new Error('MANCODE_MIGRATION_CURRENT_WORKFLOW_MODE_INVALID');
+    throw new Error('STARCODE_MIGRATION_CURRENT_WORKFLOW_MODE_INVALID');
   }
 }
 
@@ -310,7 +310,7 @@ export function migrateLegacyTaskToV3(
   assertTaskPlacement(workflowMode, taskRef, parent);
   const isActive = !isLegacyTerminalStatus(input.workflow.status);
   if (isActive && input.owner === null) {
-    throw new Error('MANCODE_MIGRATION_OWNER_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_OWNER_REQUIRED');
   }
   const ownerActorId = input.owner?.actorId ?? null;
   const participants = normalizeParticipants(input.owner, ownerActorId);
@@ -620,7 +620,7 @@ export function createMigrationParityReport(
     }
   }
   if (
-    candidate.metadata.workflowMode === 'manteam' &&
+    candidate.metadata.workflowMode === 'starteam' &&
     !isV3TerminalStatus(candidate.metadata.status) &&
     candidate.metadata.implementationScope.source === 'legacy_unspecified'
   ) {
@@ -668,18 +668,20 @@ export function createMigrationParityReport(
 export function assertMigrationParity(report: MigrationParityReportV1): void {
   if (report.unmappedFields.length > 0) {
     throw new Error(
-      `MANCODE_MIGRATION_PARITY_FAILED: unmapped fields: ${report.unmappedFields.join(', ')}`,
+      `STARCODE_MIGRATION_PARITY_FAILED: unmapped fields: ${report.unmappedFields.join(', ')}`,
     );
   }
   if (!sameGateTuple(report.legacyGate, report.v3Gate)) {
-    throw new Error('MANCODE_MIGRATION_PARITY_FAILED: completion gate differs');
+    throw new Error(
+      'STARCODE_MIGRATION_PARITY_FAILED: completion gate differs',
+    );
   }
   if (report.contextPackShadow.comparisons.some((item) => !item.matched)) {
-    throw new Error('MANCODE_MIGRATION_PARITY_FAILED: context pack differs');
+    throw new Error('STARCODE_MIGRATION_PARITY_FAILED: context pack differs');
   }
   if (report.activationBlockers.length > 0) {
     throw new Error(
-      `MANCODE_MIGRATION_PARITY_FAILED: activation blockers: ${report.activationBlockers.join(', ')}`,
+      `STARCODE_MIGRATION_PARITY_FAILED: activation blockers: ${report.activationBlockers.join(', ')}`,
     );
   }
 }
@@ -1161,7 +1163,7 @@ function mapRequirements(
   const legacy = input.requirements;
   const draft: RequirementsLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef,
     revision: 1,
     status: legacy.blockingUnknowns.length === 0 ? 'confirmed' : 'draft',
@@ -1245,7 +1247,7 @@ function mapReview(
   const skipped = legacy.skipped;
   const draft: ReviewLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef,
     revision: 1,
     status: 'pending',
@@ -1335,7 +1337,7 @@ function mapVerification(
     const criterion = criteria.get(legacyCheck.acceptanceId);
     if (criterion === undefined) {
       throw new Error(
-        `MANCODE_MIGRATION_ACCEPTANCE_ALIAS_MISSING: ${legacyCheck.acceptanceId}`,
+        `STARCODE_MIGRATION_ACCEPTANCE_ALIAS_MISSING: ${legacyCheck.acceptanceId}`,
       );
     }
     return {
@@ -1367,7 +1369,7 @@ function mapVerification(
   });
   const draft: VerificationLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef,
     revision: 1,
     status: 'pending',
@@ -1466,13 +1468,13 @@ function mapWorkflowMetadata(
   const activeSoloPlan = matchingActiveSoloPlan(input.state, legacy.taskId);
   const planDecision = legacy.planDecision ?? null;
   if (activeSoloPlan !== null && planDecision !== 'solo_handoff') {
-    throw new Error('MANCODE_MIGRATION_SOLO_PLAN_DECISION_MISMATCH');
+    throw new Error('STARCODE_MIGRATION_SOLO_PLAN_DECISION_MISMATCH');
   }
   if (
     activeSoloPlan !== null &&
     activeSoloPlan.planVersion !== (legacy.planVersion ?? 1)
   ) {
-    throw new Error('MANCODE_MIGRATION_SOLO_PLAN_VERSION_MISMATCH');
+    throw new Error('STARCODE_MIGRATION_SOLO_PLAN_VERSION_MISMATCH');
   }
   return {
     schemaVersion: 3,
@@ -1482,7 +1484,7 @@ function mapWorkflowMetadata(
     workflowMode,
     visibility: taskRef.namespace,
     coordination:
-      workflowMode === 'manteam' || parent?.coordination === 'team'
+      workflowMode === 'starteam' || parent?.coordination === 'team'
         ? 'team'
         : 'single',
     status: legacy.status,
@@ -1555,24 +1557,24 @@ function mapParent(
   const parentTaskId = input.workflow.parentTaskId;
   if (parentTaskId === undefined) {
     if (input.parent !== null) {
-      throw new Error('MANCODE_MIGRATION_PARENT_UNEXPECTED');
+      throw new Error('STARCODE_MIGRATION_PARENT_UNEXPECTED');
     }
     return null;
   }
-  if (workflowMode !== 'manba') {
-    throw new Error('MANCODE_MIGRATION_PARENT_MODE_INVALID');
+  if (workflowMode !== 'starba') {
+    throw new Error('STARCODE_MIGRATION_PARENT_MODE_INVALID');
   }
   if (input.parent === null || input.parent.legacyTaskId !== parentTaskId) {
-    throw new Error('MANCODE_MIGRATION_PARENT_ALIAS_MISSING');
+    throw new Error('STARCODE_MIGRATION_PARENT_ALIAS_MISSING');
   }
   const parent = input.parent.metadata;
   if (
     !sameTaskRef(resolveTaskAlias(input.aliases, parentTaskId), parent.taskRef)
   ) {
-    throw new Error('MANCODE_MIGRATION_PARENT_ALIAS_MISMATCH');
+    throw new Error('STARCODE_MIGRATION_PARENT_ALIAS_MISMATCH');
   }
   if (parent.taskRef.namespace !== taskRef.namespace) {
-    throw new Error('MANCODE_MIGRATION_PARENT_NAMESPACE_MISMATCH');
+    throw new Error('STARCODE_MIGRATION_PARENT_NAMESPACE_MISMATCH');
   }
   return {
     taskRef: parent.taskRef,
@@ -1591,15 +1593,15 @@ function assertTaskPlacement(
   taskRef: TaskRef,
   parent: WorkflowMetadataV3['parent'],
 ): void {
-  if (workflowMode === 'manteam' && taskRef.namespace !== 'shared') {
-    throw new Error('MANCODE_MIGRATION_MANTEAM_MUST_BE_SHARED');
+  if (workflowMode === 'starteam' && taskRef.namespace !== 'shared') {
+    throw new Error('STARCODE_MIGRATION_STARTEAM_MUST_BE_SHARED');
   }
-  if (workflowMode === 'manba' && parent !== null) {
+  if (workflowMode === 'starba' && parent !== null) {
     if (parent.visibility !== taskRef.namespace) {
-      throw new Error('MANCODE_MIGRATION_CHILD_NAMESPACE_MISMATCH');
+      throw new Error('STARCODE_MIGRATION_CHILD_NAMESPACE_MISMATCH');
     }
     if (parent.coordination === 'team' && taskRef.namespace !== 'shared') {
-      throw new Error('MANCODE_MIGRATION_CHILD_PLACEMENT_INVALID');
+      throw new Error('STARCODE_MIGRATION_CHILD_PLACEMENT_INVALID');
     }
   }
 }
@@ -2170,7 +2172,7 @@ function resolveTaskAlias(
 ): TaskRef {
   const taskRef = aliases[legacyTaskId];
   if (taskRef === undefined) {
-    throw new Error(`MANCODE_MIGRATION_TASK_ALIAS_MISSING: ${legacyTaskId}`);
+    throw new Error(`STARCODE_MIGRATION_TASK_ALIAS_MISSING: ${legacyTaskId}`);
   }
   return taskRef;
 }
@@ -2180,7 +2182,7 @@ function normalizeRequiredLegacyMode(
 ): WorkflowMetadataV3['workflowMode'] {
   const normalized = normalizeLegacyWorkflowMode(mode);
   if (normalized === null) {
-    throw new Error(`MANCODE_MIGRATION_WORKFLOW_MODE_INVALID: ${mode}`);
+    throw new Error(`STARCODE_MIGRATION_WORKFLOW_MODE_INVALID: ${mode}`);
   }
   return normalized;
 }
@@ -2198,7 +2200,7 @@ function normalizeParticipants(
 }
 
 function matchingActiveSoloPlan(
-  state: Partial<MancodeState> | null,
+  state: Partial<StarcodeState> | null,
   legacyTaskId: string,
 ): { taskId: string; planVersion: number } | null {
   const active = state?.activeSoloPlan;
@@ -2306,7 +2308,7 @@ function assertSafeLegacyArtifactPath(value: string): void {
     /^[A-Za-z]:[\\/]/.test(value) ||
     value.split(/[\\/]/).some((part) => !part || part === '.' || part === '..')
   ) {
-    throw new Error('MANCODE_MIGRATION_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_MIGRATION_ARTIFACT_PATH_UNSAFE');
   }
 }
 

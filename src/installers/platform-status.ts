@@ -8,32 +8,32 @@ import {
 } from './claude-code.js';
 import {
   CURSOR_RULE_MANAGED_MARKER,
-  MANCODE_CURSOR_CORE_RULE_FILES,
-  MANCODE_CURSOR_RULE_FILES,
+  STARCODE_CURSOR_CORE_RULE_FILES,
+  STARCODE_CURSOR_RULE_FILES,
 } from './cursor.js';
-import { DSH_MANCODE_END_MARKER, DSH_MANCODE_START_MARKER } from './dsh.js';
+import { DSH_STARCODE_END_MARKER, DSH_STARCODE_START_MARKER } from './dsh.js';
 import {
-  KIMI_MANCODE_END_MARKER,
-  KIMI_MANCODE_START_MARKER,
+  KIMI_STARCODE_END_MARKER,
+  KIMI_STARCODE_START_MARKER,
 } from './kimi-code.js';
 import {
-  DEFAULT_MANCODE_END_MARKER,
-  DEFAULT_MANCODE_START_MARKER,
+  DEFAULT_STARCODE_END_MARKER,
+  DEFAULT_STARCODE_START_MARKER,
   hasManagedBlock,
 } from './managed-block.js';
 import {
-  MANCODE_AGENT_SKILL_MARKERS,
-  MANCODE_DSH_SKILL_MARKERS,
   MODE_FILE_MANAGED_MARKER,
   MODE_NAMES,
+  STARCODE_AGENT_SKILL_MARKERS,
+  STARCODE_DSH_SKILL_MARKERS,
 } from './mode-skills.js';
 import {
-  QODER_MANCODE_END_MARKER,
-  QODER_MANCODE_START_MARKER,
+  QODER_STARCODE_END_MARKER,
+  QODER_STARCODE_START_MARKER,
 } from './qoder.js';
 import {
-  ZCODE_MANCODE_END_MARKER,
-  ZCODE_MANCODE_START_MARKER,
+  ZCODE_STARCODE_END_MARKER,
+  ZCODE_STARCODE_START_MARKER,
 } from './zcode.js';
 
 export interface PlatformStatus {
@@ -81,8 +81,8 @@ async function checkPlatformReadiness(
       ),
       claudeHooksRegistered(rootDir),
       pathsExist([
-        path.join(rootDir, '.mancode', 'hooks', 'session-start.mjs'),
-        path.join(rootDir, '.mancode', 'hooks', 'user-prompt-submit.mjs'),
+        path.join(rootDir, '.starcode', 'hooks', 'session-start.mjs'),
+        path.join(rootDir, '.starcode', 'hooks', 'user-prompt-submit.mjs'),
       ]),
     ]);
     const present = hasSoloSkill && registered && hasHookFiles;
@@ -105,7 +105,7 @@ async function checkPlatformReadiness(
 
   if (platform === 'cursor') {
     const hasCoreRules = await allManagedSkills(
-      MANCODE_CURSOR_CORE_RULE_FILES.map((file) =>
+      STARCODE_CURSOR_CORE_RULE_FILES.map((file) =>
         path.join(rootDir, '.cursor', 'rules', file),
       ),
       [CURSOR_RULE_MANAGED_MARKER],
@@ -115,12 +115,12 @@ async function checkPlatformReadiness(
         present: hasCoreRules,
         ready: hasCoreRules,
         target: '.cursor/rules/',
-        readyDetail: 'mancode core rules present',
+        readyDetail: 'starcode core rules present',
       };
     }
     const [hasRules, hasCommands] = await Promise.all([
       allManagedSkills(
-        MANCODE_CURSOR_RULE_FILES.map((file) =>
+        STARCODE_CURSOR_RULE_FILES.map((file) =>
           path.join(rootDir, '.cursor', 'rules', file),
         ),
         [CURSOR_RULE_MANAGED_MARKER],
@@ -138,7 +138,7 @@ async function checkPlatformReadiness(
       target: '.cursor/rules/ + .cursor/commands/',
       readyDetail:
         hasRules && hasCommands
-          ? 'mancode rules and commands present'
+          ? 'starcode rules and commands present'
           : 'mode rules or commands are missing, incomplete, or user-authored',
     };
   }
@@ -162,11 +162,11 @@ async function checkPlatformReadiness(
       };
     }
 
-    // Non-minimal installs should expose all five mancode-managed mode skills.
+    // Non-minimal installs should expose all five starcode-managed mode skills.
     const skillsDir = path.join(rootDir, '.agents', 'skills');
     const hasSkills = await allManagedSkills(
       MODE_NAMES.map((mode) => path.join(skillsDir, mode, 'SKILL.md')),
-      MANCODE_AGENT_SKILL_MARKERS,
+      STARCODE_AGENT_SKILL_MARKERS,
     );
     return {
       present: true,
@@ -181,8 +181,8 @@ async function checkPlatformReadiness(
   if (platform === 'zcode') {
     const hasBlock = await fileHasManagedBlock(
       path.join(rootDir, 'AGENTS.md'),
-      ZCODE_MANCODE_START_MARKER,
-      ZCODE_MANCODE_END_MARKER,
+      ZCODE_STARCODE_START_MARKER,
+      ZCODE_STARCODE_END_MARKER,
     );
     if (!hasBlock) {
       return {
@@ -201,11 +201,11 @@ async function checkPlatformReadiness(
       };
     }
 
-    // Non-minimal installs should expose all five mancode-managed mode skills.
+    // Non-minimal installs should expose all five starcode-managed mode skills.
     const skillsDir = path.join(rootDir, '.agents', 'skills');
     const hasSkills = await allManagedSkills(
       MODE_NAMES.map((mode) => path.join(skillsDir, mode, 'SKILL.md')),
-      MANCODE_AGENT_SKILL_MARKERS,
+      STARCODE_AGENT_SKILL_MARKERS,
     );
     return {
       present: true,
@@ -220,8 +220,8 @@ async function checkPlatformReadiness(
   if (platform === 'kimi-code') {
     const hasBlock = await fileHasManagedBlock(
       path.join(rootDir, 'AGENTS.md'),
-      KIMI_MANCODE_START_MARKER,
-      KIMI_MANCODE_END_MARKER,
+      KIMI_STARCODE_START_MARKER,
+      KIMI_STARCODE_END_MARKER,
     );
     if (!hasBlock) {
       return {
@@ -240,11 +240,11 @@ async function checkPlatformReadiness(
       };
     }
 
-    // Non-minimal installs should expose all five mancode-managed mode skills.
+    // Non-minimal installs should expose all five starcode-managed mode skills.
     const skillsDir = path.join(rootDir, '.agents', 'skills');
     const hasSkills = await allManagedSkills(
       MODE_NAMES.map((mode) => path.join(skillsDir, mode, 'SKILL.md')),
-      MANCODE_AGENT_SKILL_MARKERS,
+      STARCODE_AGENT_SKILL_MARKERS,
     );
     return {
       present: true,
@@ -259,8 +259,8 @@ async function checkPlatformReadiness(
   if (platform === 'qoder') {
     const hasBlock = await fileHasManagedBlock(
       path.join(rootDir, 'AGENTS.md'),
-      QODER_MANCODE_START_MARKER,
-      QODER_MANCODE_END_MARKER,
+      QODER_STARCODE_START_MARKER,
+      QODER_STARCODE_END_MARKER,
     );
     if (!hasBlock) {
       return {
@@ -279,7 +279,7 @@ async function checkPlatformReadiness(
       };
     }
 
-    // Non-minimal installs should expose all five mancode-managed mode commands.
+    // Non-minimal installs should expose all five starcode-managed mode commands.
     const commandsDir = path.join(rootDir, '.qoder', 'commands');
     const hasCommands = await allManagedSkills(
       MODE_NAMES.map((mode) => path.join(commandsDir, `${mode}.md`)),
@@ -298,8 +298,8 @@ async function checkPlatformReadiness(
   if (platform === 'dsh') {
     const hasBlock = await fileHasManagedBlock(
       path.join(rootDir, 'AGENTS.md'),
-      DSH_MANCODE_START_MARKER,
-      DSH_MANCODE_END_MARKER,
+      DSH_STARCODE_START_MARKER,
+      DSH_STARCODE_END_MARKER,
     );
     if (!hasBlock) {
       return {
@@ -321,7 +321,7 @@ async function checkPlatformReadiness(
     const skillsDir = path.join(rootDir, '.dsh', 'skills');
     const hasSkills = await allManagedSkills(
       MODE_NAMES.map((mode) => path.join(skillsDir, mode, 'SKILL.md')),
-      MANCODE_DSH_SKILL_MARKERS,
+      STARCODE_DSH_SKILL_MARKERS,
     );
     return {
       present: true,
@@ -439,7 +439,7 @@ async function isPlatformMinimal(
 ): Promise<boolean> {
   try {
     const raw = await fs.readFile(
-      path.join(rootDir, '.mancode', 'config.json'),
+      path.join(rootDir, '.starcode', 'config.json'),
       'utf-8',
     );
     const config = JSON.parse(raw) as { platformOptions?: unknown };
@@ -453,8 +453,8 @@ async function isPlatformMinimal(
 
 async function fileHasManagedBlock(
   filePath: string,
-  startMarker = DEFAULT_MANCODE_START_MARKER,
-  endMarker = DEFAULT_MANCODE_END_MARKER,
+  startMarker = DEFAULT_STARCODE_START_MARKER,
+  endMarker = DEFAULT_STARCODE_END_MARKER,
 ): Promise<boolean> {
   try {
     const content = await fs.readFile(filePath, 'utf-8');
@@ -483,10 +483,10 @@ function hooksRegistered(settings: unknown): boolean {
   if (!isRecord(hooks)) return false;
 
   return (
-    hasHookCommand(hooks.SessionStart, '.mancode/hooks/session-start.mjs') &&
+    hasHookCommand(hooks.SessionStart, '.starcode/hooks/session-start.mjs') &&
     hasHookCommand(
       hooks.UserPromptSubmit,
-      '.mancode/hooks/user-prompt-submit.mjs',
+      '.starcode/hooks/user-prompt-submit.mjs',
     )
   );
 }

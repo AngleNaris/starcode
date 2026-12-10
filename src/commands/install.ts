@@ -46,7 +46,7 @@ export interface InstallOptions {
 }
 
 /**
- * `mancode install <platform>` 命令。
+ * `starcode install <platform>` 命令。
  *
  * 职责见 docs/workflows.md 和 docs/platform-adapters.md：
  * 1. 检查项目已初始化（state.json 存在）
@@ -65,26 +65,26 @@ export async function install(
   platform = 'claude-code',
   options: InstallOptions = {},
 ): Promise<number> {
-  const stateFile = path.join(rootDir, '.mancode', 'state.json');
-  const v3SchemaFile = path.join(rootDir, '.mancode', 'schema.json');
+  const stateFile = path.join(rootDir, '.starcode', 'state.json');
+  const v3SchemaFile = path.join(rootDir, '.starcode', 'schema.json');
 
   // V3 authority is physically separate from legacy state. Never fall
-  // through to installMancodeCore when a V3 manifest is present.
+  // through to installStarcodeCore when a V3 manifest is present.
   if (await pathExists(v3SchemaFile)) {
     return installV3(rootDir, platform, options);
   }
   if (options.shadow) {
-    console.error('✗  MANCODE_V3_ADAPTER_SHADOW_REQUIRES_V3');
+    console.error('✗  STARCODE_V3_ADAPTER_SHADOW_REQUIRES_V3');
     console.error(
-      '   Adapter shadow staging requires a mancode dual-read project.',
+      '   Adapter shadow staging requires a starcode dual-read project.',
     );
     return EXIT_INSTALL_FAILED;
   }
 
   // 1. 检查是否已初始化
   if (!(await pathExists(stateFile))) {
-    console.error('✗  mancode not initialized.');
-    console.error('   Run `mancode init` first.');
+    console.error('✗  starcode not initialized.');
+    console.error('   Run `starcode init` first.');
     return EXIT_NOT_INITIALIZED;
   }
 
@@ -101,7 +101,7 @@ export async function install(
     configResult = await readConfig(rootDir);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error(`✗  Cannot read .mancode/config.json: ${msg}`);
+    console.error(`✗  Cannot read .starcode/config.json: ${msg}`);
     return EXIT_INSTALL_FAILED;
   }
   const config = withDefaultConfig(
@@ -193,11 +193,11 @@ async function installV3(
     const project = await new V3ContextStore(rootDir).readProjectSnapshot();
     if (options.shadow) {
       if (project.manifest.activationState !== 'dual_read') {
-        throw new Error('MANCODE_V3_ADAPTER_SHADOW_REQUIRES_DUAL_READ');
+        throw new Error('STARCODE_V3_ADAPTER_SHADOW_REQUIRES_DUAL_READ');
       }
       const staged = await stageV3Adapter(rootDir, installer.name);
       console.log(
-        `✓  ${formatPlatformName(platform)} mancode bootstrap and original mode entries staged for shadow comparison.`,
+        `✓  ${formatPlatformName(platform)} starcode bootstrap and original mode entries staged for shadow comparison.`,
       );
       console.log(`   ${staged.stagingTarget}`);
       for (const entry of staged.modeEntries) {
@@ -206,11 +206,11 @@ async function installV3(
       return EXIT_OK;
     }
     if (project.manifest.activationState !== 'v3_active') {
-      throw new Error('MANCODE_V3_ADAPTER_INSTALL_REQUIRES_ACTIVE');
+      throw new Error('STARCODE_V3_ADAPTER_INSTALL_REQUIRES_ACTIVE');
     }
     if (options.minimal) {
       console.log(
-        'ℹ️  mancode adapters are already bootstrap-only; --minimal has no additional effect.',
+        'ℹ️  starcode adapters are already bootstrap-only; --minimal has no additional effect.',
       );
     }
     let sessionId: string | undefined;
@@ -237,8 +237,8 @@ async function installV3(
     });
     console.log(
       installed.state === 'already_ready'
-        ? `ℹ️  ${formatPlatformName(platform)} mancode bootstrap is already ready.`
-        : `✓  ${formatPlatformName(platform)} mancode bootstrap installed.`,
+        ? `ℹ️  ${formatPlatformName(platform)} starcode bootstrap is already ready.`
+        : `✓  ${formatPlatformName(platform)} starcode bootstrap installed.`,
     );
     for (const target of installed.filePlans)
       console.log(`   ${target.target}`);
@@ -246,7 +246,7 @@ async function installV3(
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(
-      `✗  ${formatPlatformName(platform)} mancode adapter install failed: ${message}`,
+      `✗  ${formatPlatformName(platform)} starcode adapter install failed: ${message}`,
     );
     return EXIT_INSTALL_FAILED;
   }
@@ -261,10 +261,10 @@ function printUnsupportedPlatform(platform: string): void {
 }
 
 /**
- * 读取 .mancode/config.json。
+ * 读取 .starcode/config.json。
  */
 async function readConfig(rootDir: string): Promise<ConfigReadResult> {
-  const configPath = path.join(rootDir, '.mancode', 'config.json');
+  const configPath = path.join(rootDir, '.starcode', 'config.json');
   try {
     const raw = await fs.readFile(configPath, 'utf-8');
     return { config: JSON.parse(raw) as Record<string, unknown>, valid: true };
@@ -282,13 +282,13 @@ function isNodeError(err: unknown): err is NodeJS.ErrnoException {
 }
 
 /**
- * 写入 .mancode/config.json。
+ * 写入 .starcode/config.json。
  */
 async function updateConfig(
   rootDir: string,
   config: Record<string, unknown>,
 ): Promise<void> {
-  const configPath = path.join(rootDir, '.mancode', 'config.json');
+  const configPath = path.join(rootDir, '.starcode', 'config.json');
   const content = `${JSON.stringify(config, null, 2)}\n`;
   await fs.writeFile(configPath, content, 'utf-8');
 }
@@ -336,7 +336,7 @@ function readConfiguredMinimal(value: unknown, platform: string): boolean {
 async function readStatePlatform(rootDir: string): Promise<string | null> {
   try {
     const raw = await fs.readFile(
-      path.join(rootDir, '.mancode', 'state.json'),
+      path.join(rootDir, '.starcode', 'state.json'),
       'utf-8',
     );
     const state = JSON.parse(raw) as { platform?: unknown };

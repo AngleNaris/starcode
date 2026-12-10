@@ -63,7 +63,7 @@ describe('team event contract', () => {
       entityRef: { kind: 'handoff', id: RETRY_EVENT_ID },
     });
     expect(() => dedupeTeamEvents([teamEvent(), conflicting])).toThrow(
-      'MANCODE_TEAM_EVENT_DEDUPE_CONFLICT',
+      'STARCODE_TEAM_EVENT_DEDUPE_CONFLICT',
     );
   });
 
@@ -75,7 +75,7 @@ describe('team event contract', () => {
     await expect(writeTeamEvent(root, retry)).resolves.toEqual(original);
     await expect(listTeamEvents(root)).resolves.toEqual([original]);
     await expect(
-      readdir(path.join(root, '.mancode', 'shared', 'team', 'events')),
+      readdir(path.join(root, '.starcode', 'shared', 'team', 'events')),
     ).resolves.toEqual([`${EVENT_ID}.json`]);
   });
 });
@@ -95,7 +95,9 @@ function teamEvent(): TeamEventV1 {
 }
 
 async function temporaryRoot(): Promise<string> {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'mancode-event-contract-'));
+  const root = await mkdtemp(
+    path.join(os.tmpdir(), 'starcode-event-contract-'),
+  );
   roots.push(root);
   return root;
 }

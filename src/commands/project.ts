@@ -28,7 +28,7 @@ export async function projectUpgrade(
   if (options.policy !== '2') {
     return printV3Error(
       options.json,
-      'MANCODE_POLICY_VERSION_UNSUPPORTED',
+      'STARCODE_POLICY_VERSION_UNSUPPORTED',
       'project upgrade currently supports only --policy 2.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -65,7 +65,7 @@ export async function projectUpgrade(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_PROJECT_UPGRADE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_PROJECT_UPGRADE_FAILED'),
       error instanceof Error ? error.message : 'Project upgrade failed.',
     );
   }

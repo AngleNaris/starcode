@@ -54,7 +54,7 @@ it.each([10, 1000, 10000])(
   'measures projection IO and elapsed work with %i registered tasks',
   async (count) => {
     const root = await mkdtemp(
-      path.join(tmpdir(), 'mancode-progress-performance-'),
+      path.join(tmpdir(), 'starcode-progress-performance-'),
     );
     let preview:
       | Awaited<ReturnType<typeof startProjectProgressPreview>>
@@ -211,7 +211,12 @@ it.each([10, 1000, 10000])(
     } finally {
       await preview?.close();
       vi.restoreAllMocks();
-      await rm(root, { recursive: true, force: true });
+      await rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   },
   30000,

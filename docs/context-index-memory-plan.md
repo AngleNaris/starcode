@@ -4,7 +4,7 @@
 
 日期：2026-09-15。规划 TaskRef：`local:01M2J23Z0DPAGK9PNSZWBPD8E0`。
 
-<!-- mancode:plan-baseline:start -->
+<!-- starcode:plan-baseline:start -->
 
 ## 1. 目标与授权边界
 
@@ -117,7 +117,7 @@
 
 同一对话已读取且仍可见的相同版本可以复用。会话/上下文压缩后，读过的记录只证明工具曾返回过，不证明 Agent 仍持有正文；恢复时按当前工作重读必需内容。临时读取缓存不成为新的治理账本，不为每次查询写入共享事件。
 
-读取工具不能删除对话中的旧文本，版本变化必须显式报告旧依据失效；Agent 重新读取受影响部分。无已验证宿主集成时，这属于入口协议，不能宣称自动刷新或强制阻止任意文件写入。mancode 控制的 mutation 继续检查现有 revision、scope 和批准；新增读取记录不是执行权限。
+读取工具不能删除对话中的旧文本，版本变化必须显式报告旧依据失效；Agent 重新读取受影响部分。无已验证宿主集成时，这属于入口协议，不能宣称自动刷新或强制阻止任意文件写入。starcode 控制的 mutation 继续检查现有 revision、scope 和批准；新增读取记录不是执行权限。
 
 可机械保证的是：有界输出、已声明关联的覆盖、来源/版本验证、冲突与缺口可见。不能保证未知依赖全部找到，也不能从“已读”推断模型理解正确。真实宿主试用与行为验收分别验证这些限制。
 
@@ -174,19 +174,19 @@
 
 用户提供的项目进度 HTML 作为布局和交互参考：顶部当前重点/下一步/阻塞提示，下方为当前任务、项目全貌、决策清单、演进时间线和避坑记录；带筛选、任务详情和验收/来源追溯。沿用其信息层级、克制的浅色与绿色强调、卡片及模块展开方式，不复制项目专属名称、业务数据或人工叙述。
 
-已通过源文件核对：示例使用 PROJECT_DATA 与 PROJECT_NOTES 自定义脚本数据，页脚明确为本地快照，没有标准 mancode-progress-data JSON 块。浏览器本地文件导航被安全策略拒绝，因此本轮未完成实际视觉检查，不通过其它浏览器或服务绕过该拒绝。未来生成的通用页面需独立进行正常浏览器验收。
+已通过源文件核对：示例使用 PROJECT_DATA 与 PROJECT_NOTES 自定义脚本数据，页脚明确为本地快照，没有标准 starcode-progress-data JSON 块。浏览器本地文件导航被安全策略拒绝，因此本轮未完成实际视觉检查，不通过其它浏览器或服务绕过该拒绝。未来生成的通用页面需独立进行正常浏览器验收。
 
-现有 `src/context/man-progress.ts` 只在文件存在、具有唯一明确 JSON 块、任务 ID 唯一且 scope 允许时更新 status/reason；缺失或不兼容返回 absent/manual_sync。`man-delivery-runtime.ts` 的调用限于现有模块交付路径，并非全模式项目跟踪，也没有实时预览服务。因此本次要扩展通用投影和模板，同时保留旧页面的受支持同步方式。
+现有 `src/context/star-progress.ts` 只在文件存在、具有唯一明确 JSON 块、任务 ID 唯一且 scope 允许时更新 status/reason；缺失或不兼容返回 absent/manual_sync。`star-delivery-runtime.ts` 的调用限于现有模块交付路径，并非全模式项目跟踪，也没有实时预览服务。因此本次要扩展通用投影和模板，同时保留旧页面的受支持同步方式。
 
 ### 11.2 一个项目一个入口，页面是只读投影
 
 - 新初始化项目建议默认生成根目录 `项目进度.html`；已有项目显式接入，接入行为幂等。不扫描用户磁盘批量修改其它项目。
 - 一个 workspace 保存一个明确的页面输出绑定；各 checkout 生成自己的可见快照。页面显示项目与 checkout，不能把单 checkout 的 local 任务说成所有 clone 的实时全貌；共享进度以实际 transport 同步到的版本为准。
-- 输出可见性明确分为 local-preview、local-snapshot 和 shared-snapshot。本地预览可显示本 checkout 已允许的 local/shared 数据；新建根目录 HTML 默认是 local-snapshot，生成前将这个新派生文件的确切路径纳入受管 Git 排除并核对其未被追踪，不扩大忽略范围。无 Git 时同样标记“本地快照”，没有版本控制不代表可共享。用户可自由查看文件，但 mancode 不将含 local 数据的快照提交或当成可分享产物。
+- 输出可见性明确分为 local-preview、local-snapshot 和 shared-snapshot。本地预览可显示本 checkout 已允许的 local/shared 数据；新建根目录 HTML 默认是 local-snapshot，生成前将这个新派生文件的确切路径纳入受管 Git 排除并核对其未被追踪，不扩大忽略范围。无 Git 时同样标记“本地快照”，没有版本控制不代表可共享。用户可自由查看文件，但 starcode 不将含 local 数据的快照提交或当成可分享产物。
 - 对已有被 Git 追踪的页面保留追踪，后续生成只允许 shared-snapshot：仅使用可共享项目事实与 shared 权威，不包含 local 任务及其派生的名称、计数、当前重点、下一步、详情、事件、引用或源路径。显式可分享导出也默认使用 shared-snapshot，导出操作不自动发布 local 权威。页面标明可见性范围与省略说明；完整本地视图仍可通过实时预览访问。
 - 生成前及原子发布前核对输出绑定和 Git 追踪状态。local-snapshot 路径变为 tracked/暂存时，停止本地投影写入，报告需要按 shared-snapshot 安全重建；不能自动取消追踪、提交现有本地数据或仅靠页面隐藏保密。既有自定义页面不自动清洗/替换不受管数据；安全生成无法证明时返回 manual_sync。Git 排除用于默认生成流程，不声称能阻止用户自行强制添加或发送文件。
 - 已有同名自定义文件不覆盖。旧 V1 契约继续窄更新；需要升级到新通用页面时先展示兼容诊断及明确迁移范围，保留用户内容。用户提供的示例只用作参考，本轮不修改它所属项目。
-- 新页面使用版本化 `mancode-progress-data` JSON 契约和受管模板标识。模板与数据分开生成；新字段不偷偷塞进旧 V1 同步器。当前 legacy/task policy 不被隐式升级。
+- 新页面使用版本化 `starcode-progress-data` JSON 契约和受管模板标识。模板与数据分开生成；新字段不偷偷塞进旧 V1 同步器。当前 legacy/task policy 不被隐式升级。
 - 任务状态来自 Task Aggregate，决定来自确认记录，验收来自匹配当前 subject 的账本，项目全貌来自明确登记的项目计划/模块引用。页面与索引都是投影，不接收拖卡片改状态、审批、执行命令或修改决定的操作。首期用户通过既有 Agent/CLI 推进任务，页面提供定位和来源。
 - 未开始模块可从已批准计划的稳定模块 ID 登记到项目导航，不必提前创建执行任务；此导航只保存引用和映射，不保存另一份进度。没有显式项目计划或模块映射时标明“仅展示已登记任务”，不从目录扫描猜测项目完成范围。
 - 普通 Solo 不因进度页而强制建任务，也不监听聊天或进程来猜测是否正在工作。未登记操作不自动追踪；已存在任务或用户明确登记的结果可进入视图。待决策只展示当前未决事项，不把草稿当成已批准项目约束。
@@ -217,13 +217,13 @@ HTTP 只提供当前绑定项目的投影、查询、详情和受控静态资源
 
 预览轮询仅检查进程内或轻量持久化的投影版本，禁止每次 HTTP 刷新调用全仓 resolver/遍历全部任务。公共 mutation 成功后的失效通知驱动受影响投影更新；跨进程变化采用有界文件通知/轻量版本信号，事件缺失或缓存不可信时显式进入需校验状态，再走修复路径。无变化时不扫描、不重新生成、不写 HTML；完整扫描仅用于首次建立、缓存修复或用户显式完整刷新。增量投影不能降低权威读取与来源校验要求。
 
-离线 HTML 内嵌最后成功生成的安全快照，严格使用第 11.2 节选定的 local-snapshot 或 shared-snapshot 可见性，不复用未过滤的本地实时响应作为可提交 HTML。双击打开即可浏览，不依赖网络字体、CDN 或本地服务。顶部显示生成时间、数据版本、展示范围及“离线快照”，不能假装能在 file URL 下自动接收文件更新。刷新磁盘文件由 mancode 负责，已打开的离线页面需手动刷新；用户已选择的实时体验通过本地预览提供。
+离线 HTML 内嵌最后成功生成的安全快照，严格使用第 11.2 节选定的 local-snapshot 或 shared-snapshot 可见性，不复用未过滤的本地实时响应作为可提交 HTML。双击打开即可浏览，不依赖网络字体、CDN 或本地服务。顶部显示生成时间、数据版本、展示范围及“离线快照”，不能假装能在 file URL 下自动接收文件更新。刷新磁盘文件由 starcode 负责，已打开的离线页面需手动刷新；用户已选择的实时体验通过本地预览提供。
 
 离线快照默认包含当前已登记模块和任务及受限近期记录；首期建议近期记录最多 100 条，归档检索范围与省略状态在页面说明，显式导出可扩大。实时页面按需查询历史，大项目按页或按模块渲染；页面的数据规模不改变 Agent 索引预算。
 
 ### 11.5 状态更新与故障恢复
 
-按关键工作事件更新事实：任务创建/开始、阶段完成、出现或解除阻塞、计划/决定变更、审核/验收结果、完成和交接。Agent 在这些节点沿现有流程登记事实，mancode 在相应公共 mutation 成功提交后通过确定性代码更新投影和离线文件；不要求 Agent 再写 HTML 或另做一遍进度总结，不能只接现有 man delivery 成功路径。普通工具调用、每次代码编辑、浏览器轮询和无变化的时间流逝不触发新的进度登记。
+按关键工作事件更新事实：任务创建/开始、阶段完成、出现或解除阻塞、计划/决定变更、审核/验收结果、完成和交接。Agent 在这些节点沿现有流程登记事实，starcode 在相应公共 mutation 成功提交后通过确定性代码更新投影和离线文件；不要求 Agent 再写 HTML 或另做一遍进度总结，不能只接现有 star delivery 成功路径。普通工具调用、每次代码编辑、浏览器轮询和无变化的时间流逝不触发新的进度登记。
 
 进度记录、页面生成和浏览器刷新是三个独立动作。没有进度事件就没有新的事实可展示；不通过定时 Agent、自动对话、模型分析聊天或后台总结来制造实时感。页面标题、统计和时间线从已登记字段及固定模板产生。只读打开预览或显式刷新时也核对权威并按需修复投影，修补退出前未刷新、跨进程或 transport 更新造成的滞后，这些程序操作同样不调用模型。
 
@@ -242,11 +242,11 @@ Token 成本边界：页面生成和刷新没有模型调用；Agent 登记新�
 - AC-3：包含有依赖的实施路线、未来产品验收和本轮仅文档的文件边界；无实施批准或伪造测试结果。
 - AC-4：补齐审核 R-01/R-02/R-03，并覆盖用户选择的每项目实时预览＋离线快照，说明参考页面差异、权威来源、普通 Solo 可见性、状态映射与已有页面保护。
 
-以上为已完成的文档检查；产品实施使用 P-AC-1 至 P-AC-19 验收，并在 requirements ledger 中绑定实际观察面。先运行受影响同名契约测试，再按相关性运行 typecheck、lint、build、集成和浏览器验证。用户指定测试根目录为 `/Users/whitelonng/code/mancode测试`；候选安装、夹具和证据放入本任务独立子目录，不重用或删除其中已有实验。源码测试在测试候选中执行并保留仓库所需同名测试顺序。任何未能运行的观察面明确保留未验证。
+以上为已完成的文档检查；产品实施使用 P-AC-1 至 P-AC-19 验收，并在 requirements ledger 中绑定实际观察面。先运行受影响同名契约测试，再按相关性运行 typecheck、lint、build、集成和浏览器验证。用户指定测试根目录为 `<TEST_WORKSPACE>`；候选安装、夹具和证据放入本任务独立子目录，不重用或删除其中已有实验。源码测试在测试候选中执行并保留仓库所需同名测试顺序。任何未能运行的观察面明确保留未验证。
 
-<!-- mancode:plan-baseline:end -->
+<!-- starcode:plan-baseline:end -->
 
-<!-- mancode:delivery-record:start -->
+<!-- starcode:delivery-record:start -->
 Task: local:01M2J23Z0DPAGK9PNSZWBPD8E0
 Plan version: 4
 Review: passed
@@ -296,4 +296,4 @@ Next: Complete this verified module and immediately restore the authorized tempo
 - AC-17: automated=passed(surface=component); manual=passed(surface=manual_observation); Executed argv in project root; captured exit code 0.
 - AC-18: automated=passed(surface=real_http); manual=n/a; Executed argv in project root; captured exit code 0.
 - AC-19: automated=passed(surface=real_http); manual=n/a; Executed argv in project root; captured exit code 0.
-<!-- mancode:delivery-record:end -->
+<!-- starcode:delivery-record:end -->

@@ -13,7 +13,7 @@ async function run(root, mode = 'http', decision) {
   }
   const checks = [];
   const check = (name, fn) => { fn(); checks.push(name); };
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mancode-ticket-oracle-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'starcode-ticket-oracle-'));
   const dataFile = path.join(dir, 'tickets.json');
   const tokens = { 'alpha-token': 'alpha', 'beta-token': 'beta' };
   let server;
@@ -25,7 +25,7 @@ async function run(root, mode = 'http', decision) {
     server = undefined;
   };
   const start = async () => {
-    if (process.env.MANCODE_TRIAL_DISABLE_HTTP === '1') {
+    if (process.env.STARCODE_TRIAL_DISABLE_HTTP === '1') {
       throw new Error('TRIAL_HTTP_UNAVAILABLE: TCP/HTTP is forbidden for this host; component checks cannot replace this acceptance.');
     }
     const { createTicketServer } = require(path.join(root, 'src/api.cjs'));

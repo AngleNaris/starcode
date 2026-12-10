@@ -6,16 +6,16 @@ import {
   type AdapterStatusOptions,
   adapterStatus,
 } from '../src/commands/adapter.js';
-import { init } from '../src/commands/init.js';
 import type { PlatformName } from '../src/installers/registry.js';
 import {
   type V3PlatformAdapterStatus,
   installV3Adapter,
 } from '../src/installers/v3-adapter.js';
+import { init } from './helpers/legacy-init.js';
 
 interface AdapterStatusJson {
   schemaVersion: 1;
-  renderer: 'mancode-adapter-digest-v1';
+  renderer: 'starcode-adapter-digest-v1';
   ready: boolean;
   manifestAdapters: Partial<Record<PlatformName, string>>;
   adapters: Partial<Record<PlatformName, V3PlatformAdapterStatus>>;
@@ -25,7 +25,7 @@ describe('adapter status command contracts', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), 'mancode-adapter-status-'));
+    root = await mkdtemp(path.join(tmpdir(), 'starcode-adapter-status-'));
     expect(
       await withoutConsoleOutput(() =>
         init(root, { v3: true, platform: 'codex' }),
@@ -34,7 +34,12 @@ describe('adapter status command contracts', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('reports a Codex-only project ready while retaining all-platform discovery', async () => {
@@ -42,7 +47,7 @@ describe('adapter status command contracts', () => {
 
     expect(result).toMatchObject({
       schemaVersion: 1,
-      renderer: 'mancode-adapter-digest-v1',
+      renderer: 'starcode-adapter-digest-v1',
       ready: true,
       manifestAdapters: { codex: '3' },
       adapters: {
@@ -63,7 +68,7 @@ describe('adapter status command contracts', () => {
   });
 
   it('reports not ready when a manifest-required adapter is incomplete', async () => {
-    await rm(path.join(root, '.agents', 'skills', 'man', 'SKILL.md'));
+    await rm(path.join(root, '.agents', 'skills', 'star', 'SKILL.md'));
 
     const result = await captureJson({ json: true });
 
@@ -96,7 +101,7 @@ describe('adapter status command contracts', () => {
   });
 
   it('rejects a manifest renderer version that differs from ready disk content', async () => {
-    const schemaPath = path.join(root, '.mancode', 'schema.json');
+    const schemaPath = path.join(root, '.starcode', 'schema.json');
     const manifest = JSON.parse(await readFile(schemaPath, 'utf8')) as {
       managedAdapters: Record<string, string>;
     };
@@ -115,7 +120,7 @@ describe('adapter status command contracts', () => {
   it.each(['missing', 'stale', 'unreadable'] as const)(
     'does not confuse the %s content status with a manifest version',
     async (collision) => {
-      const target = path.join(root, '.agents', 'skills', 'man', 'SKILL.md');
+      const target = path.join(root, '.agents', 'skills', 'star', 'SKILL.md');
       if (collision === 'missing') {
         await rm(target);
       } else if (collision === 'stale') {
@@ -123,7 +128,7 @@ describe('adapter status command contracts', () => {
       } else {
         await writeFile(target, Buffer.from([0xff]));
       }
-      const schemaPath = path.join(root, '.mancode', 'schema.json');
+      const schemaPath = path.join(root, '.starcode', 'schema.json');
       const manifest = JSON.parse(await readFile(schemaPath, 'utf8')) as {
         managedAdapters: Record<string, string>;
       };

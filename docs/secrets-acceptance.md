@@ -41,7 +41,7 @@
 
 ## 复现与限制
 
-先构建，再在**新的隔离测试目录**运行；宿主探针依赖本机已登录的 Codex/Claude 和指定测试项目的 fixture。脚本只创建合成密钥，结束清除自身创建的 Keychain 项和保险箱，不清理现有用户数据。
+先构建，再在**新的隔离测试目录**运行；宿主探针依赖本机已登录的 Codex/Claude 和指定测试项目的 fixture。运行宿主探针前，将 STARCODE_TICKET_FIXTURE 指向合成 Ticket API fixture 模块的绝对路径。脚本只创建合成密钥，结束清除自身创建的 Keychain 项和保险箱，不清理现有用户数据。
 
 ```sh
 npm run check

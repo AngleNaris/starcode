@@ -9,7 +9,6 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { init } from '../src/commands/init.js';
 import { install } from '../src/commands/install.js';
 import {
   EXIT_NOT_INITIALIZED,
@@ -17,20 +16,26 @@ import {
   EXIT_UNSUPPORTED_PLATFORM,
   uninstall,
 } from '../src/commands/uninstall.js';
+import { init } from './helpers/legacy-init.js';
 
-describe('mancode uninstall', () => {
+describe('starcode uninstall', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-uninstall-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-uninstall-'));
     await mkdir(path.join(dir, '.git'), { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
-  it('returns EXIT_NOT_INITIALIZED when mancode is not initialized', async () => {
+  it('returns EXIT_NOT_INITIALIZED when starcode is not initialized', async () => {
     const code = await uninstall(dir, 'claude-code', { force: true });
     expect(code).toBe(EXIT_NOT_INITIALIZED);
   });
@@ -46,7 +51,7 @@ describe('mancode uninstall', () => {
     await install(dir, 'codex');
     await writeFile(
       path.join(dir, 'AGENTS.md'),
-      '# My Project\n\nKeep this.\n\n<!-- mancode:start -->\nmanaged\n<!-- mancode:end -->\n',
+      '# My Project\n\nKeep this.\n\n<!-- starcode:start -->\nmanaged\n<!-- starcode:end -->\n',
       'utf-8',
     );
 
@@ -55,11 +60,11 @@ describe('mancode uninstall', () => {
 
     const content = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
     expect(content).toContain('Keep this.');
-    expect(content).not.toContain('<!-- mancode:start -->');
-    expect(content).not.toContain('<!-- mancode:end -->');
+    expect(content).not.toContain('<!-- starcode:start -->');
+    expect(content).not.toContain('<!-- starcode:end -->');
   });
 
-  it('removes Codex managed block and deletes AGENTS.md if only mancode content', async () => {
+  it('removes Codex managed block and deletes AGENTS.md if only starcode content', async () => {
     await silentInit(dir);
     await install(dir, 'codex');
 
@@ -77,8 +82,8 @@ describe('mancode uninstall', () => {
     const rulesDir = path.join(dir, '.cursor', 'rules');
     await writeFile(path.join(rulesDir, 'custom.mdc'), '# custom\n', 'utf-8');
     await writeFile(
-      path.join(rulesDir, 'mancode-man8.mdc'),
-      '# mancode man8 — Investigate and Plan\n\n## Mode Persistence\n',
+      path.join(rulesDir, 'starcode-man8.mdc'),
+      '# starcode man8 — Investigate and Plan\n\n## Mode Persistence\n',
       'utf-8',
     );
 
@@ -89,20 +94,20 @@ describe('mancode uninstall', () => {
       '# custom\n',
     );
     await expect(
-      readFile(path.join(rulesDir, 'mancode-man8.mdc'), 'utf-8'),
+      readFile(path.join(rulesDir, 'starcode-man8.mdc'), 'utf-8'),
     ).rejects.toThrow();
     await expect(
-      readFile(path.join(rulesDir, 'mancode-solo.mdc'), 'utf-8'),
+      readFile(path.join(rulesDir, 'starcode-solo.mdc'), 'utf-8'),
     ).rejects.toThrow();
     await expect(
-      readFile(path.join(rulesDir, 'mancode-context.mdc'), 'utf-8'),
+      readFile(path.join(rulesDir, 'starcode-context.mdc'), 'utf-8'),
     ).rejects.toThrow();
   });
 
   it('preserves a user-authored legacy Cursor rule on uninstall', async () => {
     await silentInit(dir);
     await install(dir, 'cursor');
-    const legacyPath = path.join(dir, '.cursor', 'rules', 'mancode-man8.mdc');
+    const legacyPath = path.join(dir, '.cursor', 'rules', 'starcode-man8.mdc');
     await writeFile(legacyPath, '# user-authored legacy rule\n', 'utf-8');
 
     await uninstall(dir, 'cursor', { force: true });
@@ -115,7 +120,7 @@ describe('mancode uninstall', () => {
   it('preserves a user-authored same-name current Cursor rule on uninstall', async () => {
     await silentInit(dir);
     await install(dir, 'cursor');
-    const customPath = path.join(dir, '.cursor', 'rules', 'mancode-solo.mdc');
+    const customPath = path.join(dir, '.cursor', 'rules', 'starcode-solo.mdc');
     await writeFile(customPath, '# custom solo rule\n', 'utf-8');
 
     await uninstall(dir, 'cursor', { force: true });
@@ -133,10 +138,10 @@ describe('mancode uninstall', () => {
     expect(code).toBe(EXIT_OK);
 
     await expect(
-      readFile(path.join(dir, '.cursor', 'commands', 'manba.md'), 'utf-8'),
+      readFile(path.join(dir, '.cursor', 'commands', 'starba.md'), 'utf-8'),
     ).rejects.toThrow();
     await expect(
-      readFile(path.join(dir, '.cursor', 'commands', 'mansolo.md'), 'utf-8'),
+      readFile(path.join(dir, '.cursor', 'commands', 'starsolo.md'), 'utf-8'),
     ).rejects.toThrow();
   });
 
@@ -149,13 +154,13 @@ describe('mancode uninstall', () => {
 
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'mansolo', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starsolo', 'SKILL.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
@@ -165,8 +170,8 @@ describe('mancode uninstall', () => {
     await silentInit(dir);
     await install(dir, 'codex');
     await writeFile(
-      path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
-      '# custom manba\n',
+      path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
+      '# custom starba\n',
       'utf-8',
     );
 
@@ -175,10 +180,10 @@ describe('mancode uninstall', () => {
     expect(code).toBe(EXIT_OK);
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toBe('# custom manba\n');
+    ).resolves.toBe('# custom starba\n');
   });
 
   it('also removes legacy .codex/skills/ managed files from pre-fix versions', async () => {
@@ -195,7 +200,7 @@ describe('mancode uninstall', () => {
         'description: "legacy"',
         '---',
         '',
-        '<!-- Managed by mancode:codex-skill. Do not edit this file manually. -->',
+        '<!-- Managed by starcode:codex-skill. Do not edit this file manually. -->',
         '',
         'legacy content',
       ].join('\n'),
@@ -226,13 +231,13 @@ describe('mancode uninstall', () => {
         dir,
         '.agents',
         'skills',
-        'manba',
+        'starba',
         'SKILL.md',
       );
 
       await uninstall(dir, second, { force: true });
       await expect(readFile(skillPath, 'utf-8')).resolves.toContain(
-        'Managed by mancode:',
+        'Managed by starcode:',
       );
 
       await uninstall(dir, first, { force: true });
@@ -247,9 +252,9 @@ describe('mancode uninstall', () => {
 
     await install(dir, 'zcode', { force: true, minimal: true });
 
-    const skillPath = path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md');
+    const skillPath = path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md');
     await expect(readFile(skillPath, 'utf-8')).resolves.toContain(
-      'Managed by mancode:zcode-skill',
+      'Managed by starcode:zcode-skill',
     );
 
     await uninstall(dir, 'codex', { force: true });
@@ -265,13 +270,13 @@ describe('mancode uninstall', () => {
 
     await expect(
       readFile(
-        path.join(dir, '.github', 'prompts', 'manba.prompt.md'),
+        path.join(dir, '.github', 'prompts', 'starba.prompt.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
     await expect(
       readFile(
-        path.join(dir, '.github', 'prompts', 'mansolo.prompt.md'),
+        path.join(dir, '.github', 'prompts', 'starsolo.prompt.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
@@ -287,7 +292,7 @@ describe('mancode uninstall', () => {
     );
     await writeFile(
       instructionsPath,
-      '# My Instructions\n\nKeep.\n\n<!-- mancode:start -->\nmanaged\n<!-- mancode:end -->\n',
+      '# My Instructions\n\nKeep.\n\n<!-- starcode:start -->\nmanaged\n<!-- starcode:end -->\n',
       'utf-8',
     );
 
@@ -296,7 +301,7 @@ describe('mancode uninstall', () => {
 
     const content = await readFile(instructionsPath, 'utf-8');
     expect(content).toContain('Keep.');
-    expect(content).not.toContain('<!-- mancode:start -->');
+    expect(content).not.toContain('<!-- starcode:start -->');
   });
 
   it('removes Claude Code skills and agents while preserving custom agents', async () => {
@@ -316,7 +321,7 @@ describe('mancode uninstall', () => {
     expect(await readFile(customAgentPath, 'utf-8')).toBe('# custom agent\n');
     await expect(
       readFile(
-        path.join(dir, '.claude', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.claude', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
@@ -324,23 +329,23 @@ describe('mancode uninstall', () => {
 
   it('preserves user-authored same-name Claude skills and agents', async () => {
     await silentInit(dir);
-    const skillPath = path.join(dir, '.claude', 'skills', 'manba', 'SKILL.md');
+    const skillPath = path.join(dir, '.claude', 'skills', 'starba', 'SKILL.md');
     const agentPath = path.join(dir, '.claude', 'agents', 'scout.md');
-    await writeFile(skillPath, '# custom manba\n', 'utf-8');
+    await writeFile(skillPath, '# custom starba\n', 'utf-8');
     await writeFile(agentPath, '# custom scout\n', 'utf-8');
 
     const code = await uninstall(dir, 'claude-code', { force: true });
 
     expect(code).toBe(EXIT_OK);
     await expect(readFile(skillPath, 'utf-8')).resolves.toBe(
-      '# custom manba\n',
+      '# custom starba\n',
     );
     await expect(readFile(agentPath, 'utf-8')).resolves.toBe(
       '# custom scout\n',
     );
   });
 
-  it('cleans mancode hooks from .claude/settings.json but preserves user hooks', async () => {
+  it('cleans starcode hooks from .claude/settings.json but preserves user hooks', async () => {
     await silentInit(dir);
 
     const code = await uninstall(dir, 'claude-code', { force: true });
@@ -356,13 +361,13 @@ describe('mancode uninstall', () => {
       for (const group of groups) {
         if (!group?.hooks) continue;
         for (const hook of group.hooks) {
-          expect(hook.command).not.toContain('.mancode/hooks/');
+          expect(hook.command).not.toContain('.starcode/hooks/');
         }
       }
     }
   });
 
-  it('removes only mancode hooks from mixed Claude Code matcher groups', async () => {
+  it('removes only starcode hooks from mixed Claude Code matcher groups', async () => {
     await silentInit(dir);
     const settingsPath = path.join(dir, '.claude', 'settings.json');
     await writeFile(
@@ -376,7 +381,7 @@ describe('mancode uninstall', () => {
                 hooks: [
                   {
                     type: 'command',
-                    command: 'bash .mancode/hooks/user-prompt-submit.sh',
+                    command: 'bash .starcode/hooks/user-prompt-submit.sh',
                   },
                   {
                     type: 'command',
@@ -410,7 +415,7 @@ describe('mancode uninstall', () => {
     ]);
   });
 
-  it('preserves user hooks stored under .mancode/hooks during uninstall', async () => {
+  it('preserves user hooks stored under .starcode/hooks during uninstall', async () => {
     await silentInit(dir);
     const settingsPath = path.join(dir, '.claude', 'settings.json');
     const settings = JSON.parse(await readFile(settingsPath, 'utf-8'));
@@ -418,7 +423,7 @@ describe('mancode uninstall', () => {
       hooks: [
         {
           type: 'command',
-          command: 'bash .mancode/hooks/custom-user-hook.sh',
+          command: 'bash .starcode/hooks/custom-user-hook.sh',
         },
       ],
     });
@@ -436,10 +441,10 @@ describe('mancode uninstall', () => {
     );
 
     expect(code).toBe(EXIT_OK);
-    expect(commands).toEqual(['bash .mancode/hooks/custom-user-hook.sh']);
+    expect(commands).toEqual(['bash .starcode/hooks/custom-user-hook.sh']);
   });
 
-  it('removes legacy object-mapped mancode hooks while preserving user entries', async () => {
+  it('removes legacy object-mapped starcode hooks while preserving user entries', async () => {
     await silentInit(dir);
     const settingsPath = path.join(dir, '.claude', 'settings.json');
     await writeFile(
@@ -448,9 +453,9 @@ describe('mancode uninstall', () => {
         {
           hooks: {
             SessionStart: {
-              mancode: {
+              starcode: {
                 type: 'command',
-                command: 'bash .mancode/hooks/old.sh',
+                command: 'bash .starcode/hooks/old.sh',
               },
               user: {
                 type: 'command',
@@ -469,7 +474,7 @@ describe('mancode uninstall', () => {
     const settings = JSON.parse(await readFile(settingsPath, 'utf-8'));
 
     expect(code).toBe(EXIT_OK);
-    expect(settings.hooks.SessionStart.mancode).toBeUndefined();
+    expect(settings.hooks.SessionStart.starcode).toBeUndefined();
     expect(settings.hooks.SessionStart.user).toEqual([
       { type: 'command', command: 'echo user hook' },
     ]);
@@ -483,8 +488,8 @@ describe('mancode uninstall', () => {
       JSON.stringify(
         {
           skills: {
-            solo: '.claude/skills/mancode-solo.md',
-            man: '.claude/skills/custom-man.md',
+            solo: '.claude/skills/starcode-solo.md',
+            star: '.claude/skills/custom-star.md',
             custom: '.claude/skills/custom.md',
           },
         },
@@ -499,7 +504,7 @@ describe('mancode uninstall', () => {
 
     expect(code).toBe(EXIT_OK);
     expect(settings.skills).toEqual({
-      man: '.claude/skills/custom-man.md',
+      star: '.claude/skills/custom-star.md',
       custom: '.claude/skills/custom.md',
     });
   });
@@ -511,13 +516,13 @@ describe('mancode uninstall', () => {
     await uninstall(dir, 'codex', { force: true });
 
     const config = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     );
     expect(config.platforms).not.toContain('codex');
     expect(config.platforms).toContain('claude-code');
   });
 
-  it('removes all mancode artifacts with --all', async () => {
+  it('removes all starcode artifacts with --all', async () => {
     await silentInit(dir);
     await install(dir, 'codex');
     await install(dir, 'cursor');
@@ -529,26 +534,26 @@ describe('mancode uninstall', () => {
     });
     expect(code).toBe(EXIT_OK);
 
-    expect(await pathExists(path.join(dir, '.mancode'))).toBe(false);
+    expect(await pathExists(path.join(dir, '.starcode'))).toBe(false);
     expect(await pathExists(path.join(dir, 'AGENTS.md'))).toBe(false);
     expect(
-      await pathExists(path.join(dir, '.cursor', 'rules', 'mancode-solo.mdc')),
+      await pathExists(path.join(dir, '.cursor', 'rules', 'starcode-solo.mdc')),
     ).toBe(false);
     expect(
       await pathExists(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
       ),
     ).toBe(false);
   });
 
-  it('removes all mancode artifacts when no platform specified', async () => {
+  it('removes all starcode artifacts when no platform specified', async () => {
     await silentInit(dir);
     await install(dir, 'codex');
 
     const code = await uninstall(dir, undefined, { force: true });
     expect(code).toBe(EXIT_OK);
 
-    expect(await pathExists(path.join(dir, '.mancode'))).toBe(false);
+    expect(await pathExists(path.join(dir, '.starcode'))).toBe(false);
   });
 });
 

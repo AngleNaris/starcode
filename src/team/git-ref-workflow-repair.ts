@@ -194,7 +194,7 @@ export async function recoverGitRefWorkflowRepair(
     }
     const project = await new V3ContextStore(root).readProjectSnapshot();
     if (project.config.transport.mode !== 'git-ref') {
-      throw new Error('MANCODE_GIT_REF_SYNC_REQUIRED');
+      throw new Error('STARCODE_GIT_REF_SYNC_REQUIRED');
     }
     const transport = createGitRefTeamManifestStore(
       root,
@@ -322,7 +322,7 @@ function assertRemoteCommitMatches(
     digestCanonicalJson(fence) !== digestCanonicalJson(prepared.targetFence) ||
     digestCanonicalJson(bundle) !== digestCanonicalJson(prepared.targetBundle)
   ) {
-    throw new Error('MANCODE_REMOTE_RECEIPT_MISMATCH');
+    throw new Error('STARCODE_REMOTE_RECEIPT_MISMATCH');
   }
 }
 
@@ -334,7 +334,7 @@ function requireTargetFence(
     sameTaskRef(candidate.taskRef, journal.prepared.targetBundle.taskRef),
   );
   if (fence === undefined) {
-    throw new Error('MANCODE_REMOTE_OWNERSHIP_FENCE_MISSING');
+    throw new Error('STARCODE_REMOTE_OWNERSHIP_FENCE_MISSING');
   }
   return fence;
 }
@@ -346,7 +346,7 @@ function requireTargetBundle(
   const bundle = bundles.find((candidate) =>
     sameTaskRef(candidate.taskRef, journal.prepared.targetBundle.taskRef),
   );
-  if (bundle === undefined) throw new Error('MANCODE_TASK_UNAVAILABLE');
+  if (bundle === undefined) throw new Error('STARCODE_TASK_UNAVAILABLE');
   return bundle;
 }
 
@@ -390,7 +390,7 @@ async function writePendingMetadata(
     taskAggregateDigest(current.aggregate) !==
       journal.prepared.predecessorBundle.aggregateDigest
   ) {
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
   if (digestCanonicalJson(current.metadata) === digestCanonicalJson(target)) {
     return;
@@ -401,7 +401,7 @@ async function writePendingMetadata(
     digestCanonicalJson(current.metadata) !==
       digestCanonicalJson(journal.pendingMetadata)
   ) {
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
   if (
     digestCanonicalJson(current.metadata) ===
@@ -433,7 +433,7 @@ async function restorePredecessorMetadata(
     digestCanonicalJson(current) !==
       digestCanonicalJson(journal.pendingMetadata)
   ) {
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
   await atomicWrite(targetPath, `${JSON.stringify(predecessor, null, 2)}\n`);
 }
@@ -460,7 +460,7 @@ function assertPendingMetadata(
     target.lastOperationId !== prepared.operationId ||
     digestCanonicalJson(normalized) !== digestCanonicalJson(predecessor)
   ) {
-    throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_TARGET_INVALID');
+    throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_TARGET_INVALID');
   }
 }
 
@@ -478,7 +478,7 @@ function assertJournalAuthorization(
     (prepared.kind !== 'workflow_update' &&
       authorizationBasis.action !== 'task_complete_scope_change_child_merge')
   ) {
-    throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_AUTHORIZATION_INVALID');
+    throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_AUTHORIZATION_INVALID');
   }
 }
 
@@ -488,7 +488,7 @@ async function assertRecoveryAuthorized(
   options: RecoverGitRefWorkflowRepairOptions,
 ): Promise<void> {
   if (options.actorId === undefined || options.sessionId === undefined) {
-    throw new Error('MANCODE_SESSION_REQUIRED');
+    throw new Error('STARCODE_SESSION_REQUIRED');
   }
   assertRepairUsesOriginalAuthorization(
     journal.authorizationBasis,
@@ -501,7 +501,7 @@ async function assertRecoveryAuthorized(
     session.status !== 'active' ||
     session.actorId !== options.actorId
   ) {
-    throw new Error('MANCODE_SESSION_NOT_FOUND');
+    throw new Error('STARCODE_SESSION_NOT_FOUND');
   }
 }
 
@@ -532,7 +532,7 @@ function parsePrepared(value: unknown): PreparedGitRefWorkflowMutationV1 {
       value.kind !== 'scope_change' &&
       value.kind !== 'task_complete')
   ) {
-    throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
   }
   assertUlid(value.operationId, 'git-ref workflow prepared operationId');
   const expectedRemoteRevision = positiveInteger(
@@ -578,7 +578,7 @@ function parsePrepared(value: unknown): PreparedGitRefWorkflowMutationV1 {
     !isDigest(value.targetClaimsDigest) ||
     !isDigest(value.targetHandoffsDigest)
   ) {
-    throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_TARGET_INVALID');
+    throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_TARGET_INVALID');
   }
   return {
     schemaVersion: 1,
@@ -619,7 +619,7 @@ function parseJournal(value: unknown): GitRefWorkflowRepairJournalV1 {
     'git-ref workflow repair journal',
   );
   if (value.schemaVersion !== 1) {
-    throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
   }
   assertUlid(value.operationId, 'git-ref workflow repair operationId');
   assertUlid(value.workspaceId, 'git-ref workflow repair workspaceId');
@@ -632,11 +632,11 @@ function parseJournal(value: unknown): GitRefWorkflowRepairJournalV1 {
     value.state !== 'aborted' &&
     value.state !== 'repair_required'
   ) {
-    throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
   }
   const prepared = parsePrepared(value.prepared);
   if (prepared.operationId !== value.operationId) {
-    throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
   }
   const authorizationBasis = parseAuthorizationBasis(value.authorizationBasis);
   assertJournalAuthorization(
@@ -657,7 +657,7 @@ function parseJournal(value: unknown): GitRefWorkflowRepairJournalV1 {
       !value.transportReceipt.trim() ||
       value.transportReceipt.includes('\0'))
   ) {
-    throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
   }
   return {
     schemaVersion: 1,
@@ -685,7 +685,7 @@ function recoveryResult(
     journal.state !== 'aborted' &&
     journal.state !== 'repair_required'
   ) {
-    throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+    throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   }
   return {
     operationId: journal.operationId,
@@ -730,7 +730,7 @@ async function createJournal(
     if (!isAlreadyExists(error)) throw error;
     const existing = await requireJournal(projectRoot, journal.operationId);
     if (digestCanonicalJson(existing) !== digestCanonicalJson(journal)) {
-      throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CONFLICT');
+      throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CONFLICT');
     }
   }
 }
@@ -755,7 +755,7 @@ async function requireJournal(
     );
   } catch (error) {
     if (error instanceof SyntaxError || isNotFound(error)) {
-      throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_NOT_FOUND');
+      throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_NOT_FOUND');
     }
     throw error;
   }
@@ -793,7 +793,7 @@ function metadataFromBundle(bundle: GitRefTaskBundleV1): WorkflowMetadataV3 {
     (candidate) => candidate.kind === 'metadata',
   );
   if (artifact === undefined) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_ARTIFACT_INVALID');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_ARTIFACT_INVALID');
   }
   return parseWorkflowMetadata(artifact.content);
 }
@@ -808,7 +808,7 @@ function metadataPath(
 async function readSafeFile(target: string): Promise<string> {
   const before = await lstat(target);
   if (!before.isFile() || before.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const content = await readFile(target, 'utf8');
   const after = await lstat(target);
@@ -818,7 +818,7 @@ async function readSafeFile(target: string): Promise<string> {
     before.dev !== after.dev ||
     before.ino !== after.ino
   ) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   return content;
 }
@@ -834,7 +834,12 @@ async function atomicWrite(target: string, content: string): Promise<void> {
 
 async function ensureJournalDirectory(projectRoot: string): Promise<void> {
   let current = path.resolve(projectRoot);
-  for (const segment of ['.mancode', 'local', 'journals', 'git-ref-workflow']) {
+  for (const segment of [
+    '.starcode',
+    'local',
+    'journals',
+    'git-ref-workflow',
+  ]) {
     current = path.join(current, segment);
     try {
       await mkdir(current);
@@ -843,7 +848,7 @@ async function ensureJournalDirectory(projectRoot: string): Promise<void> {
     }
     const entry = await lstat(current);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   }
 }
@@ -869,7 +874,7 @@ function isDigest(value: unknown): value is string {
 
 function timestamp(value: unknown): string {
   if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
-    throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
   }
   return value;
 }

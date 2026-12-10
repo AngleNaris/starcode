@@ -66,7 +66,7 @@ export const EXIT_CORRUPT_STATE = 2;
 /**
  * status 命令读取的 state.json 结构。
  *
- * 与 init.ts 的 MancodeState 字段一致，但所有字段放宽为 string，
+ * 与 init.ts 的 StarcodeState 字段一致，但所有字段放宽为 string，
  * 因为 status 是从磁盘读取——不应因字段类型限制而失败。
  */
 export interface StatusState {
@@ -189,7 +189,7 @@ export interface V3StatusResult {
   } | null;
   currentTask: {
     taskRef: { namespace: 'local' | 'shared'; taskId: string };
-    workflowMode: 'man' | 'manba' | 'manteam';
+    workflowMode: 'star' | 'starba' | 'starteam';
     visibility: 'local' | 'shared';
     coordination: 'single' | 'team';
     status:
@@ -217,7 +217,7 @@ export interface V3StatusResult {
 
 export interface ContinuityStatusResult {
   schemaVersion: 1;
-  runtime: 'mancode-continuity';
+  runtime: 'starcode-continuity';
   state: 'active' | 'unavailable';
   version: string;
   project: string;
@@ -242,10 +242,10 @@ interface StatusConfig {
 }
 
 /**
- * `mancode status` 命令。
+ * `starcode status` 命令。
  *
  * 职责见 docs/workflows.md：
- * 1. 读取 .mancode/state.json（未初始化则报错退出）
+ * 1. 读取 .starcode/state.json（未初始化则报错退出）
  * 2. 显示项目状态（mode/platform/techStack/uiLibrary）
  * 3. 显示初始化时间
  * 4. 显示 hooks 状态（文件存在 + settings.json 注册）
@@ -259,8 +259,8 @@ export async function status(
   rootDir: string = process.cwd(),
   options: StatusOptions = {},
 ): Promise<number> {
-  const stateFile = path.join(rootDir, '.mancode', 'state.json');
-  const v3SchemaFile = path.join(rootDir, '.mancode', 'schema.json');
+  const stateFile = path.join(rootDir, '.starcode', 'state.json');
+  const v3SchemaFile = path.join(rootDir, '.starcode', 'schema.json');
 
   if (await pathExists(v3SchemaFile)) {
     return statusV3(rootDir, options);
@@ -268,8 +268,8 @@ export async function status(
 
   // 1. 检查是否已初始化
   if (!(await pathExists(stateFile))) {
-    console.error('✗  mancode not initialized.');
-    console.error('   Run `mancode init` to get started.');
+    console.error('✗  starcode not initialized.');
+    console.error('   Run `starcode init` to get started.');
     return EXIT_NOT_INITIALIZED;
   }
 
@@ -280,12 +280,12 @@ export async function status(
     state = JSON.parse(raw) as StatusState;
   } catch (err) {
     if (err instanceof SyntaxError) {
-      console.error('✗  .mancode/state.json is corrupt or unreadable.');
+      console.error('✗  .starcode/state.json is corrupt or unreadable.');
       console.error(`   ${err.message}`);
-      console.error('   Run `mancode init --force` to repair.');
+      console.error('   Run `starcode init --force` to repair.');
     } else {
       const msg = err instanceof Error ? err.message : String(err);
-      console.error(`✗  Failed to read .mancode/state.json: ${msg}`);
+      console.error(`✗  Failed to read .starcode/state.json: ${msg}`);
     }
     return EXIT_CORRUPT_STATE;
   }
@@ -503,7 +503,7 @@ async function statusV3(
     return EXIT_OK;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error('✗  .mancode/schema.json is corrupt or incomplete.');
+    console.error('✗  .starcode/schema.json is corrupt or incomplete.');
     console.error(`   ${message}`);
     return EXIT_CORRUPT_STATE;
   }
@@ -515,7 +515,7 @@ function toContinuityStatus(result: V3StatusResult): ContinuityStatusResult {
     ...(result.runtime.error === null ? [] : [result.runtime.error]),
     ...(result.unfinishedOperations.length === 0
       ? []
-      : ['MANCODE_OPERATION_REPAIR_REQUIRED']),
+      : ['STARCODE_OPERATION_REPAIR_REQUIRED']),
   ];
   const ready =
     result.activation.state === 'v3_active' &&
@@ -525,7 +525,7 @@ function toContinuityStatus(result: V3StatusResult): ContinuityStatusResult {
     result.unfinishedOperations.length === 0;
   return {
     schemaVersion: 1,
-    runtime: 'mancode-continuity',
+    runtime: 'starcode-continuity',
     state: ready ? 'active' : 'unavailable',
     version: result.version,
     project: result.project,
@@ -539,7 +539,7 @@ function toContinuityStatus(result: V3StatusResult): ContinuityStatusResult {
 
 /** Status is read-only: an invalid ambient session is simply not current. */
 async function readV3StatusSession(rootDir: string) {
-  const sessionId = process.env.MANCODE_SESSION_ID;
+  const sessionId = process.env.STARCODE_SESSION_ID;
   if (sessionId === undefined || !sessionId) return null;
   try {
     assertUlid(sessionId, 'status sessionId');
@@ -585,7 +585,7 @@ async function getCurrentWorkflow(
   const meta = await readWorkflow(rootDir, taskId);
   if (!meta) return null;
   const activeChildren =
-    meta.mode === 'man' || meta.mode === 'manteam'
+    meta.mode === 'star' || meta.mode === 'starteam'
       ? (await listWorkflows(rootDir))
           .filter(
             (candidate) =>
@@ -636,7 +636,7 @@ async function getProjectName(rootDir: string): Promise<string> {
 async function readConfig(rootDir: string): Promise<StatusConfig> {
   try {
     const raw = await fs.readFile(
-      path.join(rootDir, '.mancode', 'config.json'),
+      path.join(rootDir, '.starcode', 'config.json'),
       'utf-8',
     );
     return JSON.parse(raw) as StatusConfig;
@@ -697,9 +697,9 @@ async function checkHooks(rootDir: string): Promise<{
   registered: boolean;
 }> {
   const [sessionStart, userPromptSubmit, registered] = await Promise.all([
-    pathExists(path.join(rootDir, '.mancode', 'hooks', 'session-start.mjs')),
+    pathExists(path.join(rootDir, '.starcode', 'hooks', 'session-start.mjs')),
     pathExists(
-      path.join(rootDir, '.mancode', 'hooks', 'user-prompt-submit.mjs'),
+      path.join(rootDir, '.starcode', 'hooks', 'user-prompt-submit.mjs'),
     ),
     isRegistered(rootDir),
   ]);
@@ -707,7 +707,7 @@ async function checkHooks(rootDir: string): Promise<{
 }
 
 /**
- * 检查 .claude/settings.json 是否注册了 mancode 的两个 hooks。
+ * 检查 .claude/settings.json 是否注册了 starcode 的两个 hooks。
  */
 async function isRegistered(rootDir: string): Promise<boolean> {
   try {
@@ -724,13 +724,13 @@ async function isRegistered(rootDir: string): Promise<boolean> {
 }
 
 /**
- * 遍历 settings.json 的 hooks 结构，检查 mancode hooks 是否已注册。
+ * 遍历 settings.json 的 hooks 结构，检查 starcode hooks 是否已注册。
  *
  * Claude Code 官方格式：
  * { hooks: { SessionStart: [{ hooks: [{ command: "..." }] }] } }
  *
- * 与 installers/claude-code.ts 的 isMancodeHook 逻辑一致：
- * 检查 command 字段是否包含 .mancode/hooks/ 路径。
+ * 与 installers/claude-code.ts 的 isStarcodeHook 逻辑一致：
+ * 检查 command 字段是否包含 .starcode/hooks/ 路径。
  *
  * 注意：此函数只认官方 matcher group 数组格式。
  * 旧版/错误 schema（flat 数组、object map 等）会直接返回 false，
@@ -743,10 +743,10 @@ function hooksRegistered(settings: unknown): boolean {
   if (!isRecord(hooks)) return false;
 
   return (
-    hasHookCommand(hooks.SessionStart, '.mancode/hooks/session-start.mjs') &&
+    hasHookCommand(hooks.SessionStart, '.starcode/hooks/session-start.mjs') &&
     hasHookCommand(
       hooks.UserPromptSubmit,
-      '.mancode/hooks/user-prompt-submit.mjs',
+      '.starcode/hooks/user-prompt-submit.mjs',
     )
   );
 }
@@ -775,7 +775,7 @@ async function estimateHookInjection(
 ): Promise<{ tokens: number; cap: number }> {
   const hookPath = path.join(
     rootDir,
-    '.mancode',
+    '.starcode',
     'hooks',
     'user-prompt-submit.mjs',
   );
@@ -834,12 +834,12 @@ function runHookEstimate(rootDir: string, hookPath: string): Promise<string> {
  * 文本格式输出（默认），字段命名对齐 docs/workflows.md。
  */
 function printText(r: StatusResult): void {
-  const publicMode = r.mode === 'mamba' ? 'manba' : r.mode;
+  const publicMode = r.mode === 'mamba' ? 'starba' : r.mode;
   const modeLabel =
     publicMode === 'solo' ? `${publicMode} (default)` : publicMode;
 
   console.log('');
-  console.log(`mancode v${r.version}`);
+  console.log(`starcode v${r.version}`);
   console.log('');
   console.log(`Project:     ${r.project} (${r.techStack})`);
   console.log(`Mode:        ${modeLabel}`);
@@ -848,7 +848,7 @@ function printText(r: StatusResult): void {
   console.log(`Team:        ${formatTeamStatus(r.team)}`);
   if (r.projectRefreshRecommended) {
     console.log(
-      'Project:     new Git or project files detected; run `mancode refresh-project`.',
+      'Project:     new Git or project files detected; run `starcode refresh-project`.',
     );
   }
   if (r.currentWorkflow) {
@@ -914,7 +914,7 @@ function printText(r: StatusResult): void {
 
 function printV3Text(result: V3StatusResult): void {
   console.log('');
-  console.log(`mancode Continuity v${result.version}`);
+  console.log(`starcode Continuity v${result.version}`);
   console.log('');
   console.log(`Project:     ${result.project}`);
   console.log(
@@ -964,11 +964,11 @@ function printV3Text(result: V3StatusResult): void {
   }
   if (result.legacyAuthorityPresent) {
     console.log(
-      'Legacy:      legacy authority detected; mancode writes may be blocked.',
+      'Legacy:      legacy authority detected; starcode writes may be blocked.',
     );
   }
   console.log('');
-  console.log('mancode adapter status:');
+  console.log('starcode adapter status:');
   for (const platform of getPlatformInstallers()) {
     const adapter = result.adapters[platform.name];
     const marker = adapter.installed ? '✓' : '○';
@@ -980,14 +980,14 @@ function printV3Text(result: V3StatusResult): void {
   if (result.runtime.binding !== 'ready') {
     console.log('');
     console.log(
-      'Run `mancode context worktree register` in this checkout before mancode mutations.',
+      'Run `starcode context worktree register` in this checkout before starcode mutations.',
     );
   }
   console.log('');
 }
 
 function printContinuityText(result: ContinuityStatusResult): void {
-  console.log(`mancode Continuity v${result.version}`);
+  console.log(`starcode Continuity v${result.version}`);
   console.log(`Project:  ${result.project}`);
   console.log(`State:    ${result.state}`);
   console.log(`Ready:    ${result.ready ? 'yes' : 'no'}`);

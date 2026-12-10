@@ -72,7 +72,7 @@ describe.skipIf(process.platform === 'win32')(
   () => {
     beforeAll(async () => {
       bundleRoot = await mkdtemp(
-        path.join(os.tmpdir(), 'mancode-secrets-module-'),
+        path.join(os.tmpdir(), 'starcode-secrets-module-'),
       );
       moduleFile = path.join(bundleRoot, 'vault.cjs');
       await build({
@@ -85,10 +85,17 @@ describe.skipIf(process.platform === 'win32')(
         external: ['@napi-rs/keyring'],
       });
     });
-    afterAll(async () => rm(bundleRoot, { recursive: true, force: true }));
+    afterAll(async () =>
+      rm(bundleRoot, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    );
     beforeEach(async () => {
       root = await realpath(
-        await mkdtemp(path.join(os.tmpdir(), 'mancode-secrets-crash-')),
+        await mkdtemp(path.join(os.tmpdir(), 'starcode-secrets-crash-')),
       );
       context = {
         directory: path.join(root, 'vault'),
@@ -128,7 +135,14 @@ describe.skipIf(process.platform === 'win32')(
       });
       original = await readFile(path.join(context.directory, 'vault.json'));
     });
-    afterEach(async () => rm(root, { recursive: true, force: true }));
+    afterEach(async () =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    );
 
     async function verifyRecovery(phase: string, clock: string) {
       const committed = committedPhases.has(phase);
@@ -222,7 +236,7 @@ describe.skipIf(process.platform === 'win32')(
           // A separate delete cannot steal even an expired lock from a living writer.
           expect(fresh('remove', 'expired')).toMatchObject({
             status: 2,
-            body: { error: 'MANCODE_LOCK_HELD' },
+            body: { error: 'STARCODE_LOCK_HELD' },
           });
           child.kill('SIGKILL');
           const [, signal] = await exited;
@@ -232,7 +246,7 @@ describe.skipIf(process.platform === 'win32')(
           // only after proving that the immediate post-crash attempt remains blocked.
           expect(fresh('inspect')).toMatchObject({
             status: 2,
-            body: { error: 'MANCODE_LOCK_HELD' },
+            body: { error: 'STARCODE_LOCK_HELD' },
           });
           await verifyRecovery(phase, 'expired');
         } finally {

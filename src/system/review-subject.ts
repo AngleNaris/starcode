@@ -46,7 +46,7 @@ export async function inspectReviewSubject(
 ): Promise<ReviewSubject> {
   if (typeof base !== 'string' || !base.trim() || base.includes('\0')) {
     throw new ReviewInspectionError(
-      'MANCODE_REVIEW_BASE_REQUIRED',
+      'STARCODE_REVIEW_BASE_REQUIRED',
       'Provide an explicit Git commit or ref with --base; the PR base is not inferred.',
     );
   }
@@ -75,7 +75,7 @@ export async function inspectReviewSubject(
     if (!repositoryRoot) throw new Error('missing worktree');
   } catch {
     throw new ReviewInspectionError(
-      'MANCODE_REVIEW_GIT_REQUIRED',
+      'STARCODE_REVIEW_GIT_REQUIRED',
       'Review inspection requires an accessible Git working tree.',
     );
   }
@@ -97,8 +97,8 @@ export async function inspectReviewSubject(
       );
     }
   };
-  const baseCommit = await commit(base, 'MANCODE_REVIEW_BASE_INVALID');
-  const head = await commit('HEAD', 'MANCODE_REVIEW_HEAD_INVALID');
+  const baseCommit = await commit(base, 'STARCODE_REVIEW_BASE_INVALID');
+  const head = await commit('HEAD', 'STARCODE_REVIEW_HEAD_INVALID');
   try {
     let filters = '';
     try {
@@ -127,7 +127,7 @@ export async function inspectReviewSubject(
     }
     if (await git(['ls-files', '--unmerged', '-z'], repositoryRoot)) {
       throw new ReviewInspectionError(
-        'MANCODE_REVIEW_UNMERGED',
+        'STARCODE_REVIEW_UNMERGED',
         'Resolve the unmerged index before capturing a review inventory.',
       );
     }
@@ -165,9 +165,9 @@ export async function inspectReviewSubject(
     const files = [...byChange.values()];
     for (const file of nulFields(untracked))
       files.push({ status: 'untracked', path: file, layers: ['untracked'] });
-    if ((await commit('HEAD', 'MANCODE_REVIEW_HEAD_INVALID')) !== head) {
+    if ((await commit('HEAD', 'STARCODE_REVIEW_HEAD_INVALID')) !== head) {
       throw new ReviewInspectionError(
-        'MANCODE_REVIEW_HEAD_CHANGED',
+        'STARCODE_REVIEW_HEAD_CHANGED',
         'HEAD changed during inspection; rerun against the intended target.',
       );
     }
@@ -190,7 +190,7 @@ export async function inspectReviewSubject(
   } catch (error) {
     if (error instanceof ReviewInspectionError) throw error;
     throw new ReviewInspectionError(
-      'MANCODE_REVIEW_INSPECTION_FAILED',
+      'STARCODE_REVIEW_INSPECTION_FAILED',
       'Git could not collect the complete file inventory; no successful review result is available.',
     );
   }

@@ -32,7 +32,7 @@ export type HookApprovalStatus =
  */
 export interface PlatformSessionEvidenceBindingV1 {
   releaseCandidate: string;
-  mancodeVersion: string;
+  starcodeVersion: string;
   hostVersion: string;
   nodeVersion: string;
   runtimePlatform: string;
@@ -115,14 +115,14 @@ export interface PlatformSessionSpikeInput {
 
 export interface PlatformSessionEvidenceRequirement {
   releaseCandidate: string;
-  mancodeVersion: string;
+  starcodeVersion: string;
 }
 
 export type PlatformSessionEvidenceState =
   | 'current'
   | 'legacy'
   | 'release_candidate_mismatch'
-  | 'mancode_version_mismatch';
+  | 'starcode_version_mismatch';
 
 export type PlatformReleaseEvidence =
   | 'host_session_verified'
@@ -497,8 +497,8 @@ function evidenceStateFor(
   if (spike.evidence.releaseCandidate !== requirement.releaseCandidate) {
     return 'release_candidate_mismatch';
   }
-  if (spike.evidence.mancodeVersion !== requirement.mancodeVersion) {
-    return 'mancode_version_mismatch';
+  if (spike.evidence.starcodeVersion !== requirement.starcodeVersion) {
+    return 'starcode_version_mismatch';
   }
   return 'current';
 }
@@ -514,14 +514,14 @@ function capabilityReason(
   if (evidenceState === 'release_candidate_mismatch') {
     return 'session evidence belongs to a different release candidate';
   }
-  if (evidenceState === 'mancode_version_mismatch') {
-    return 'session evidence belongs to a different mancode version';
+  if (evidenceState === 'starcode_version_mismatch') {
+    return 'session evidence belongs to a different starcode version';
   }
   if (!childInheritanceVerified) {
-    return 'child inheritance is not proven; require --session or MANCODE_SESSION_ID';
+    return 'child inheritance is not proven; require --session or STARCODE_SESSION_ID';
   }
   if (spike.commandPropagation !== 'proven') {
-    return 'command propagation is not proven; require --session or MANCODE_SESSION_ID';
+    return 'command propagation is not proven; require --session or STARCODE_SESSION_ID';
   }
   if (
     spike.schemaVersion === 3 &&
@@ -530,7 +530,7 @@ function capabilityReason(
   ) {
     return 'explicit session isolation is not proven; require distinct active sessions';
   }
-  return 'host identity is not fully proven; require --session or MANCODE_SESSION_ID';
+  return 'host identity is not fully proven; require --session or STARCODE_SESSION_ID';
 }
 
 function parseEvidenceBinding(
@@ -541,7 +541,7 @@ function parseEvidenceBinding(
     value,
     [
       'releaseCandidate',
-      'mancodeVersion',
+      'starcodeVersion',
       'hostVersion',
       'nodeVersion',
       'runtimePlatform',
@@ -550,7 +550,10 @@ function parseEvidenceBinding(
   );
   return {
     releaseCandidate: parseReleaseCandidate(value.releaseCandidate),
-    mancodeVersion: parseEvidenceText(value.mancodeVersion, 'mancodeVersion'),
+    starcodeVersion: parseEvidenceText(
+      value.starcodeVersion,
+      'starcodeVersion',
+    ),
     hostVersion: parseEvidenceText(value.hostVersion, 'hostVersion'),
     nodeVersion: parseEvidenceText(value.nodeVersion, 'nodeVersion'),
     runtimePlatform: parseEvidenceText(

@@ -22,19 +22,24 @@ describe('project runtime binding contract', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-project-runtime-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-project-runtime-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await writeV3Config(root, WORKSPACE_ID);
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('keeps a non-Git checkout local and read-only resolution does not bootstrap it', async () => {
     await expect(readProjectRuntimeContext(root)).rejects.toThrow(
-      'MANCODE_WORKSPACE_BINDING_MISMATCH',
+      'STARCODE_WORKSPACE_BINDING_MISMATCH',
     );
     const runtime = await ensureProjectRuntimeContext(
       root,
@@ -85,7 +90,7 @@ describe('project runtime binding contract', () => {
     await writeV3Config(root, '01JZ4B6W5Z0A1B2C3D4E5F6G7J');
 
     await expect(readProjectRuntimeContext(root)).rejects.toThrow(
-      'MANCODE_WORKSPACE_BINDING_MISMATCH',
+      'STARCODE_WORKSPACE_BINDING_MISMATCH',
     );
   });
 
@@ -101,7 +106,7 @@ describe('project runtime binding contract', () => {
     const primary = await ensureProjectRuntimeContext(root);
     const linked = path.join(
       tmpdir(),
-      `mancode-linked-worktree-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-linked-worktree-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     try {
       await run('git', ['worktree', 'add', '-b', 'linked-v3', linked], {
@@ -109,18 +114,18 @@ describe('project runtime binding contract', () => {
       });
       const linkedConfig = path.join(
         linked,
-        '.mancode',
+        '.starcode',
         'shared',
         'config.json',
       );
       await mkdir(path.dirname(linkedConfig), { recursive: true });
       await copyFile(
-        path.join(root, '.mancode', 'shared', 'config.json'),
+        path.join(root, '.starcode', 'shared', 'config.json'),
         linkedConfig,
       );
 
       await expect(readProjectRuntimeContext(linked)).rejects.toThrow(
-        'MANCODE_WORKSPACE_BINDING_MISMATCH',
+        'STARCODE_WORKSPACE_BINDING_MISMATCH',
       );
       const registered = await ensureProjectRuntimeContext(linked);
       expect(registered).toMatchObject({
@@ -137,13 +142,18 @@ describe('project runtime binding contract', () => {
       await run('git', ['worktree', 'remove', '--force', linked], {
         cwd: root,
       });
-      await rm(linked, { recursive: true, force: true });
+      await rm(linked, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 });
 
 async function writeV3Config(root: string, workspaceId: string): Promise<void> {
-  const target = path.join(root, '.mancode', 'shared', 'config.json');
+  const target = path.join(root, '.starcode', 'shared', 'config.json');
   await mkdir(path.dirname(target), { recursive: true });
   await writeFile(
     target,

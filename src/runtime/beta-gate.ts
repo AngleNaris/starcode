@@ -56,7 +56,7 @@ export async function evaluateV3BetaGate(
   input: { releaseCandidate: string },
 ): Promise<V3BetaGateResult> {
   if (!input.releaseCandidate.trim()) {
-    throw new Error('MANCODE_BETA_RELEASE_CANDIDATE_REQUIRED');
+    throw new Error('STARCODE_BETA_RELEASE_CANDIDATE_REQUIRED');
   }
   const store = new V3ContextStore(projectRoot);
   const snapshot = await store.readProjectSnapshot();
@@ -96,7 +96,7 @@ export async function evaluateV3BetaGate(
   });
   const sessionEvidence = platformSpikeFreezeStatus(spikes, {
     releaseCandidate: input.releaseCandidate,
-    mancodeVersion: VERSION,
+    starcodeVersion: VERSION,
   });
   const adapters = Object.fromEntries(adapterEntries) as Record<
     PlatformName,
@@ -108,20 +108,20 @@ export async function evaluateV3BetaGate(
   const blockers = [
     ...(snapshot.manifest.activationState === 'v3_active'
       ? []
-      : ['MANCODE_BETA_V3_ACTIVATION_REQUIRED']),
+      : ['STARCODE_BETA_V3_ACTIVATION_REQUIRED']),
     ...compatibility.failures,
     ...(sessionEvidence.ready
       ? []
-      : ['MANCODE_BETA_PLATFORM_SESSION_SPIKE_REQUIRED']),
+      : ['STARCODE_BETA_PLATFORM_SESSION_SPIKE_REQUIRED']),
     ...(Object.values(adapters).every((adapter) => adapter.ready)
       ? []
-      : ['MANCODE_BETA_ADAPTER_SHADOW_OR_INSTALL_REQUIRED']),
+      : ['STARCODE_BETA_ADAPTER_SHADOW_OR_INSTALL_REQUIRED']),
     ...(runtimeBinding === 'ready'
       ? []
-      : ['MANCODE_BETA_RUNTIME_BINDING_REQUIRED']),
+      : ['STARCODE_BETA_RUNTIME_BINDING_REQUIRED']),
     ...(unfinished.length === 0 && unfinishedGitRefWorkflowRepairs.length === 0
       ? []
-      : ['MANCODE_BETA_OPERATION_RECOVERY_REQUIRED']),
+      : ['STARCODE_BETA_OPERATION_RECOVERY_REQUIRED']),
   ];
   if (Object.values(adapters).some((adapter) => !adapter.ready)) {
     await recordLocalDiagnostic(projectRoot, {

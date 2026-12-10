@@ -96,7 +96,7 @@ export async function changeV3WorkflowScope(
 ): Promise<ChangedV3WorkflowScope> {
   const taskRef = parseTaskRefValue(input.taskRef);
   if (taskRef.namespace !== 'shared') {
-    throw new Error('MANCODE_SCOPE_CHANGE_REQUIRES_SHARED_TASK');
+    throw new Error('STARCODE_SCOPE_CHANGE_REQUIRES_SHARED_TASK');
   }
   const scope = normalizeImplementationScope(input.scope);
   const now = input.now ?? new Date();
@@ -174,7 +174,7 @@ export async function changeV3WorkflowScope(
       successorPredecessors.map((claim, index) => {
         const successorClaimId = successorClaimIds[index];
         if (successorClaimId === undefined) {
-          throw new Error('MANCODE_SCOPE_SUCCESSOR_CLAIM_COUNT_INVALID');
+          throw new Error('STARCODE_SCOPE_SUCCESSOR_CLAIM_COUNT_INVALID');
         }
         return [claim.claimId, successorClaimId];
       }),
@@ -200,7 +200,7 @@ export async function changeV3WorkflowScope(
     });
     const taskHeadFence = nextTaskHeadFence(context, aggregate, timestamp);
     if (taskHeadFence === null) {
-      throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+      throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
     }
 
     journal = await createTaskOperationJournal(context, {
@@ -237,7 +237,7 @@ export async function changeV3WorkflowScope(
           ...terminatedClaims.map((claim, index) => {
             const before = activeClaims[index];
             if (before === undefined) {
-              throw new Error('MANCODE_CLAIM_SET_CHANGED');
+              throw new Error('STARCODE_CLAIM_SET_CHANGED');
             }
             return createClaimRecoveryAction({
               stepId: 'terminate-old-claims',
@@ -269,7 +269,7 @@ export async function changeV3WorkflowScope(
           ...activeSuccessorClaims.map((claim, index) => {
             const before = pendingSuccessorClaims[index];
             if (before === undefined) {
-              throw new Error('MANCODE_SCOPE_SUCCESSOR_CLAIM_COUNT_INVALID');
+              throw new Error('STARCODE_SCOPE_SUCCESSOR_CLAIM_COUNT_INVALID');
             }
             return createClaimRecoveryAction({
               stepId: 'activate-successor-claims',
@@ -339,7 +339,7 @@ export async function changeV3WorkflowScope(
     for (const [index, claim] of terminatedClaims.entries()) {
       const previous = activeClaims[index];
       if (previous === undefined) {
-        throw new Error('MANCODE_CLAIM_SET_CHANGED');
+        throw new Error('STARCODE_CLAIM_SET_CHANGED');
       }
       await updateClaim(context.homeStore, claim, previous.revision);
     }
@@ -491,7 +491,7 @@ async function openScopeChangeContext(
     }
     await context.release();
   }
-  throw new Error('MANCODE_CLAIM_SET_CHANGED');
+  throw new Error('STARCODE_CLAIM_SET_CHANGED');
 }
 
 function assertScopeChangeEligible(
@@ -500,22 +500,22 @@ function assertScopeChangeEligible(
 ): void {
   const metadata = context.task.metadata;
   if (context.project.config.transport.mode !== 'local') {
-    throw new Error('MANCODE_GIT_REF_TRANSPORT_NOT_IMPLEMENTED');
+    throw new Error('STARCODE_GIT_REF_TRANSPORT_NOT_IMPLEMENTED');
   }
-  if (metadata.workflowMode !== 'manteam') {
-    throw new Error('MANCODE_SCOPE_CHANGE_WORKFLOW_MODE_INVALID');
+  if (metadata.workflowMode !== 'starteam') {
+    throw new Error('STARCODE_SCOPE_CHANGE_WORKFLOW_MODE_INVALID');
   }
   if (metadata.status !== 'in_progress') {
-    throw new Error('MANCODE_SCOPE_CHANGE_WORKFLOW_NOT_ACTIVE');
+    throw new Error('STARCODE_SCOPE_CHANGE_WORKFLOW_NOT_ACTIVE');
   }
   if (metadata.ownerActorId !== context.session.actorId) {
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   }
   if (metadata.parent !== null) {
-    throw new Error('MANCODE_PARENT_SCOPE_INHERITANCE_REQUIRED');
+    throw new Error('STARCODE_PARENT_SCOPE_INHERITANCE_REQUIRED');
   }
   if (metadata.implementationScope.digest === scope.digest) {
-    throw new Error('MANCODE_SCOPE_CHANGE_NOOP');
+    throw new Error('STARCODE_SCOPE_CHANGE_NOOP');
   }
 }
 
@@ -526,7 +526,7 @@ function assertClaimsFreshForScopeChange(
   const codeHead = requireCodeHead(context);
   for (const claim of claims) {
     if (claim.authority.mode !== 'local') {
-      throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+      throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
     }
     const validity = deriveClaimValidity(claim, {
       taskRef: context.taskRef,
@@ -539,7 +539,7 @@ function assertClaimsFreshForScopeChange(
       transportFreshness: 'fresh',
     });
     if (validity !== 'fresh') {
-      throw new Error('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+      throw new Error('STARCODE_CLAIM_REVALIDATION_REQUIRED');
     }
   }
 }
@@ -561,7 +561,7 @@ export function normalizeImplementationScope(
   };
   const included = new Set(scope.include);
   if (scope.exclude.some((item) => included.has(item))) {
-    throw new Error('MANCODE_SCOPE_INCLUDE_EXCLUDE_CONFLICT');
+    throw new Error('STARCODE_SCOPE_INCLUDE_EXCLUDE_CONFLICT');
   }
   return { ...scope, digest: digestCanonicalJson(scope) };
 }
@@ -575,12 +575,12 @@ function normalizeScopeValues(
     !Array.isArray(value) ||
     value.some((item) => typeof item !== 'string' || !item.trim())
   ) {
-    throw new Error(`MANCODE_SCOPE_${label.toUpperCase()}_INVALID`);
+    throw new Error(`STARCODE_SCOPE_${label.toUpperCase()}_INVALID`);
   }
   const values = value.map((item) => (item as string).trim());
   const normalized = sortUtf8StringSet(values);
   if (normalized.length !== values.length) {
-    throw new Error(`MANCODE_SCOPE_${label.toUpperCase()}_DUPLICATE`);
+    throw new Error(`STARCODE_SCOPE_${label.toUpperCase()}_DUPLICATE`);
   }
   for (const item of normalized) {
     assertSharedTextSafe(item, `workflow scope ${label}`);
@@ -599,7 +599,7 @@ function assertScopePath(value: string): void {
       .split('/')
       .some((segment) => segment === '' || segment === '.' || segment === '..')
   ) {
-    throw new Error('MANCODE_SCOPE_PATH_INVALID');
+    throw new Error('STARCODE_SCOPE_PATH_INVALID');
   }
 }
 
@@ -711,7 +711,7 @@ function buildPendingSuccessorClaims(
   return predecessors.map((previous, index) => {
     const claimId = successorClaimIds[index];
     if (claimId === undefined) {
-      throw new Error('MANCODE_SCOPE_SUCCESSOR_CLAIM_COUNT_INVALID');
+      throw new Error('STARCODE_SCOPE_SUCCESSOR_CLAIM_COUNT_INVALID');
     }
     return parseClaim({
       ...previous,
@@ -790,7 +790,7 @@ function scopeChangeExpectedRevisions(
     expected[`claim:${claimId}`] = 0;
   }
   const fence = context.coordination.taskHeadFence;
-  if (fence === null) throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+  if (fence === null) throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
   expected[taskHeadEntityKey(context.taskRef)] = fence.fenceRevision;
   return expected;
 }
@@ -828,14 +828,14 @@ function resolveSuccessorClaimIds(
       scopeSuccessorClaimId(operationId, claim.claimId, timestamp),
     );
   if (ids.length !== predecessors.length) {
-    throw new Error('MANCODE_SCOPE_SUCCESSOR_CLAIM_COUNT_INVALID');
+    throw new Error('STARCODE_SCOPE_SUCCESSOR_CLAIM_COUNT_INVALID');
   }
   const predecessorIds = new Set(predecessors.map((claim) => claim.claimId));
   const seen = new Set<Ulid>();
   for (const claimId of ids) {
     assertUlid(claimId, 'scope successor claimId');
     if (predecessorIds.has(claimId) || seen.has(claimId)) {
-      throw new Error('MANCODE_SCOPE_SUCCESSOR_CLAIM_INVALID');
+      throw new Error('STARCODE_SCOPE_SUCCESSOR_CLAIM_INVALID');
     }
     seen.add(claimId);
   }
@@ -852,7 +852,7 @@ export function scopeSuccessorClaimId(
   assertUlid(predecessorClaimId, 'scope predecessor claimId');
   const milliseconds = Date.parse(timestamp);
   if (Number.isNaN(milliseconds)) {
-    throw new Error('MANCODE_SCOPE_TIMESTAMP_INVALID');
+    throw new Error('STARCODE_SCOPE_TIMESTAMP_INVALID');
   }
   const entropy = createHash('sha256')
     .update(`scope-change:${operationId}:${predecessorClaimId}`, 'utf8')
@@ -863,7 +863,7 @@ export function scopeSuccessorClaimId(
 
 function requireCodeHead(context: OpenedV3TaskOperation): string {
   if (context.codeHead === null) {
-    throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+    throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
   }
   return context.codeHead;
 }

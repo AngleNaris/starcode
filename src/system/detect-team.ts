@@ -66,7 +66,7 @@ export async function detectTeamAssessmentSignals(
   recentDays = 30,
 ): Promise<TeamAssessmentSignals | null> {
   if (!Number.isSafeInteger(recentDays) || recentDays < 0) {
-    throw new Error('MANCODE_TEAM_RECENT_DAYS_INVALID');
+    throw new Error('STARCODE_TEAM_RECENT_DAYS_INVALID');
   }
   try {
     const inside = await runGit(projectRoot, [

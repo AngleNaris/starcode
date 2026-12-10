@@ -288,7 +288,7 @@ export function parseOperationRecoveryPayload(
       actions.filter((action) => action.kind === 'privacy_remote_policy')
         .length !== 1
     )
-      throw new Error('MANCODE_PRIVACY_REMOTE_INTENT_INVALID');
+      throw new Error('STARCODE_PRIVACY_REMOTE_INTENT_INVALID');
     const localPolicy = actions.find(
       (action) =>
         action.kind === 'project_authority_file' &&
@@ -311,7 +311,7 @@ export function parseOperationRecoveryPayload(
         localExclusions.targetContent,
       ) !== remote.update.targetPrivacyPolicy.policy.exclusions.digest
     )
-      throw new Error('MANCODE_PRIVACY_REMOTE_INTENT_INVALID');
+      throw new Error('STARCODE_PRIVACY_REMOTE_INTENT_INVALID');
   }
   if (
     actions.some(
@@ -360,7 +360,7 @@ export function assertOperationRecoveryPayloadCoversJournal(
   payload: OperationRecoveryPayloadV1,
 ): void {
   if (payload.type !== journal.type) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_TYPE_MISMATCH');
+    throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_TYPE_MISMATCH');
   }
   const definition = getOperationDefinition(journal.type);
   const stepIndexes = new Map(
@@ -374,10 +374,10 @@ export function assertOperationRecoveryPayloadCoversJournal(
       journal.actorId !== undefined &&
       action.update.actorId !== journal.actorId
     )
-      throw new Error('MANCODE_PRIVACY_REMOTE_INTENT_INVALID');
+      throw new Error('STARCODE_PRIVACY_REMOTE_INTENT_INVALID');
     const index = stepIndexes.get(action.stepId);
     if (index === undefined || index < priorIndex) {
-      throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_STEP_INVALID');
+      throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_STEP_INVALID');
     }
     priorIndex = index;
     actionSteps.add(action.stepId);
@@ -386,7 +386,7 @@ export function assertOperationRecoveryPayloadCoversJournal(
   for (const stepId of payload.noOpStepIds) {
     const step = definition.steps[stepIndexes.get(stepId) ?? -1];
     if (step?.visibility !== 'business_write') {
-      throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_NOOP_INVALID');
+      throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_NOOP_INVALID');
     }
   }
   for (const step of definition.steps) {
@@ -395,7 +395,7 @@ export function assertOperationRecoveryPayloadCoversJournal(
       !actionSteps.has(step.id) &&
       !payload.noOpStepIds.includes(step.id)
     ) {
-      throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_INCOMPLETE');
+      throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_INCOMPLETE');
     }
   }
   assertMigrationSharedTaskHeadCoverage(journal, payload);
@@ -440,7 +440,7 @@ function assertMigrationSharedTaskHeadCoverage(
         !journal.entityLocks.includes(`task_head:${taskId}`),
     )
   ) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_SHARED_HEAD_MISSING');
+    throw new Error('STARCODE_OPERATION_RECOVERY_SHARED_HEAD_MISSING');
   }
 }
 
@@ -674,7 +674,7 @@ function assertActionLockCoverage(
     case 'workflow_task_directory':
     case 'migration_task_directory':
       if (!hasLock(taskKey(action.taskRef))) {
-        throw new Error('MANCODE_OPERATION_RECOVERY_LOCK_MISSING');
+        throw new Error('STARCODE_OPERATION_RECOVERY_LOCK_MISSING');
       }
       return;
     case 'task_archive':
@@ -682,7 +682,7 @@ function assertActionLockCoverage(
         !hasLock(taskKey(action.taskRef)) ||
         !hasLock(`archive:${action.archiveId}`)
       ) {
-        throw new Error('MANCODE_OPERATION_RECOVERY_LOCK_MISSING');
+        throw new Error('STARCODE_OPERATION_RECOVERY_LOCK_MISSING');
       }
       return;
     case 'project_authority_file':
@@ -697,21 +697,21 @@ function assertActionLockCoverage(
                 : 'policy:project',
         )
       ) {
-        throw new Error('MANCODE_OPERATION_RECOVERY_LOCK_MISSING');
+        throw new Error('STARCODE_OPERATION_RECOVERY_LOCK_MISSING');
       }
       return;
     case 'privacy_remote_policy':
       if (!hasLock('schema:project'))
-        throw new Error('MANCODE_OPERATION_RECOVERY_LOCK_MISSING');
+        throw new Error('STARCODE_OPERATION_RECOVERY_LOCK_MISSING');
       return;
     case 'migration_stage_file':
       if (!hasLock(`stage:${action.stageId}`)) {
-        throw new Error('MANCODE_OPERATION_RECOVERY_LOCK_MISSING');
+        throw new Error('STARCODE_OPERATION_RECOVERY_LOCK_MISSING');
       }
       return;
     case 'v3_adapter_file':
       if (!hasLock(`adapter:${action.target}`)) {
-        throw new Error('MANCODE_OPERATION_RECOVERY_LOCK_MISSING');
+        throw new Error('STARCODE_OPERATION_RECOVERY_LOCK_MISSING');
       }
       return;
     case 'checkpoint':
@@ -719,22 +719,22 @@ function assertActionLockCoverage(
         !hasLock(taskKey(action.checkpoint.taskRef)) ||
         !hasLock(`checkpoint:${action.checkpoint.checkpointId}`)
       ) {
-        throw new Error('MANCODE_OPERATION_RECOVERY_LOCK_MISSING');
+        throw new Error('STARCODE_OPERATION_RECOVERY_LOCK_MISSING');
       }
       return;
     case 'task_head_fence':
       if (!hasLock(`task_head:${action.fence.taskRef.taskId}`)) {
-        throw new Error('MANCODE_OPERATION_RECOVERY_LOCK_MISSING');
+        throw new Error('STARCODE_OPERATION_RECOVERY_LOCK_MISSING');
       }
       return;
     case 'claim':
       if (!hasLock(`claim:${action.claim.claimId}`)) {
-        throw new Error('MANCODE_OPERATION_RECOVERY_LOCK_MISSING');
+        throw new Error('STARCODE_OPERATION_RECOVERY_LOCK_MISSING');
       }
       return;
     case 'handoff':
       if (!hasLock(`handoff:${action.handoff.handoffId}`)) {
-        throw new Error('MANCODE_OPERATION_RECOVERY_LOCK_MISSING');
+        throw new Error('STARCODE_OPERATION_RECOVERY_LOCK_MISSING');
       }
       return;
   }
@@ -996,7 +996,7 @@ function parsePrivacyRemotePolicyAction(
     value.stepId !== 'write-remote-policy' ||
     value.beforeDigest !== digestCanonicalJson(update.beforePrivacyPolicy)
   )
-    throw new Error('MANCODE_PRIVACY_REMOTE_INTENT_INVALID');
+    throw new Error('STARCODE_PRIVACY_REMOTE_INTENT_INVALID');
   return {
     kind: 'privacy_remote_policy',
     stepId: 'write-remote-policy',
@@ -1325,32 +1325,32 @@ function parseV3AdapterFileAction(
       'linkIdentities',
       'absentParentDirectories',
     ],
-    'operation recovery mancode adapter action',
+    'operation recovery starcode adapter action',
   );
   if (
     value.kind !== 'v3_adapter_file' ||
     !V3_ADAPTER_TARGETS.has(value.target as V3AdapterFileTarget)
   ) {
-    throw new Error('operation recovery mancode adapter action is invalid');
+    throw new Error('operation recovery starcode adapter action is invalid');
   }
   const target = value.target as V3AdapterFileTarget;
   const beforeContent =
     value.beforeContent === null
       ? null
-      : parseText(value.beforeContent, 'mancode adapter beforeContent');
+      : parseText(value.beforeContent, 'starcode adapter beforeContent');
   const beforeDigest = parseDigestOrNull(value.beforeDigest, 'beforeDigest');
   if (beforeDigest !== adapterFileContentDigest(target, beforeContent)) {
     throw new Error(
-      'operation recovery mancode adapter before digest is invalid',
+      'operation recovery starcode adapter before digest is invalid',
     );
   }
   const targetContent = parseText(
     value.targetContent,
-    'mancode adapter targetContent',
+    'starcode adapter targetContent',
   );
   if (!targetContent.trim()) {
     throw new Error(
-      'operation recovery mancode adapter target content is invalid',
+      'operation recovery starcode adapter target content is invalid',
     );
   }
   adapterFileContentDigest(target, targetContent);
@@ -1366,7 +1366,7 @@ function parseV3AdapterFileAction(
     physical.resolvedTarget === undefined
   ) {
     throw new Error(
-      'operation recovery mancode adapter link identity requires resolvedTarget',
+      'operation recovery starcode adapter link identity requires resolvedTarget',
     );
   }
   return {
@@ -1425,7 +1425,7 @@ function parseAdapterResolvedTarget(value: Record<string, unknown>): {
       ? undefined
       : parseAdapterRelativePath(
           value.resolvedTarget,
-          'mancode adapter resolvedTarget',
+          'starcode adapter resolvedTarget',
         );
   const linkIdentities =
     value.linkIdentities === undefined
@@ -1433,7 +1433,7 @@ function parseAdapterResolvedTarget(value: Record<string, unknown>): {
       : parseAdapterLinkIdentities(value.linkIdentities);
   if ((resolvedTarget === undefined) !== (linkIdentities === undefined)) {
     throw new Error(
-      'operation recovery mancode adapter resolved target identity is incomplete',
+      'operation recovery starcode adapter resolved target identity is incomplete',
     );
   }
   return {
@@ -1459,15 +1459,15 @@ function parseAdapterRelativePath(value: unknown, label: string): string {
 function parseAdapterLinkIdentities(value: unknown): V3AdapterLinkIdentity[] {
   if (!Array.isArray(value) || value.length === 0) {
     throw new Error(
-      'operation recovery mancode adapter linkIdentities is invalid',
+      'operation recovery starcode adapter linkIdentities is invalid',
     );
   }
   const identities = value.map((raw) => {
-    assertRecord(raw, 'operation recovery mancode adapter link identity');
+    assertRecord(raw, 'operation recovery starcode adapter link identity');
     assertKnownKeys(
       raw,
       ['linkPath', 'linkTarget'],
-      'operation recovery mancode adapter link identity',
+      'operation recovery starcode adapter link identity',
     );
     const linkTarget = raw.linkTarget;
     if (
@@ -1476,13 +1476,13 @@ function parseAdapterLinkIdentities(value: unknown): V3AdapterLinkIdentity[] {
       linkTarget.includes('\0')
     ) {
       throw new Error(
-        'operation recovery mancode adapter linkTarget is invalid',
+        'operation recovery starcode adapter linkTarget is invalid',
       );
     }
     return {
       linkPath: parseAdapterRelativePath(
         raw.linkPath,
-        'operation recovery mancode adapter linkPath',
+        'operation recovery starcode adapter linkPath',
       ),
       linkTarget,
     } satisfies V3AdapterLinkIdentity;
@@ -1492,7 +1492,7 @@ function parseAdapterLinkIdentities(value: unknown): V3AdapterLinkIdentity[] {
     identities.length
   ) {
     throw new Error(
-      'operation recovery mancode adapter linkIdentities contains duplicates',
+      'operation recovery starcode adapter linkIdentities contains duplicates',
     );
   }
   return identities;

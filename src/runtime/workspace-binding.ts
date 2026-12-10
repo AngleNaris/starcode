@@ -152,7 +152,7 @@ export function assertWorkspaceBindingMatchesConfig(
     binding.configSchemaVersion !== config.schemaVersion ||
     binding.configIdentityDigest !== projectConfigIdentityDigest(config)
   ) {
-    throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+    throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   }
 }
 
@@ -168,7 +168,7 @@ export function assertWorkspaceBindingCompatible(
     existing.configSchemaVersion !== candidate.configSchemaVersion ||
     existing.configIdentityDigest !== candidate.configIdentityDigest
   ) {
-    throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+    throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   }
 }
 
@@ -180,7 +180,7 @@ export function assertCheckoutBindingMatchesWorkspace(
     checkout.workspaceId !== workspace.workspaceId ||
     checkout.repositoryBindingId !== workspace.repositoryBindingId
   ) {
-    throw new Error('MANCODE_CHECKOUT_BINDING_MISMATCH');
+    throw new Error('STARCODE_CHECKOUT_BINDING_MISMATCH');
   }
 }
 

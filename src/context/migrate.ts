@@ -12,7 +12,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
-import type { MancodeState } from '../commands/init.js';
+import type { StarcodeState } from '../commands/init.js';
 import { hasManagedBlock } from '../installers/managed-block.js';
 import {
   V3_ADAPTER_VERSION,
@@ -320,7 +320,7 @@ interface LegacyMigrationSourceSet {
   adapterEvidence: string[];
   adapterEvidenceDigest: string;
   inferredManagedAdapters: ManagedAdapterInventory;
-  state: Partial<MancodeState> | null;
+  state: Partial<StarcodeState> | null;
   tasks: LoadedLegacyTask[];
 }
 
@@ -357,11 +357,11 @@ const MANAGED_ADAPTERS: ManagedAdapter[] = [
 ];
 const DUAL_READ_BOOTSTRAP_LOCK_LEASE_MS = 30_000;
 const DUAL_READ_BOOTSTRAP_STAGING_PREFIX =
-  '.mancode/local/migration/.dual-read-bootstrap-';
+  '.starcode/local/migration/.dual-read-bootstrap-';
 const DUAL_READ_BOOTSTRAP_STATE_RELATIVE =
-  '.mancode/local/migration/dual-read-bootstrap.json';
+  '.starcode/local/migration/dual-read-bootstrap.json';
 const DUAL_READ_BOOTSTRAP_LOCK_RELATIVE =
-  '.mancode/local/migration/.bootstrap.lock';
+  '.starcode/local/migration/.bootstrap.lock';
 const DUAL_READ_BOOTSTRAP_TARGET_SPECS: ReadonlyArray<{
   name: DualReadBootstrapTargetName;
   relativePath: string;
@@ -369,17 +369,17 @@ const DUAL_READ_BOOTSTRAP_TARGET_SPECS: ReadonlyArray<{
 }> = [
   {
     name: 'config',
-    relativePath: '.mancode/shared/config.json',
+    relativePath: '.starcode/shared/config.json',
     stagingRelativePath: 'shared/config.json',
   },
   {
     name: 'policy',
-    relativePath: '.mancode/shared/team/policy.json',
+    relativePath: '.starcode/shared/team/policy.json',
     stagingRelativePath: 'shared/team/policy.json',
   },
   {
     name: 'schema',
-    relativePath: '.mancode/schema.json',
+    relativePath: '.starcode/schema.json',
     stagingRelativePath: 'schema.json',
   },
 ];
@@ -431,34 +431,34 @@ const MARKER_EVIDENCE: ReadonlyArray<{
   platform: ManagedAdapter;
   marker: string;
 }> = [
-  { platform: 'claude-code', marker: 'mancode:continuity:claude:' },
-  { platform: 'claude-code', marker: 'mancode:claude-skill' },
-  { platform: 'claude-code', marker: 'mancode:claude-agent' },
-  { platform: 'claude-code', marker: 'mancode:v3:claude:' },
-  { platform: 'codex', marker: 'mancode:continuity:codex:' },
-  { platform: 'codex', marker: 'mancode:v3:codex:' },
-  { platform: 'codex', marker: 'mancode:codex-skill' },
-  { platform: 'zcode', marker: 'mancode:continuity:zcode:' },
-  { platform: 'zcode', marker: 'mancode:v3:zcode:' },
-  { platform: 'zcode', marker: 'mancode:zcode-skill' },
-  { platform: 'zcode', marker: 'mancode:zcode:' },
-  { platform: 'kimi-code', marker: 'mancode:continuity:kimi:' },
-  { platform: 'kimi-code', marker: 'mancode:v3:kimi:' },
-  { platform: 'kimi-code', marker: 'mancode:kimi-skill' },
-  { platform: 'kimi-code', marker: 'mancode:kimi-code:' },
-  { platform: 'qoder', marker: 'mancode:continuity:qoder:' },
-  { platform: 'qoder', marker: 'mancode:v3:qoder:' },
-  { platform: 'qoder', marker: 'mancode:qoder:' },
-  { platform: 'dsh', marker: 'mancode:continuity:dsh:' },
-  { platform: 'dsh', marker: 'mancode:v3:dsh:' },
-  { platform: 'dsh', marker: 'mancode:dsh-skill' },
-  { platform: 'dsh', marker: 'mancode:dsh:' },
-  { platform: 'copilot', marker: 'mancode:continuity:copilot:' },
-  { platform: 'copilot', marker: 'mancode:v3:copilot:' },
-  { platform: 'copilot', marker: 'mancode:copilot:' },
-  { platform: 'cursor', marker: 'mancode:cursor-rule' },
-  { platform: 'cursor', marker: 'mancode:continuity:cursor:' },
-  { platform: 'cursor', marker: 'mancode:v3:cursor:' },
+  { platform: 'claude-code', marker: 'starcode:continuity:claude:' },
+  { platform: 'claude-code', marker: 'starcode:claude-skill' },
+  { platform: 'claude-code', marker: 'starcode:claude-agent' },
+  { platform: 'claude-code', marker: 'starcode:v3:claude:' },
+  { platform: 'codex', marker: 'starcode:continuity:codex:' },
+  { platform: 'codex', marker: 'starcode:v3:codex:' },
+  { platform: 'codex', marker: 'starcode:codex-skill' },
+  { platform: 'zcode', marker: 'starcode:continuity:zcode:' },
+  { platform: 'zcode', marker: 'starcode:v3:zcode:' },
+  { platform: 'zcode', marker: 'starcode:zcode-skill' },
+  { platform: 'zcode', marker: 'starcode:zcode:' },
+  { platform: 'kimi-code', marker: 'starcode:continuity:kimi:' },
+  { platform: 'kimi-code', marker: 'starcode:v3:kimi:' },
+  { platform: 'kimi-code', marker: 'starcode:kimi-skill' },
+  { platform: 'kimi-code', marker: 'starcode:kimi-code:' },
+  { platform: 'qoder', marker: 'starcode:continuity:qoder:' },
+  { platform: 'qoder', marker: 'starcode:v3:qoder:' },
+  { platform: 'qoder', marker: 'starcode:qoder:' },
+  { platform: 'dsh', marker: 'starcode:continuity:dsh:' },
+  { platform: 'dsh', marker: 'starcode:v3:dsh:' },
+  { platform: 'dsh', marker: 'starcode:dsh-skill' },
+  { platform: 'dsh', marker: 'starcode:dsh:' },
+  { platform: 'copilot', marker: 'starcode:continuity:copilot:' },
+  { platform: 'copilot', marker: 'starcode:v3:copilot:' },
+  { platform: 'copilot', marker: 'starcode:copilot:' },
+  { platform: 'cursor', marker: 'starcode:cursor-rule' },
+  { platform: 'cursor', marker: 'starcode:continuity:cursor:' },
+  { platform: 'cursor', marker: 'starcode:v3:cursor:' },
 ];
 
 /** The original generic block was platform-specific by file location. */
@@ -470,7 +470,7 @@ const LEGACY_GENERIC_BLOCK_EVIDENCE: ReadonlyArray<{
   { platform: 'copilot', relativePath: '.github/copilot-instructions.md' },
 ];
 const LEGACY_GENERIC_MANAGED_MARKER =
-  '<!-- Managed by mancode. Do not edit this block manually. -->';
+  '<!-- Managed by starcode. Do not edit this block manually. -->';
 const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/;
 const STAGE_STATES = new Set<MigrationStageState>([
   'staged',
@@ -583,16 +583,16 @@ export async function stageLegacyMigration(
     const existing = await readMigrationStageOrNull(root, stageId);
     if (existing !== null) {
       if (existing.state !== 'staged') {
-        throw new Error('MANCODE_MIGRATION_STAGE_NOT_MUTABLE');
+        throw new Error('STARCODE_MIGRATION_STAGE_NOT_MUTABLE');
       }
       if (!sameLegacyBaseline(existing.sourceBaseline, sourceSet.baseline)) {
-        throw new Error('MANCODE_LEGACY_BASELINE_CHANGED');
+        throw new Error('STARCODE_LEGACY_BASELINE_CHANGED');
       }
       if (existing.sourceInventoryDigest !== sourceSet.inventoryDigest) {
-        throw new Error('MANCODE_LEGACY_SOURCE_CHANGED');
+        throw new Error('STARCODE_LEGACY_SOURCE_CHANGED');
       }
       if (!sameAliases(existing.aliases, aliases)) {
-        throw new Error('MANCODE_MIGRATION_ALIAS_MAP_CHANGED');
+        throw new Error('STARCODE_MIGRATION_ALIAS_MAP_CHANGED');
       }
       const inventory = await resolveMigrationAdapterInventory(
         root,
@@ -678,7 +678,7 @@ export async function resolveLegacyMigration(
     !Number.isSafeInteger(input.expectedStageRevision) ||
     input.expectedStageRevision < 1
   ) {
-    throw new Error('MANCODE_MIGRATION_STAGE_REVISION_INVALID');
+    throw new Error('STARCODE_MIGRATION_STAGE_REVISION_INVALID');
   }
   if (input.ownerActorId !== undefined) {
     assertUlid(input.ownerActorId, 'migration resolution ownerActorId');
@@ -691,20 +691,20 @@ export async function resolveLegacyMigration(
   return withMigrationStageLock(root, input.stageId, async () => {
     const stage = await readMigrationStage(root, input.stageId);
     if (stage.state !== 'staged') {
-      throw new Error('MANCODE_MIGRATION_STAGE_NOT_MUTABLE');
+      throw new Error('STARCODE_MIGRATION_STAGE_NOT_MUTABLE');
     }
     if (stage.revision !== input.expectedStageRevision) {
-      throw new Error('MANCODE_REVISION_CONFLICT');
+      throw new Error('STARCODE_REVISION_CONFLICT');
     }
     if (stage.aliases[input.legacyTaskId] === undefined) {
-      throw new Error('MANCODE_MIGRATION_LEGACY_TASK_NOT_FOUND');
+      throw new Error('STARCODE_MIGRATION_LEGACY_TASK_NOT_FOUND');
     }
     const sourceSet = await loadLegacyMigrationSources(root);
     if (!sameLegacyBaseline(stage.sourceBaseline, sourceSet.baseline)) {
-      throw new Error('MANCODE_LEGACY_BASELINE_CHANGED');
+      throw new Error('STARCODE_LEGACY_BASELINE_CHANGED');
     }
     if (stage.sourceInventoryDigest !== sourceSet.inventoryDigest) {
-      throw new Error('MANCODE_LEGACY_SOURCE_CHANGED');
+      throw new Error('STARCODE_LEGACY_SOURCE_CHANGED');
     }
     const inventory = await resolveMigrationAdapterInventory(root, sourceSet, {
       stage,
@@ -715,7 +715,7 @@ export async function resolveLegacyMigration(
     );
     const aliases = createAliases(sourceSet.tasks, allocator);
     if (!sameAliases(stage.aliases, aliases)) {
-      throw new Error('MANCODE_MIGRATION_ALIAS_MAP_CHANGED');
+      throw new Error('STARCODE_MIGRATION_ALIAS_MAP_CHANGED');
     }
     const previous = stage.resolutions[input.legacyTaskId] ?? {
       ownerActorId: null,
@@ -765,10 +765,10 @@ export async function activateLegacyMigration(
     !Number.isSafeInteger(input.expectedStageRevision) ||
     input.expectedStageRevision < 1
   ) {
-    throw new Error('MANCODE_MIGRATION_STAGE_REVISION_INVALID');
+    throw new Error('STARCODE_MIGRATION_STAGE_REVISION_INVALID');
   }
   if (input.explicitConfirmation !== true) {
-    throw new Error('MANCODE_EXPLICIT_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_EXPLICIT_CONFIRMATION_REQUIRED');
   }
   const now = input.now ?? new Date();
   const operationId = input.operationId ?? createUlid(now.getTime());
@@ -784,7 +784,7 @@ export async function activateLegacyMigration(
     );
     const session = await readSession(root, input.sessionId);
     if (session === null || session.status !== 'active') {
-      throw new Error('MANCODE_SESSION_NOT_FOUND');
+      throw new Error('STARCODE_SESSION_NOT_FOUND');
     }
     const store = new (await import('./store.js')).V3ContextStore(root);
     const project = await store.readProjectSnapshot();
@@ -795,12 +795,12 @@ export async function activateLegacyMigration(
     ) {
       throw new Error(
         stage.state !== 'staged'
-          ? 'MANCODE_MIGRATION_STAGE_NOT_MUTABLE'
-          : 'MANCODE_REVISION_CONFLICT',
+          ? 'STARCODE_MIGRATION_STAGE_NOT_MUTABLE'
+          : 'STARCODE_REVISION_CONFLICT',
       );
     }
     if (project.manifest.activationState !== 'dual_read') {
-      throw new Error('MANCODE_MIGRATION_MANIFEST_STATE_INVALID');
+      throw new Error('STARCODE_MIGRATION_MANIFEST_STATE_INVALID');
     }
     const sourceSet = await loadLegacyMigrationSources(root);
     if (
@@ -808,7 +808,7 @@ export async function activateLegacyMigration(
       stage.sourceInventoryDigest !== sourceSet.inventoryDigest ||
       !sameLegacyBaseline(project.manifest.legacyBaseline, sourceSet.baseline)
     ) {
-      throw new Error('MANCODE_LEGACY_BASELINE_CHANGED');
+      throw new Error('STARCODE_LEGACY_BASELINE_CHANGED');
     }
     const inventory = await resolveMigrationAdapterInventory(root, sourceSet, {
       stage,
@@ -820,7 +820,7 @@ export async function activateLegacyMigration(
     );
     const aliases = createAliases(sourceSet.tasks, allocator);
     if (!sameAliases(stage.aliases, aliases)) {
-      throw new Error('MANCODE_MIGRATION_ALIAS_MAP_CHANGED');
+      throw new Error('STARCODE_MIGRATION_ALIAS_MAP_CHANGED');
     }
     const rendered = renderTasks(
       sourceSet,
@@ -837,7 +837,7 @@ export async function activateLegacyMigration(
         item.stage.state !== 'ready' ||
         item.stage.privacyStatus !== 'passed'
       ) {
-        throw new Error('MANCODE_MIGRATION_ACTIVATION_BLOCKED');
+        throw new Error('STARCODE_MIGRATION_ACTIVATION_BLOCKED');
       }
       assertMigrationParity(item.report);
     }
@@ -845,7 +845,7 @@ export async function activateLegacyMigration(
       (item) => item.stage.taskRef.namespace === 'shared',
     );
     if (shared.length > 0 && input.sharedPrivacyConfirmed !== true) {
-      throw new Error('MANCODE_PRIVACY_CONFIRMATION_REQUIRED');
+      throw new Error('STARCODE_PRIVACY_CONFIRMATION_REQUIRED');
     }
     const joined =
       (await readSharedActorProfile(root, session.actorId)) !== null;
@@ -877,7 +877,7 @@ export async function activateLegacyMigration(
     const codeHead =
       shared.length === 0 ? null : await readCheckoutCodeHead(root);
     if (shared.length > 0 && codeHead === null) {
-      throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+      throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
     }
     const selectedPlatforms = managedAdapterNames(inventory.managedAdapters);
     const adapterPlans =
@@ -1060,7 +1060,7 @@ export async function activateLegacyMigration(
         lockedProject.fingerprint !== project.fingerprint ||
         lockedStage.revision !== stage.revision
       ) {
-        throw new Error('MANCODE_REVISION_CONFLICT');
+        throw new Error('STARCODE_REVISION_CONFLICT');
       }
       await writeOperationRecoveryPayload(primaryStore, payload);
       await prepareOperationStores({
@@ -1083,7 +1083,7 @@ export async function activateLegacyMigration(
         now,
       );
       await writeTextAtomic(
-        path.join(root, '.mancode', 'schema.json'),
+        path.join(root, '.starcode', 'schema.json'),
         serialize(manifestActivating),
       );
       journal = await completeActivationStep(
@@ -1119,7 +1119,7 @@ export async function activateLegacyMigration(
         now,
       );
       await writeTextAtomic(
-        path.join(root, '.mancode', 'shared', 'config.json'),
+        path.join(root, '.starcode', 'shared', 'config.json'),
         serialize(activatedConfig),
       );
       journal = await completeActivationStep(
@@ -1129,7 +1129,7 @@ export async function activateLegacyMigration(
         now,
       );
       await writeTextAtomic(
-        path.join(root, '.mancode', 'schema.json'),
+        path.join(root, '.starcode', 'schema.json'),
         serialize(manifestActive),
       );
       await writeMigrationStage(root, activatedStage);
@@ -1177,7 +1177,7 @@ export async function rollbackLegacyMigration(
   assertUlid(input.operationId, 'migration rollback operationId');
   assertUlid(input.sessionId, 'migration rollback sessionId');
   if (input.explicitConfirmation !== true) {
-    throw new Error('MANCODE_EXPLICIT_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_EXPLICIT_CONFIRMATION_REQUIRED');
   }
   const now = input.now ?? new Date();
   const runtime = await ensureProjectRuntimeContext(root, now);
@@ -1189,7 +1189,7 @@ export async function rollbackLegacyMigration(
   );
   const session = await readSession(root, input.sessionId);
   if (session === null || session.status !== 'active') {
-    throw new Error('MANCODE_SESSION_NOT_FOUND');
+    throw new Error('STARCODE_SESSION_NOT_FOUND');
   }
   const activation =
     (await readOperationJournal(localStore, input.operationId)) ??
@@ -1200,7 +1200,7 @@ export async function rollbackLegacyMigration(
     activation.state !== 'committed' ||
     activation.actorId !== session.actorId
   ) {
-    throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+    throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
   }
   const primaryStore =
     activation.primaryStoreId === localStore.storeId
@@ -1214,7 +1214,7 @@ export async function rollbackLegacyMigration(
     payload === null ||
     operationRecoveryPayloadDigest(payload) !== activation.recoveryPayloadDigest
   ) {
-    throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+    throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
   }
   const parsed = parseOperationRecoveryPayload(payload);
   assertOperationRecoveryPayloadCoversJournal(activation, parsed);
@@ -1227,7 +1227,7 @@ export async function rollbackLegacyMigration(
   );
   const activeManifest = parseSchemaManifest(
     JSON.parse(
-      await readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+      await readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
     ),
   );
   const manifestAction = parsed.actions.find(
@@ -1247,7 +1247,7 @@ export async function rollbackLegacyMigration(
     stageAction?.kind !== 'migration_stage_file' ||
     stageAction.beforeContent === null
   ) {
-    throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+    throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
   }
   const dualReadManifest = parseSchemaManifest(
     JSON.parse(manifestAction.beforeContent),
@@ -1294,14 +1294,14 @@ export async function rollbackLegacyMigration(
       action.beforeContent !== null
     ) {
       await writeTextAtomic(
-        path.join(root, '.mancode', 'shared', 'config.json'),
+        path.join(root, '.starcode', 'shared', 'config.json'),
         action.beforeContent,
       );
     }
   }
   await removeEmptyActivationParents(root, parsed);
   await writeTextAtomic(
-    path.join(root, '.mancode', 'schema.json'),
+    path.join(root, '.starcode', 'schema.json'),
     serialize(dualReadManifest),
   );
   await writeMigrationStage(root, rolledBackStage);
@@ -1397,7 +1397,7 @@ function buildActivationEntities(
 ): ActivationTaskEntity[] {
   return rendered.map((item) => {
     if (item.candidate === null) {
-      throw new Error('MANCODE_MIGRATION_ACTIVATION_BLOCKED');
+      throw new Error('STARCODE_MIGRATION_ACTIVATION_BLOCKED');
     }
     const timestamp = now.toISOString();
     const metadata = parseWorkflowMetadata({
@@ -1434,13 +1434,13 @@ function buildActivationEntities(
     const reports = item.candidate.artifactAliases.map((alias) => {
       const content = sourceByPath.get(alias.legacyPath);
       if (content === undefined || alias.artifactRef.artifactId === undefined) {
-        throw new Error('MANCODE_MIGRATION_REFERENCED_ARTIFACT_MISSING');
+        throw new Error('STARCODE_MIGRATION_REFERENCED_ARTIFACT_MISSING');
       }
       if (
         alias.artifactRef.kind !== 'review_report' &&
         alias.artifactRef.kind !== 'evidence_summary'
       ) {
-        throw new Error('MANCODE_MIGRATION_ARTIFACT_PATH_UNSAFE');
+        throw new Error('STARCODE_MIGRATION_ARTIFACT_PATH_UNSAFE');
       }
       return {
         kind: alias.artifactRef.kind,
@@ -1478,7 +1478,7 @@ function buildActivationEntities(
       metadata.taskRef.namespace === 'shared'
         ? (() => {
             if (codeHead === null) {
-              throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+              throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
             }
             return {
               schemaVersion: 1 as const,
@@ -1505,7 +1505,7 @@ function assertRenderedMatchesStage(
   stage: MigrationStageV1,
 ): void {
   if (rendered.length !== stage.tasks.length) {
-    throw new Error('MANCODE_MIGRATION_STAGE_CANDIDATE_CHANGED');
+    throw new Error('STARCODE_MIGRATION_STAGE_CANDIDATE_CHANGED');
   }
   const byLegacyId = new Map(
     stage.tasks.map((task) => [task.legacyTaskId, task]),
@@ -1522,7 +1522,7 @@ function assertRenderedMatchesStage(
       !sameTaskRefValue(staged.taskRef, item.stage.taskRef) ||
       JSON.stringify(staged.blockers) !== JSON.stringify(item.stage.blockers)
     ) {
-      throw new Error('MANCODE_MIGRATION_STAGE_CANDIDATE_CHANGED');
+      throw new Error('STARCODE_MIGRATION_STAGE_CANDIDATE_CHANGED');
     }
   }
 }
@@ -1561,7 +1561,7 @@ async function assertActivationTargetsAbsent(
   for (const entity of entities) {
     try {
       await lstat(taskRootPath(projectRoot, entity.taskRef));
-      throw new Error('MANCODE_MIGRATION_DESTINATION_EXISTS');
+      throw new Error('STARCODE_MIGRATION_DESTINATION_EXISTS');
     } catch (error) {
       if (!isNotFound(error)) throw error;
     }
@@ -1569,7 +1569,7 @@ async function assertActivationTargetsAbsent(
       entity.taskHead !== null &&
       (await readTaskHeadFence(coordinationStore, entity.taskRef)) !== null
     ) {
-      throw new Error('MANCODE_MIGRATION_DESTINATION_EXISTS');
+      throw new Error('STARCODE_MIGRATION_DESTINATION_EXISTS');
     }
   }
 }
@@ -1632,14 +1632,14 @@ async function ensureActivationTaskParent(
   let current = path.resolve(projectRoot);
   const root = await lstat(current);
   if (!root.isDirectory() || root.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
-  for (const segment of ['.mancode', taskRef.namespace, 'workflows']) {
+  for (const segment of ['.starcode', taskRef.namespace, 'workflows']) {
     current = path.join(current, segment);
     try {
       const entry = await lstat(current);
       if (!entry.isDirectory() || entry.isSymbolicLink()) {
-        throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+        throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
       }
     } catch (error) {
       if (!isNotFound(error)) throw error;
@@ -1662,7 +1662,7 @@ async function completeActivationStep(
     index < 0 ||
     journal.steps.slice(0, index).some((step) => step.state !== 'completed')
   ) {
-    throw new Error('MANCODE_OPERATION_STEP_ORDER_INVALID');
+    throw new Error('STARCODE_OPERATION_STEP_ORDER_INVALID');
   }
   const completed = await updateOperationJournal(
     primaryStore,
@@ -1712,7 +1712,7 @@ async function assertActivationRollbackProof(
           entry.endsWith('.json') && entry !== `${activation.operationId}.json`,
       )
     ) {
-      throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+      throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
     }
   }
   const projectTargets = new Map<string, string>();
@@ -1723,11 +1723,11 @@ async function assertActivationRollbackProof(
   }
   for (const [fileName, targetContent] of projectTargets) {
     const current = await readFile(
-      path.join(projectRoot, '.mancode', ...fileName.split('/')),
+      path.join(projectRoot, '.starcode', ...fileName.split('/')),
       'utf8',
     );
     if (current !== targetContent) {
-      throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+      throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
     }
   }
   for (const action of payload.actions) {
@@ -1737,12 +1737,12 @@ async function assertActivationRollbackProof(
         'utf8',
       );
       if (current !== action.targetContent) {
-        throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+        throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
       }
     } else if (action.kind === 'v3_adapter_file') {
       const current = await readV3AdapterFilePlanContent(projectRoot, action);
       if (current !== action.targetContent) {
-        throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+        throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
       }
     } else if (action.kind === 'migration_task_directory') {
       await assertMigrationDirectoryMatches(projectRoot, action);
@@ -1752,7 +1752,7 @@ async function assertActivationRollbackProof(
         action.fence.taskRef,
       );
       if (fence === null || serialize(fence) !== serialize(action.fence)) {
-        throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+        throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
       }
     }
   }
@@ -1770,10 +1770,10 @@ async function assertMigrationDirectoryMatches(
   try {
     entry = await lstat(root);
   } catch {
-    throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+    throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
   }
   if (!entry.isDirectory() || entry.isSymbolicLink()) {
-    throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+    throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
   }
   const expectedRoot = new Set([
     ...action.files.map((file) => file.fileName),
@@ -1784,13 +1784,13 @@ async function assertMigrationDirectoryMatches(
     entries.length !== expectedRoot.size ||
     entries.some((name) => !expectedRoot.has(name))
   ) {
-    throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+    throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
   }
   for (const file of action.files) {
     if (
       (await readFile(path.join(root, file.fileName), 'utf8')) !== file.content
     ) {
-      throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+      throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
     }
   }
   if (action.reports.length > 0) {
@@ -1810,7 +1810,7 @@ async function assertMigrationDirectoryMatches(
       reports.length !== expectedReports.size ||
       reports.some((name) => !expectedReports.has(name))
     ) {
-      throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+      throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
     }
     for (const report of action.reports) {
       const name =
@@ -1821,7 +1821,7 @@ async function assertMigrationDirectoryMatches(
         (await readFile(path.join(reportsRoot, name), 'utf8')) !==
         report.content
       ) {
-        throw new Error('MANCODE_MIGRATION_ROLLBACK_FORBIDDEN');
+        throw new Error('STARCODE_MIGRATION_ROLLBACK_FORBIDDEN');
       }
     }
   }
@@ -1837,7 +1837,7 @@ export async function readMigrationStage(
     return parseMigrationStage(JSON.parse(raw));
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_MIGRATION_STAGE_CORRUPT');
+      throw new Error('STARCODE_MIGRATION_STAGE_CORRUPT');
     }
     throw error;
   }
@@ -1867,7 +1867,7 @@ export async function listMigrationStages(
 export function migrationStagesDirectory(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'migration',
     'stages',
@@ -2184,7 +2184,7 @@ async function resolveMigrationAdapterInventory(
     );
   }
   if (Object.keys(sourceSet.inferredManagedAdapters).length === 0) {
-    throw new Error('MANCODE_MIGRATION_ADAPTER_INVENTORY_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_ADAPTER_INVENTORY_REQUIRED');
   }
   return resolvedMigrationInventory(
     sourceSet.inferredManagedAdapters,
@@ -2219,7 +2219,7 @@ function assertOptionalInventoryMatches(
     actual !== undefined &&
     !managedAdapterInventoriesMatch(expected, actual)
   ) {
-    throw new Error('MANCODE_MIGRATION_ADAPTER_INVENTORY_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_ADAPTER_INVENTORY_CONFLICT');
   }
 }
 
@@ -2239,10 +2239,10 @@ function assertMigrationInventorySnapshot(
     ) ||
     stage.managedAdaptersDigest !== inventory.managedAdaptersDigest
   ) {
-    throw new Error('MANCODE_MIGRATION_ADAPTER_INVENTORY_CHANGED');
+    throw new Error('STARCODE_MIGRATION_ADAPTER_INVENTORY_CHANGED');
   }
   if (stage.adapterEvidenceDigest !== sourceSet.adapterEvidenceDigest) {
-    throw new Error('MANCODE_MIGRATION_ADAPTER_EVIDENCE_CHANGED');
+    throw new Error('STARCODE_MIGRATION_ADAPTER_EVIDENCE_CHANGED');
   }
 }
 
@@ -2256,7 +2256,7 @@ function assertDualReadManifestInventory(
       inventory.managedAdapters,
     )
   ) {
-    throw new Error('MANCODE_MIGRATION_ADAPTER_INVENTORY_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_ADAPTER_INVENTORY_CONFLICT');
   }
 }
 
@@ -2277,13 +2277,13 @@ async function readSchemaManifestOrNull(
   root: string,
 ): Promise<SchemaManifest | null> {
   const raw = await readBootstrapRawFile(
-    path.join(root, '.mancode', 'schema.json'),
+    path.join(root, '.starcode', 'schema.json'),
   );
   if (raw === null) return null;
   try {
     return parseSchemaManifest(JSON.parse(raw));
   } catch (error) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED', {
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED', {
       cause: error,
     });
   }
@@ -2295,15 +2295,15 @@ async function loadLegacyMigrationSources(
   const root = path.resolve(projectRoot);
   const scan = await scanLegacyAuthority(root);
   if (!scan.authorityPresent || scan.baseline === null) {
-    throw new Error('MANCODE_MIGRATION_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_REQUIRED');
   }
   if (scan.unsafePaths.length > 0) {
-    throw new Error('MANCODE_MIGRATION_LEGACY_PATH_UNSAFE');
+    throw new Error('STARCODE_MIGRATION_LEGACY_PATH_UNSAFE');
   }
   const state = await loadLegacyState(root);
   const tasks = await loadLegacyTasks(root, state);
   if (tasks.length === 0) {
-    throw new Error('MANCODE_MIGRATION_NO_WORKFLOWS');
+    throw new Error('STARCODE_MIGRATION_NO_WORKFLOWS');
   }
   const adapterEvidence = await scanLegacyAdapterEvidence(root, state);
   return {
@@ -2342,7 +2342,7 @@ interface LegacyAdapterEvidenceScan {
  */
 async function scanLegacyAdapterEvidence(
   root: string,
-  state: Partial<MancodeState> | null,
+  state: Partial<StarcodeState> | null,
 ): Promise<LegacyAdapterEvidenceScan> {
   const evidence = new Set<string>();
   const platforms = new Set<ManagedAdapter>();
@@ -2629,16 +2629,16 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 
 async function loadLegacyState(
   root: string,
-): Promise<Partial<MancodeState> | null> {
+): Promise<Partial<StarcodeState> | null> {
   const raw = await readLegacyTextOrNull(root, 'state.json');
   if (raw === null) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
     assertRecord(parsed, 'legacy state');
-    return parsed as Partial<MancodeState>;
+    return parsed as Partial<StarcodeState>;
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_MIGRATION_LEGACY_STATE_CORRUPT');
+      throw new Error('STARCODE_MIGRATION_LEGACY_STATE_CORRUPT');
     }
     throw error;
   }
@@ -2646,9 +2646,9 @@ async function loadLegacyState(
 
 async function loadLegacyTasks(
   root: string,
-  state: Partial<MancodeState> | null,
+  state: Partial<StarcodeState> | null,
 ): Promise<LoadedLegacyTask[]> {
-  const workflowsRoot = path.join(root, '.mancode', 'workflows');
+  const workflowsRoot = path.join(root, '.starcode', 'workflows');
   const entries = await readSafeDirectoryOrEmpty(workflowsRoot);
   const tasks: LoadedLegacyTask[] = [];
   for (const taskId of entries.sort(compareUtf8)) {
@@ -2656,7 +2656,7 @@ async function loadLegacyTasks(
     const taskRoot = path.join(workflowsRoot, taskId);
     const taskStat = await lstat(taskRoot);
     if (!taskStat.isDirectory() || taskStat.isSymbolicLink()) {
-      throw new Error('MANCODE_MIGRATION_LEGACY_PATH_UNSAFE');
+      throw new Error('STARCODE_MIGRATION_LEGACY_PATH_UNSAFE');
     }
     const metadataRaw = await readLegacyText(
       root,
@@ -2669,7 +2669,7 @@ async function loadLegacyTasks(
       metadataRaw,
     );
     if (workflow === null) {
-      throw new Error(`MANCODE_MIGRATION_LEGACY_WORKFLOW_INVALID:${taskId}`);
+      throw new Error(`STARCODE_MIGRATION_LEGACY_WORKFLOW_INVALID:${taskId}`);
     }
     const [requirementsRaw, reviewRaw, verificationRaw] = await Promise.all([
       readLegacyTextOrNull(
@@ -2721,13 +2721,17 @@ async function loadLegacyTasks(
           ),
     ]);
     if (requirementsRaw === null || requirements === null) {
-      blockers.push('MANCODE_MIGRATION_REQUIREMENTS_LEDGER_MISSING_OR_INVALID');
+      blockers.push(
+        'STARCODE_MIGRATION_REQUIREMENTS_LEDGER_MISSING_OR_INVALID',
+      );
     }
     if (reviewRaw === null || review === null) {
-      blockers.push('MANCODE_MIGRATION_REVIEW_LEDGER_MISSING_OR_INVALID');
+      blockers.push('STARCODE_MIGRATION_REVIEW_LEDGER_MISSING_OR_INVALID');
     }
     if (verificationRaw === null || verification === null) {
-      blockers.push('MANCODE_MIGRATION_VERIFICATION_LEDGER_MISSING_OR_INVALID');
+      blockers.push(
+        'STARCODE_MIGRATION_VERIFICATION_LEDGER_MISSING_OR_INVALID',
+      );
     }
     const sourceFiles: Array<{ relativePath: string; content: string }> = [
       { relativePath: 'source/metadata.json', content: metadataRaw },
@@ -2816,16 +2820,16 @@ async function loadReferencedLegacyArtifacts(
         // plan.md is optional in old, pre-plan workflows. References from a
         // review or evidence record are not optional and must stay explicit.
         if (safe !== 'plan.md') {
-          blockers.push('MANCODE_MIGRATION_REFERENCED_ARTIFACT_MISSING');
+          blockers.push('STARCODE_MIGRATION_REFERENCED_ARTIFACT_MISSING');
         }
         continue;
       }
       files.push({ relativePath: `artifacts/${safe}`, content });
     } catch (error) {
       blockers.push(
-        error instanceof Error && error.message.startsWith('MANCODE_')
+        error instanceof Error && error.message.startsWith('STARCODE_')
           ? error.message
-          : 'MANCODE_MIGRATION_ARTIFACT_PATH_UNSAFE',
+          : 'STARCODE_MIGRATION_ARTIFACT_PATH_UNSAFE',
       );
     }
   }
@@ -2843,21 +2847,21 @@ function createAliases(
     const known = namespaceByTask.get(taskId);
     if (known !== undefined) return known;
     if (visiting.has(taskId)) {
-      throw new Error('MANCODE_MIGRATION_PARENT_CYCLE');
+      throw new Error('STARCODE_MIGRATION_PARENT_CYCLE');
     }
     const task = byId.get(taskId);
     if (task === undefined) {
-      throw new Error('MANCODE_MIGRATION_PARENT_ALIAS_MISSING');
+      throw new Error('STARCODE_MIGRATION_PARENT_ALIAS_MISSING');
     }
     visiting.add(taskId);
     const mode = normalizeLegacyWorkflowMode(task.workflow.mode);
     if (mode === null) {
-      throw new Error('MANCODE_MIGRATION_WORKFLOW_MODE_INVALID');
+      throw new Error('STARCODE_MIGRATION_WORKFLOW_MODE_INVALID');
     }
     let namespace: TaskRef['namespace'];
-    if (mode === 'manteam') {
+    if (mode === 'starteam') {
       namespace = 'shared';
-    } else if (mode === 'man') {
+    } else if (mode === 'star') {
       namespace = 'local';
     } else if (task.workflow.parentTaskId === undefined) {
       namespace = 'local';
@@ -2891,7 +2895,7 @@ function renderTasks(
   try {
     assertLegacyStatePointers(sourceSet.state, aliases);
   } catch (error) {
-    const code = errorCode(error, 'MANCODE_MIGRATION_STATE_POINTER_INVALID');
+    const code = errorCode(error, 'STARCODE_MIGRATION_STATE_POINTER_INVALID');
     return sourceSet.tasks
       .slice()
       .sort((left, right) => compareUtf8(left.legacyTaskId, right.legacyTaskId))
@@ -2906,7 +2910,7 @@ function renderTasks(
     if (existing !== undefined) return existing;
     const loaded = sources.get(legacyTaskId);
     if (loaded === undefined) {
-      throw new Error('MANCODE_MIGRATION_PARENT_ALIAS_MISSING');
+      throw new Error('STARCODE_MIGRATION_PARENT_ALIAS_MISSING');
     }
     const dependencyBlockers = [...loaded.blockers];
     let parent: { legacyTaskId: string; metadata: WorkflowMetadataV3 } | null =
@@ -2917,7 +2921,7 @@ function renderTasks(
         const parentRendered = renderOne(parentId);
         if (parentRendered.candidate === null) {
           dependencyBlockers.push(
-            'MANCODE_MIGRATION_PARENT_CANDIDATE_UNAVAILABLE',
+            'STARCODE_MIGRATION_PARENT_CANDIDATE_UNAVAILABLE',
           );
         } else {
           parent = {
@@ -2927,7 +2931,7 @@ function renderTasks(
         }
       } catch (error) {
         dependencyBlockers.push(
-          errorCode(error, 'MANCODE_MIGRATION_PARENT_ALIAS_MISSING'),
+          errorCode(error, 'STARCODE_MIGRATION_PARENT_ALIAS_MISSING'),
         );
       }
     }
@@ -2981,7 +2985,7 @@ function renderTasks(
       const blockers = sortUtf8StringSet([
         ...report.activationBlockers,
         ...(quarantine.privacy.status === 'blocked'
-          ? ['MANCODE_PRIVACY_BLOCKED']
+          ? ['STARCODE_PRIVACY_BLOCKED']
           : []),
       ]);
       const result: RenderedTask = {
@@ -3004,7 +3008,7 @@ function renderTasks(
       return result;
     } catch (error) {
       const result = renderBlockedTask(loaded, aliases, allocator, now, [
-        errorCode(error, 'MANCODE_MIGRATION_CANDIDATE_INVALID'),
+        errorCode(error, 'STARCODE_MIGRATION_CANDIDATE_INVALID'),
       ]);
       rendered.set(legacyTaskId, result);
       return result;
@@ -3031,7 +3035,7 @@ function renderBlockedTask(
 ): RenderedTask {
   const taskRef = aliases[loaded.legacyTaskId];
   if (taskRef === undefined) {
-    throw new Error('MANCODE_MIGRATION_TASK_ALIAS_MISSING');
+    throw new Error('STARCODE_MIGRATION_TASK_ALIAS_MISSING');
   }
   const quarantine = buildSourceOnlyQuarantine(
     loaded,
@@ -3041,7 +3045,7 @@ function renderBlockedTask(
   const allBlockers = sortUtf8StringSet([
     ...blockers,
     ...(quarantine.privacy.status === 'blocked'
-      ? ['MANCODE_PRIVACY_BLOCKED']
+      ? ['STARCODE_PRIVACY_BLOCKED']
       : []),
   ]);
   return {
@@ -3260,7 +3264,7 @@ async function ensureDualReadShell(input: {
     if (state !== null) {
       try {
         if (state.state === 'repair_required') {
-          throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+          throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
         }
         await cleanupOrphanedDualReadBootstrapStaging(root, state.operationId);
         assertDualReadBootstrapStateInputs(state, input);
@@ -3285,7 +3289,7 @@ async function ensureDualReadShell(input: {
     if (snapshot.schema !== null) {
       const existing = validateDualReadBootstrapSnapshot(snapshot, input);
       if (snapshot.config === null || snapshot.policy === null) {
-        throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+        throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
       }
       const adopted = createCommittedDualReadBootstrapState(
         snapshot,
@@ -3321,9 +3325,9 @@ async function ensureDualReadShell(input: {
 function shouldMarkDualReadBootstrapRepairRequired(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   return (
-    error.message === 'MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED' ||
-    error.message === 'MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT' ||
-    error.message === 'MANCODE_MIGRATION_MANIFEST_STATE_INVALID'
+    error.message === 'STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED' ||
+    error.message === 'STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT' ||
+    error.message === 'STARCODE_MIGRATION_MANIFEST_STATE_INVALID'
   );
 }
 
@@ -3341,10 +3345,10 @@ async function assertDualReadShellReady(input: {
   const root = path.resolve(input.projectRoot);
   const state = await readDualReadBootstrapStateOrNull(root);
   if (state === null || state.state === 'repair_required') {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   if (state.state !== 'committed') {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   const snapshot = await readDualReadBootstrapTargets(root);
   const validated = validateDualReadBootstrapSnapshot(snapshot, {
@@ -3357,7 +3361,7 @@ async function assertDualReadShellReady(input: {
       target.state !== 'published' ||
       snapshot[spec.name] !== target.targetContent
     ) {
-      throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+      throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
     }
   }
   return validated.manifest;
@@ -3380,12 +3384,12 @@ async function inspectDualReadBootstrapForDryRun(
       return;
     }
     if (snapshot.config !== null || snapshot.policy !== null) {
-      throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_RECOVERY_REQUIRED');
+      throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_RECOVERY_REQUIRED');
     }
     return;
   }
   if (state.state === 'repair_required') {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   assertDualReadBootstrapStateInputs(state, {
     sourceSet,
@@ -3400,11 +3404,11 @@ async function inspectDualReadBootstrapForDryRun(
         current !== target.beforeContent &&
         current !== target.targetContent)
     ) {
-      throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+      throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
     }
   }
   if (state.state !== 'committed') {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_RECOVERY_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_RECOVERY_REQUIRED');
   }
   await assertDualReadBootstrapPublishedTargets(root, state);
 }
@@ -3466,7 +3470,7 @@ function createCommittedDualReadBootstrapState(
   const targets = DUAL_READ_BOOTSTRAP_TARGET_SPECS.map((spec) => {
     const content = snapshot[spec.name];
     if (content === null) {
-      throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+      throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
     }
     return {
       name: spec.name,
@@ -3584,7 +3588,7 @@ function assertBootstrapConfigSeed(config: ProjectConfigV1): void {
     config.transport.epoch !== 1 ||
     config.lastOperationId !== null
   ) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
   }
 }
 
@@ -3600,7 +3604,7 @@ function assertBootstrapPolicySeed(policy: TeamPolicyV1): void {
     policy.retention.completedSessionDays !== 30 ||
     policy.lastOperationId !== null
   ) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
   }
 }
 
@@ -3616,14 +3620,14 @@ function validateDualReadBootstrapSnapshot(
     snapshot.config === null ||
     snapshot.policy === null
   ) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   const manifest = parseBootstrapManifestContent(snapshot.schema);
   if (manifest.activationState !== 'dual_read') {
-    throw new Error('MANCODE_MIGRATION_MANIFEST_STATE_INVALID');
+    throw new Error('STARCODE_MIGRATION_MANIFEST_STATE_INVALID');
   }
   if (!sameLegacyBaseline(manifest.legacyBaseline, input.sourceSet.baseline)) {
-    throw new Error('MANCODE_LEGACY_BASELINE_CHANGED');
+    throw new Error('STARCODE_LEGACY_BASELINE_CHANGED');
   }
   assertDualReadManifestInventory(
     manifest,
@@ -3644,15 +3648,15 @@ function parseBootstrapManifestContent(content: string): SchemaManifest {
   try {
     value = JSON.parse(content);
   } catch {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   try {
     return parseSchemaManifest(value);
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith('MANCODE_')) {
+    if (error instanceof Error && error.message.startsWith('STARCODE_')) {
       throw error;
     }
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED', {
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED', {
       cause: error,
     });
   }
@@ -3662,7 +3666,7 @@ function parseBootstrapConfigContent(content: string): ProjectConfigV1 {
   try {
     return parseProjectConfig(JSON.parse(content));
   } catch (error) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED', {
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED', {
       cause: error,
     });
   }
@@ -3672,7 +3676,7 @@ function parseBootstrapPolicyContent(content: string): TeamPolicyV1 {
   try {
     return parseTeamPolicy(JSON.parse(content));
   } catch (error) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED', {
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED', {
       cause: error,
     });
   }
@@ -3692,26 +3696,26 @@ function assertDualReadBootstrapStateInputs(
       input.managedAdapters,
     )
   ) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
   }
   const expectedInventoryDigest = managedAdapterInventoryDigest(
     input.managedAdapters,
   );
   if (state.managedAdaptersDigest !== expectedInventoryDigest) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
   }
   if (state.adapterEvidenceDigest !== input.sourceSet.adapterEvidenceDigest) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
   }
   validateDualReadBootstrapStateTargets(state);
   const manifest = parseBootstrapManifestContent(
     findBootstrapTarget(state, 'schema').targetContent,
   );
   if (manifest.activationState !== 'dual_read') {
-    throw new Error('MANCODE_MIGRATION_MANIFEST_STATE_INVALID');
+    throw new Error('STARCODE_MIGRATION_MANIFEST_STATE_INVALID');
   }
   if (!sameLegacyBaseline(manifest.legacyBaseline, state.sourceBaseline)) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
   }
   assertDualReadManifestInventory(
     manifest,
@@ -3731,7 +3735,7 @@ function validateDualReadBootstrapStateTargets(
   const config = targets.get('config');
   const policy = targets.get('policy');
   if (schema === undefined || config === undefined || policy === undefined) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   parseBootstrapManifestContent(schema.targetContent);
   const parsedConfig = parseBootstrapConfigContent(config.targetContent);
@@ -3749,11 +3753,11 @@ async function readDualReadBootstrapStateOrNull(
   } catch (error) {
     if (
       error instanceof Error &&
-      error.message === 'MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED'
+      error.message === 'STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED'
     ) {
       throw error;
     }
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED', {
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED', {
       cause: error,
     });
   }
@@ -3800,12 +3804,12 @@ async function cleanupOrphanedDualReadBootstrapStaging(
   root: string,
   keepOperationId: Ulid | null,
 ): Promise<void> {
-  const directory = path.join(root, '.mancode', 'local', 'migration');
+  const directory = path.join(root, '.starcode', 'local', 'migration');
   await assertBootstrapParentChain(path.join(directory, 'placeholder'));
   const directoryEntry = await lstatOrNullMigration(directory);
   if (directoryEntry === null) return;
   if (directoryEntry.isSymbolicLink() || !directoryEntry.isDirectory()) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   const entries = await readdir(directory);
   for (const entry of entries) {
@@ -3814,12 +3818,12 @@ async function cleanupOrphanedDualReadBootstrapStaging(
     try {
       assertUlid(operationId, 'dual-read bootstrap staging operationId');
     } catch {
-      throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+      throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
     }
     if (operationId === keepOperationId) continue;
     const stagingRoot = path.join(directory, entry);
     if (!(await isSafeBootstrapStagingTree(stagingRoot))) {
-      throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+      throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
     }
     await rm(stagingRoot, { recursive: true, force: false });
   }
@@ -3833,15 +3837,15 @@ async function ensureDualReadBootstrapStaging(
   if (
     relativeBootstrapStagingPath(state.operationId) !== state.stagingDirectory
   ) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   await ensureBootstrapDirectory(path.dirname(stagingRoot));
   const existing = await lstatOrNullMigration(stagingRoot);
   if (existing?.isSymbolicLink()) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   if (existing !== null && !existing.isDirectory()) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   let rebuild = existing === null;
   if (!rebuild) {
@@ -3891,11 +3895,11 @@ async function ensureDualReadBootstrapStaging(
       path.join(stagingRoot, spec.stagingRelativePath),
     );
     if (staged !== target.targetContent) {
-      throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+      throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
     }
   }
   if (!(await isExpectedBootstrapStagingTree(stagingRoot))) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   validateDualReadBootstrapStateTargets(state);
 }
@@ -3941,7 +3945,7 @@ async function assertSafeBootstrapStagingTree(
     rootEntry.isSymbolicLink() ||
     !rootEntry.isDirectory()
   ) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   await collectBootstrapStagingEntries(stagingRoot);
 }
@@ -3957,7 +3961,7 @@ async function collectBootstrapStagingEntries(
       const childRelative = relative ? `${relative}/${child}` : child;
       const entry = await lstat(childPath);
       if (entry.isSymbolicLink() || (!entry.isDirectory() && !entry.isFile())) {
-        throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+        throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
       }
       entries.set(childRelative, entry.isDirectory() ? 'directory' : 'file');
       if (entry.isDirectory()) await visit(childPath, childRelative);
@@ -3974,7 +3978,7 @@ async function completeDualReadBootstrap(
 ): Promise<SchemaManifest> {
   let state = initial;
   if (state.state === 'repair_required') {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   if (state.state === 'committed') {
     try {
@@ -4016,14 +4020,14 @@ async function publishDualReadBootstrapTarget(
     (candidate) => candidate.name === name,
   );
   if (spec === undefined) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   const targetPath = path.join(root, spec.relativePath);
   const current = await readBootstrapRawFile(targetPath);
   if (target.state === 'published') {
     if (current !== target.targetContent) {
       await markDualReadBootstrapRepairRequired(root, state, now);
-      throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+      throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
     }
     return state;
   }
@@ -4033,7 +4037,7 @@ async function publishDualReadBootstrapTarget(
   }
   if (current !== target.beforeContent) {
     await markDualReadBootstrapRepairRequired(root, state, now);
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
   }
   throwIfOperationCrashInjected(
     DUAL_READ_BOOTSTRAP_OPERATION,
@@ -4050,7 +4054,7 @@ async function publishDualReadBootstrapTarget(
   const verified = await readBootstrapRawFile(targetPath);
   if (verified !== target.targetContent) {
     await markDualReadBootstrapRepairRequired(root, state, now);
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
   }
   const next = updateBootstrapTargetState(state, name, 'published', now);
   return persistDualReadBootstrapState(root, state, next);
@@ -4081,7 +4085,7 @@ async function assertDualReadBootstrapPublishedTargets(
   for (const spec of DUAL_READ_BOOTSTRAP_TARGET_SPECS) {
     const target = findBootstrapTarget(state, spec.name);
     if (snapshot[spec.name] !== target.targetContent) {
-      throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+      throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
     }
   }
   validateDualReadBootstrapSnapshot(snapshot, {
@@ -4112,7 +4116,7 @@ function findBootstrapTarget(
 ): DualReadBootstrapTargetV1 {
   const target = state.targets.find((candidate) => candidate.name === name);
   if (target === undefined) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   return target;
 }
@@ -4127,7 +4131,7 @@ async function writeInitialDualReadBootstrapState(
     if (digestCanonicalJson(existing) === digestCanonicalJson(state)) {
       return existing;
     }
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
   }
   await writeJsonAtomic(target, state);
   return state;
@@ -4143,7 +4147,7 @@ async function persistDualReadBootstrapState(
     current === null ||
     digestCanonicalJson(current) !== digestCanonicalJson(previous)
   ) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_JOURNAL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_JOURNAL_CONFLICT');
   }
   await writeJsonAtomic(dualReadBootstrapStatePath(root), next);
   return next;
@@ -4157,7 +4161,7 @@ async function removeDualReadBootstrapStaging(
   const existing = await lstatOrNullMigration(stagingRoot);
   if (existing === null) return;
   if (existing.isSymbolicLink() || !existing.isDirectory()) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   await rm(stagingRoot, { recursive: true, force: false });
 }
@@ -4188,7 +4192,7 @@ async function writeBootstrapTargetAtomically(
   const current = await readBootstrapRawFile(target);
   if (current === targetContent) return;
   if (current !== beforeContent) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
   }
   const temporary = path.join(
     path.dirname(target),
@@ -4210,7 +4214,7 @@ async function readBootstrapRawFile(target: string): Promise<string | null> {
   const before = await lstatOrNullMigration(target);
   if (before === null) return null;
   if (before.isSymbolicLink() || !before.isFile()) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   const content = await readFile(target, 'utf8');
   const after = await lstatOrNullMigration(target);
@@ -4221,7 +4225,7 @@ async function readBootstrapRawFile(target: string): Promise<string | null> {
     before.dev !== after.dev ||
     before.ino !== after.ino
   ) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_CONFLICT');
   }
   return content;
 }
@@ -4236,22 +4240,22 @@ async function assertBootstrapParentChain(target: string): Promise<void> {
     const entry = await lstatOrNullMigration(current);
     if (entry === null) return;
     if (entry.isSymbolicLink() || !entry.isDirectory()) {
-      throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+      throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
     }
   }
 }
 
 function findProjectRootForBootstrapPath(target: string): string {
-  const marker = `${path.sep}.mancode${path.sep}`;
+  const marker = `${path.sep}.starcode${path.sep}`;
   const index = target.indexOf(marker);
   if (index >= 0) {
     return target.slice(0, index) || path.parse(target).root;
   }
-  const rootMarker = `${path.sep}.mancode`;
+  const rootMarker = `${path.sep}.starcode`;
   if (target.endsWith(rootMarker)) {
     return target.slice(0, -rootMarker.length) || path.parse(target).root;
   }
-  throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+  throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
 }
 
 async function ensureBootstrapDirectory(target: string): Promise<void> {
@@ -4261,10 +4265,10 @@ async function ensureBootstrapDirectory(target: string): Promise<void> {
   await mkdir(root, { recursive: true });
   const entry = await lstatOrNullMigration(root);
   if (entry === null || entry.isSymbolicLink() || !entry.isDirectory()) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
   if (!isWithinRoot(projectRoot, root)) {
-    throw new Error('MANCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
+    throw new Error('STARCODE_MIGRATION_DUAL_READ_SHELL_REPAIR_REQUIRED');
   }
 }
 
@@ -4326,12 +4330,12 @@ async function acquireDualReadBootstrapLock(
       }
       throw new Error(
         status === 'stale_unverified'
-          ? 'MANCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED'
-          : 'MANCODE_MIGRATION_BOOTSTRAP_LOCK_HELD',
+          ? 'STARCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED'
+          : 'STARCODE_MIGRATION_BOOTSTRAP_LOCK_HELD',
       );
     }
   }
-  throw new Error('MANCODE_MIGRATION_BOOTSTRAP_LOCK_HELD');
+  throw new Error('STARCODE_MIGRATION_BOOTSTRAP_LOCK_HELD');
 }
 
 async function inspectDualReadBootstrapLock(
@@ -4376,7 +4380,7 @@ async function reclaimDualReadBootstrapLock(
     await mkdir(guardPath);
   } catch (error) {
     if (isAlreadyExists(error)) {
-      throw new Error('MANCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED');
+      throw new Error('STARCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED');
     }
     throw error;
   }
@@ -4389,7 +4393,7 @@ async function reclaimDualReadBootstrapLock(
     if ((await lstatOrNullMigration(lockPath)) === null) return true;
     const status = await inspectDualReadBootstrapLock(root, lockPath);
     if (status === 'stale_unverified') {
-      throw new Error('MANCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED');
+      throw new Error('STARCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED');
     }
     if (status !== 'reclaimable') return false;
     const stalePath = `${lockPath}.stale.${process.pid}.${Date.now()}`;
@@ -4653,7 +4657,7 @@ function parseScopeStrings(value: unknown, label: string): string[] {
           (segment) => segment === '' || segment === '.' || segment === '..',
         )
     ) {
-      throw new Error('MANCODE_MIGRATION_SCOPE_PATH_UNSAFE');
+      throw new Error('STARCODE_MIGRATION_SCOPE_PATH_UNSAFE');
     }
   }
   return normalized;
@@ -4830,7 +4834,7 @@ function parseTimestamp(value: unknown, label: string): string {
 
 function migrationSeed(sourceSet: LegacyMigrationSourceSet): string {
   return digestCanonicalJson({
-    format: 'mancode-migration-stage-v1',
+    format: 'starcode-migration-stage-v1',
     baseline: sourceSet.baseline,
     inventoryDigest: sourceSet.inventoryDigest,
   });
@@ -4868,7 +4872,7 @@ function sameTaskRefValue(left: TaskRef, right: TaskRef): boolean {
 
 function assertLegacyTaskId(value: string): void {
   if (!isValidWorkflowTaskId(value)) {
-    throw new Error('MANCODE_MIGRATION_LEGACY_TASK_ID_UNSAFE');
+    throw new Error('STARCODE_MIGRATION_LEGACY_TASK_ID_UNSAFE');
   }
 }
 
@@ -4878,7 +4882,7 @@ async function readLegacyText(
 ): Promise<string> {
   const value = await readLegacyTextOrNull(projectRoot, relativePath);
   if (value === null) {
-    throw new Error('MANCODE_MIGRATION_LEGACY_ENTITY_MISSING');
+    throw new Error('STARCODE_MIGRATION_LEGACY_ENTITY_MISSING');
   }
   return value;
 }
@@ -4887,7 +4891,7 @@ async function readLegacyTextOrNull(
   projectRoot: string,
   relativePath: string,
 ): Promise<string | null> {
-  const root = path.join(path.resolve(projectRoot), '.mancode');
+  const root = path.join(path.resolve(projectRoot), '.starcode');
   const segments = safeSegments(relativePath);
   await assertSafeDirectory(root);
   let directory = root;
@@ -4904,7 +4908,7 @@ async function readLegacyTextOrNull(
     throw error;
   }
   if (!before.isFile() || before.isSymbolicLink()) {
-    throw new Error('MANCODE_MIGRATION_LEGACY_PATH_UNSAFE');
+    throw new Error('STARCODE_MIGRATION_LEGACY_PATH_UNSAFE');
   }
   const content = await readFile(target, 'utf8');
   await assertSafeDirectory(directory);
@@ -4915,7 +4919,7 @@ async function readLegacyTextOrNull(
     before.dev !== after.dev ||
     before.ino !== after.ino
   ) {
-    throw new Error('MANCODE_MIGRATION_LEGACY_PATH_UNSAFE');
+    throw new Error('STARCODE_MIGRATION_LEGACY_PATH_UNSAFE');
   }
   return content;
 }
@@ -4927,7 +4931,7 @@ async function assertLegacyTextUnchanged(
 ): Promise<void> {
   const actual = await readLegacyText(projectRoot, relativePath);
   if (actual !== expected) {
-    throw new Error('MANCODE_LEGACY_TREE_CHANGED_DURING_SCAN');
+    throw new Error('STARCODE_LEGACY_TREE_CHANGED_DURING_SCAN');
   }
 }
 
@@ -4944,7 +4948,7 @@ async function readSafeDirectoryOrEmpty(target: string): Promise<string[]> {
 async function assertSafeDirectory(target: string): Promise<void> {
   const stat = await lstat(target);
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
-    throw new Error('MANCODE_MIGRATION_LEGACY_PATH_UNSAFE');
+    throw new Error('STARCODE_MIGRATION_LEGACY_PATH_UNSAFE');
   }
 }
 
@@ -4954,13 +4958,13 @@ function safeSegments(relativePath: string): string[] {
     path.isAbsolute(relativePath) ||
     relativePath.includes('\0')
   ) {
-    throw new Error('MANCODE_MIGRATION_LEGACY_PATH_UNSAFE');
+    throw new Error('STARCODE_MIGRATION_LEGACY_PATH_UNSAFE');
   }
   const segments = relativePath.split(path.sep);
   if (
     segments.some((segment) => !segment || segment === '.' || segment === '..')
   ) {
-    throw new Error('MANCODE_MIGRATION_LEGACY_PATH_UNSAFE');
+    throw new Error('STARCODE_MIGRATION_LEGACY_PATH_UNSAFE');
   }
   return segments;
 }
@@ -4988,7 +4992,10 @@ function digestText(value: string): string {
 }
 
 function errorCode(error: unknown, fallback: string): string {
-  if (error instanceof Error && /^MANCODE_[A-Z0-9_:.-]+$/.test(error.message)) {
+  if (
+    error instanceof Error &&
+    /^STARCODE_[A-Z0-9_:.-]+$/.test(error.message)
+  ) {
     return error.message;
   }
   return fallback;

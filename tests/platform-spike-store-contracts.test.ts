@@ -13,7 +13,14 @@ const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -21,9 +28,11 @@ describe('platform session spike evidence store', () => {
   it.skipIf(process.platform === 'win32')(
     'rejects an evidence directory symlink instead of reading or writing outside the project',
     async () => {
-      const root = await fixtureDirectory('mancode-platform-spike-root-');
-      const outside = await fixtureDirectory('mancode-platform-spike-outside-');
-      const evidenceParent = path.join(root, '.mancode', 'local', 'evidence');
+      const root = await fixtureDirectory('starcode-platform-spike-root-');
+      const outside = await fixtureDirectory(
+        'starcode-platform-spike-outside-',
+      );
+      const evidenceParent = path.join(root, '.starcode', 'local', 'evidence');
       await mkdir(evidenceParent, { recursive: true });
       await symlink(outside, path.join(evidenceParent, 'platform-session'));
       const spike = fixtureSpike();
@@ -33,10 +42,10 @@ describe('platform session spike evidence store', () => {
       );
 
       await expect(readPlatformSessionSpike(root, 'codex')).rejects.toThrow(
-        'MANCODE_ARTIFACT_PATH_UNSAFE',
+        'STARCODE_ARTIFACT_PATH_UNSAFE',
       );
       await expect(writePlatformSessionSpike(root, spike)).rejects.toThrow(
-        'MANCODE_ARTIFACT_PATH_UNSAFE',
+        'STARCODE_ARTIFACT_PATH_UNSAFE',
       );
     },
   );
@@ -61,7 +70,7 @@ function fixtureSpike() {
     hookApproval: 'not_applicable',
     evidence: {
       releaseCandidate: '5c40d6b',
-      mancodeVersion: VERSION,
+      starcodeVersion: VERSION,
       hostVersion: 'fixture-host-1.0.0',
       nodeVersion: process.version,
       runtimePlatform: `${process.platform}-${process.arch}`,

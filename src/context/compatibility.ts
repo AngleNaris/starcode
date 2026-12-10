@@ -41,24 +41,24 @@ export function assertExecutionWriterCapability(
   capabilities: readonly WriterCapability[],
 ): void {
   if (policy === 2 && !capabilities.includes('execution-gates:1')) {
-    throw new CompatibilityGateError('MANCODE_WRITER_CAPABILITY_MISSING', {
+    throw new CompatibilityGateError('STARCODE_WRITER_CAPABILITY_MISSING', {
       missingCapabilities: ['execution-gates:1'],
     });
   }
 }
 
 export type CompatibilityFailureCode =
-  | 'MANCODE_SCHEMA_EPOCH_MISMATCH'
-  | 'MANCODE_READER_VERSION_TOO_OLD'
-  | 'MANCODE_WRITER_VERSION_TOO_OLD'
-  | 'MANCODE_WRITER_CAPABILITY_MISSING'
-  | 'MANCODE_ADAPTER_CONTENT_STALE'
-  | 'MANCODE_ADAPTER_VERSION_MISMATCH'
-  | 'MANCODE_LEGACY_BASELINE_CHANGED'
-  | 'MANCODE_LEGACY_AUTHORITY_PRESENT'
-  | 'MANCODE_V3_WRITE_REQUIRES_ACTIVATION'
-  | 'MANCODE_ACTIVATION_IN_PROGRESS'
-  | 'MANCODE_REPAIR_REQUIRED';
+  | 'STARCODE_SCHEMA_EPOCH_MISMATCH'
+  | 'STARCODE_READER_VERSION_TOO_OLD'
+  | 'STARCODE_WRITER_VERSION_TOO_OLD'
+  | 'STARCODE_WRITER_CAPABILITY_MISSING'
+  | 'STARCODE_ADAPTER_CONTENT_STALE'
+  | 'STARCODE_ADAPTER_VERSION_MISMATCH'
+  | 'STARCODE_LEGACY_BASELINE_CHANGED'
+  | 'STARCODE_LEGACY_AUTHORITY_PRESENT'
+  | 'STARCODE_V3_WRITE_REQUIRES_ACTIVATION'
+  | 'STARCODE_ACTIVATION_IN_PROGRESS'
+  | 'STARCODE_REPAIR_REQUIRED';
 
 export interface CompatibilityGateInput {
   manifest: SchemaManifest;
@@ -98,19 +98,19 @@ export function evaluateCompatibilityGate(
 ): CompatibilityGateResult {
   const failures: CompatibilityFailureCode[] = [];
   if (input.manifest.epoch !== input.expectedSchemaEpoch) {
-    failures.push('MANCODE_SCHEMA_EPOCH_MISMATCH');
+    failures.push('STARCODE_SCHEMA_EPOCH_MISMATCH');
   }
   if (compareSemver(input.readerVersion, input.manifest.minReaderVersion) < 0) {
-    failures.push('MANCODE_READER_VERSION_TOO_OLD');
+    failures.push('STARCODE_READER_VERSION_TOO_OLD');
   }
   if (
     input.operation !== 'read' &&
     compareSemver(input.writerVersion, input.manifest.minWriterVersion) < 0
   ) {
-    failures.push('MANCODE_WRITER_VERSION_TOO_OLD');
+    failures.push('STARCODE_WRITER_VERSION_TOO_OLD');
   }
   if (missingWriterCapabilities(input).length > 0) {
-    failures.push('MANCODE_WRITER_CAPABILITY_MISSING');
+    failures.push('STARCODE_WRITER_CAPABILITY_MISSING');
   }
   const adapterFailure = adapterFailureFor(input);
   if (adapterFailure !== null) {
@@ -121,8 +121,8 @@ export function evaluateCompatibilityGate(
   const stateFailure = stateFailureFor(input);
   if (stateFailure !== null) failures.push(stateFailure);
   const readAllowed =
-    !failures.includes('MANCODE_SCHEMA_EPOCH_MISMATCH') &&
-    !failures.includes('MANCODE_READER_VERSION_TOO_OLD');
+    !failures.includes('STARCODE_SCHEMA_EPOCH_MISMATCH') &&
+    !failures.includes('STARCODE_READER_VERSION_TOO_OLD');
   const writeAllowed = readAllowed && failures.length === 0;
   return { readAllowed, writeAllowed, failures };
 }
@@ -133,7 +133,7 @@ export function assertCompatibilityGate(input: CompatibilityGateInput): void {
     input.operation === 'read' ? result.readAllowed : result.writeAllowed;
   if (!allowed) {
     const code = result.failures[0];
-    if (code === undefined) throw new Error('MANCODE_COMPATIBILITY_BLOCKED');
+    if (code === undefined) throw new Error('STARCODE_COMPATIBILITY_BLOCKED');
     throw new CompatibilityGateError(
       code,
       compatibilityFailureDetails(input, code),
@@ -159,29 +159,31 @@ function baselineFailureFor(
 ): CompatibilityFailureCode | null {
   const { manifest, currentLegacyBaseline, legacyAuthorityPresent } = input;
   if (manifest.activationState === 'initializing') {
-    return legacyAuthorityPresent ? 'MANCODE_LEGACY_AUTHORITY_PRESENT' : null;
+    return legacyAuthorityPresent ? 'STARCODE_LEGACY_AUTHORITY_PRESENT' : null;
   }
   if (
     manifest.activationState === 'dual_read' ||
     manifest.activationState === 'activating'
   ) {
     if (manifest.legacyBaseline === null || currentLegacyBaseline === null) {
-      return 'MANCODE_LEGACY_BASELINE_CHANGED';
+      return 'STARCODE_LEGACY_BASELINE_CHANGED';
     }
     return sameBaseline(manifest.legacyBaseline, currentLegacyBaseline)
       ? null
-      : 'MANCODE_LEGACY_BASELINE_CHANGED';
+      : 'STARCODE_LEGACY_BASELINE_CHANGED';
   }
   if (manifest.activationState === 'v3_active') {
     if (manifest.legacyBaseline === null) {
-      return legacyAuthorityPresent ? 'MANCODE_LEGACY_AUTHORITY_PRESENT' : null;
+      return legacyAuthorityPresent
+        ? 'STARCODE_LEGACY_AUTHORITY_PRESENT'
+        : null;
     }
     if (currentLegacyBaseline === null) {
-      return 'MANCODE_LEGACY_BASELINE_CHANGED';
+      return 'STARCODE_LEGACY_BASELINE_CHANGED';
     }
     return sameBaseline(manifest.legacyBaseline, currentLegacyBaseline)
       ? null
-      : 'MANCODE_LEGACY_BASELINE_CHANGED';
+      : 'STARCODE_LEGACY_BASELINE_CHANGED';
   }
   return null;
 }
@@ -195,23 +197,23 @@ function stateFailureFor(
       return input.operation === 'greenfield_initialize' ||
         input.operation === 'read'
         ? null
-        : 'MANCODE_V3_WRITE_REQUIRES_ACTIVATION';
+        : 'STARCODE_V3_WRITE_REQUIRES_ACTIVATION';
     case 'dual_read':
       return input.operation === 'read' || input.operation === 'migration_stage'
         ? null
-        : 'MANCODE_V3_WRITE_REQUIRES_ACTIVATION';
+        : 'STARCODE_V3_WRITE_REQUIRES_ACTIVATION';
     case 'activating':
       return input.operation === 'activation_repair' ||
         input.operation === 'read'
         ? null
-        : 'MANCODE_ACTIVATION_IN_PROGRESS';
+        : 'STARCODE_ACTIVATION_IN_PROGRESS';
     case 'v3_active':
       return null;
     case 'repair_required':
       return input.operation === 'activation_repair' ||
         input.operation === 'read'
         ? null
-        : 'MANCODE_REPAIR_REQUIRED';
+        : 'STARCODE_REPAIR_REQUIRED';
   }
 }
 
@@ -230,14 +232,14 @@ function adapterFailureFor(
         version === 'unreadable',
     )
   ) {
-    return 'MANCODE_ADAPTER_CONTENT_STALE';
+    return 'STARCODE_ADAPTER_CONTENT_STALE';
   }
   return managedAdapterInventoriesMatch(
     input.manifest.managedAdapters,
     input.adapterVersions,
   )
     ? null
-    : 'MANCODE_ADAPTER_VERSION_MISMATCH';
+    : 'STARCODE_ADAPTER_VERSION_MISMATCH';
 }
 
 function requiredWriterCapabilities(
@@ -291,18 +293,18 @@ function compatibilityFailureDetails(
   code: CompatibilityFailureCode,
 ): Record<string, unknown> {
   switch (code) {
-    case 'MANCODE_WRITER_VERSION_TOO_OLD':
+    case 'STARCODE_WRITER_VERSION_TOO_OLD':
       return {
         observedVersion: input.writerVersion,
         requiredWriter: input.manifest.minWriterVersion,
       };
-    case 'MANCODE_WRITER_CAPABILITY_MISSING':
+    case 'STARCODE_WRITER_CAPABILITY_MISSING':
       return {
         missingCapabilities: missingWriterCapabilities(input),
         declaredCapabilities: [...input.writerCapabilities],
         requiredWriter: input.manifest.minWriterVersion,
       };
-    case 'MANCODE_ADAPTER_CONTENT_STALE': {
+    case 'STARCODE_ADAPTER_CONTENT_STALE': {
       const adapters = Object.fromEntries(
         Object.entries(input.adapterVersions).filter(
           ([, version]) =>
@@ -315,8 +317,8 @@ function compatibilityFailureDetails(
         adapters,
         repair: Object.keys(adapters).map((platform) => ({
           platform,
-          previewCommand: `mancode adapter upgrade --platform ${platform} --dry-run`,
-          confirmCommand: `mancode adapter upgrade --platform ${platform} --confirm --operation-id <operationId> --session <id>`,
+          previewCommand: `starcode adapter upgrade --platform ${platform} --dry-run`,
+          confirmCommand: `starcode adapter upgrade --platform ${platform} --confirm --operation-id <operationId> --session <id>`,
         })),
       };
     }

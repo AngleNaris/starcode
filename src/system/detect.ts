@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 
-/** Optional tools that improve mancode behavior but do not gate init. */
+/** Optional tools that improve starcode behavior but do not gate init. */
 export interface SystemDeps {
   git: boolean;
 }

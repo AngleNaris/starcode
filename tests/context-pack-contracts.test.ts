@@ -89,7 +89,7 @@ describe('Context Pack V2 contract', () => {
           ),
         ],
       }),
-    ).toThrow('MANCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
+    ).toThrow('STARCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
   });
 
   it.each(['inScope', 'implementationScope'])(
@@ -126,7 +126,7 @@ describe('Context Pack V2 contract', () => {
             section('/governance/requirements', value, true),
           ],
         }),
-      ).toThrow('MANCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
+      ).toThrow('STARCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
     },
   );
 
@@ -148,7 +148,7 @@ describe('Context Pack V2 contract', () => {
               technicalDecisions: [
                 {
                   statement:
-                    'Use only node /Users/fixture/code/mancode/dist/cli.js throughout; keep the approved CLI version.',
+                    'Use only node /Users/fixture/code/starcode/dist/cli.js throughout; keep the approved CLI version.',
                 },
               ],
             }
@@ -257,7 +257,7 @@ describe('Context Pack V2 contract', () => {
           ),
         ],
       }),
-    ).toThrow('MANCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
+    ).toThrow('STARCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
   });
 
   it('does not rewrite identifiers or scope-like fields to make a required section pass', () => {
@@ -276,7 +276,7 @@ describe('Context Pack V2 contract', () => {
           ),
         ],
       }),
-    ).toThrow('MANCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
+    ).toThrow('STARCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
   });
 
   it.each([
@@ -303,7 +303,7 @@ describe('Context Pack V2 contract', () => {
             ),
           ],
         }),
-      ).toThrow('MANCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
+      ).toThrow('STARCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
     },
   );
 
@@ -374,13 +374,13 @@ describe('Context Pack V2 contract', () => {
             ),
           ],
         }),
-      ).toThrow('MANCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
+      ).toThrow('STARCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED');
     },
   );
 
   it('keeps the public context read and its original ledger bytes separate from the redacted view', async () => {
     const root = await mkdtemp(
-      path.join(os.tmpdir(), 'mancode-context-paths-'),
+      path.join(os.tmpdir(), 'starcode-context-paths-'),
     );
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
@@ -394,7 +394,7 @@ describe('Context Pack V2 contract', () => {
       const created = await createV3Workflow({
         projectRoot: root,
         task: 'Read local tooling references safely',
-        workflowMode: 'man',
+        workflowMode: 'star',
         sessionId: session.sessionId,
         client: 'vitest',
       });
@@ -413,7 +413,7 @@ describe('Context Pack V2 contract', () => {
             displayId: 'TD-1',
             legacyId: null,
             statement:
-              'Use only node /Users/fixture/code/mancode/dist/cli.js throughout.',
+              'Use only node /Users/fixture/code/starcode/dist/cli.js throughout.',
           },
         ],
         blockingUnknowns: [
@@ -436,7 +436,7 @@ describe('Context Pack V2 contract', () => {
       });
       const taskRoot = path.join(
         root,
-        '.mancode/local/workflows',
+        '.starcode/local/workflows',
         created.taskRef.taskId,
       );
       const paths = [
@@ -492,7 +492,12 @@ describe('Context Pack V2 contract', () => {
       ).toEqual(before);
     } finally {
       log.mockRestore();
-      await rm(root, { recursive: true, force: true });
+      await rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 
@@ -576,7 +581,7 @@ describe('Context Pack V2 contract', () => {
         purpose: 'orient',
         sections: [...requiredSections(), section('/actor', { id: 'actor-1' })],
       }),
-    ).toThrow('MANCODE_CONTEXT_LEVEL_EXCLUDED');
+    ).toThrow('STARCODE_CONTEXT_LEVEL_EXCLUDED');
 
     const pack = buildContextPack(buildInput(10_000));
     const tampered = {
@@ -598,7 +603,7 @@ describe('Context Pack V2 contract', () => {
           section('/project', { id: 'project' }),
         ],
       }),
-    ).toThrow('MANCODE_CONTEXT_FULL_ARTIFACTS_ON_DEMAND');
+    ).toThrow('STARCODE_CONTEXT_FULL_ARTIFACTS_ON_DEMAND');
 
     const full = buildContextPack({
       ...buildInput(10_000),

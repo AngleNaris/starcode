@@ -24,7 +24,7 @@ describe('quarantine and promotion contract', () => {
         { namespace: 'shared', taskId: SHARED_TASK_ID },
         OPERATION_ID,
       ),
-    ).toThrow('MANCODE_QUARANTINE_STAGE_INVALID');
+    ).toThrow('STARCODE_QUARANTINE_STAGE_INVALID');
 
     const scanned = scanQuarantineCandidate(validateQuarantinePaths(staged), [
       'safe, reviewed content',
@@ -56,7 +56,7 @@ describe('quarantine and promotion contract', () => {
     expect(blocked.stage).toBe('privacy_blocked');
     expect(JSON.stringify(blocked)).not.toContain('super-secret');
     expect(() => previewQuarantineCandidate(blocked)).toThrow(
-      'MANCODE_PRIVACY_BLOCKED',
+      'STARCODE_PRIVACY_BLOCKED',
     );
     expect(() =>
       createQuarantineCandidate({
@@ -70,7 +70,7 @@ describe('quarantine and promotion contract', () => {
           },
         ],
       }),
-    ).toThrow('MANCODE_RAW_ARTIFACT_CANNOT_BE_PROMOTED');
+    ).toThrow('STARCODE_RAW_ARTIFACT_CANNOT_BE_PROMOTED');
   });
 
   it('rejects direct shared candidates and unsafe artifact paths', () => {
@@ -79,7 +79,7 @@ describe('quarantine and promotion contract', () => {
         ...candidateInput(),
         candidateTaskRef: { namespace: 'shared', taskId: SHARED_TASK_ID },
       }),
-    ).toThrow('MANCODE_QUARANTINE_CANDIDATE_MUST_BE_LOCAL');
+    ).toThrow('STARCODE_QUARANTINE_CANDIDATE_MUST_BE_LOCAL');
     expect(() =>
       createQuarantineCandidate({
         ...candidateInput(),
@@ -92,7 +92,7 @@ describe('quarantine and promotion contract', () => {
           },
         ],
       }),
-    ).toThrow('MANCODE_ARTIFACT_PATH_UNSAFE');
+    ).toThrow('STARCODE_ARTIFACT_PATH_UNSAFE');
   });
 });
 

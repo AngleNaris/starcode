@@ -4,11 +4,14 @@ import {spawn,spawnSync} from 'node:child_process';
 import {mkdir,readFile,realpath,writeFile,rm} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {build} from 'esbuild';
 import {Entry} from '@napi-rs/keyring';
 import {verifyHostEvidence} from './secrets-host-evidence.mjs';
 const base=process.argv[2];
 if(!base||!path.isAbsolute(base))throw new Error('Pass the authorized absolute test directory');
+const fixturePath=process.env.STARCODE_TICKET_FIXTURE;
+if(!fixturePath||!path.isAbsolute(fixturePath))throw new Error('Set STARCODE_TICKET_FIXTURE to the absolute path of the authorized synthetic Ticket API fixture module');
 await mkdir(base,{recursive:true});
 const root=process.cwd(),project=path.join(base,'project'),home=path.join(base,'home'),pkg=path.join(base,'ticket-executor');
 for(const dir of [project,home,pkg])await mkdir(dir,{recursive:true,mode:0o700});
@@ -16,10 +19,10 @@ const cli=path.join(root,'dist/cli.js');
 const node=await realpath(process.execPath);
 const initialized=spawnSync(node,[cli,'init','--empty','--yes','--platform','codex'],{cwd:project,encoding:'utf8',env:process.env});
 assert.equal(initialized.status,0,initialized.stderr);
-const source=path.join(root,'.mancode/local/drafts/secrets-spike-api.mjs');
+const source=path.join(root,'.starcode/local/drafts/secrets-spike-api.mjs');
 await build({stdin:{contents:`export {Vault,vaultContext} from './src/secrets/vault.ts';export {prepareAction,installAction,parseAction} from './src/secrets/actions.ts';`,resolveDir:root},outfile:source,bundle:true,platform:'node',format:'esm',packages:'external'});
 const {Vault,vaultContext,prepareAction,installAction,parseAction}=await import(source);
-const fixture=await import('/Users/whitelonng/code/mancode测试/fixture/src/app.mjs');
+const fixture=await import(pathToFileURL(fixturePath).href);
 let requests=0,authorized=0;
 const app=fixture.createApp({logger:{error(){}}});
 const server=createServer((req,res)=>{requests++;if(req.headers.authorization==='Bearer fixture-a')authorized++;return app(req,res);});
@@ -61,9 +64,9 @@ try {
  }
  evidence.requests=requests;evidence.authorized=authorized;
  // S20: same-user access is deliberately not claimed to be isolated.
- const vault=JSON.parse(await readFile(path.join(context.directory,'vault.json'),'utf8'));const key=new Entry('mancode.secrets.v1',vault.keyId).getSecret();evidence.sameUserKeyAccessBoundary=key!==null;if(key)key.fill(0);
+ const vault=JSON.parse(await readFile(path.join(context.directory,'vault.json'),'utf8'));const key=new Entry('starcode.secrets.v1',vault.keyId).getSecret();evidence.sameUserKeyAccessBoundary=key!==null;if(key)key.fill(0);
  // Actual missing-Keychain-key failure: no fallback and no additional business request.
- new Entry('mancode.secrets.v1',vault.keyId).deleteCredential();testKeyRemoved=true;
+ new Entry('starcode.secrets.v1',vault.keyId).deleteCredential();testKeyRemoved=true;
  const beforeMissing=requests;const missing=await runHost('/bin/sh',['-c',command]);
  const rejected=JSON.parse(missing.output);assert.equal(missing.exit,5);assert.equal(rejected.code,'KEYSTORE_UNAVAILABLE');assert.equal(requests,beforeMissing);
  evidence.missingKey={exit:missing.exit,code:rejected.code,additionalRequests:requests-beforeMissing};
@@ -75,5 +78,5 @@ try {
   assert.equal(new Set([evidence.direct.receipt,...evidence.hosts.flatMap(host=>host.auditEvents)].map(receipt=>receipt.runId)).size,3,'Every invocation must have a distinct runner receipt');
  }
 } finally {
- try{const vault=JSON.parse(await readFile(path.join(context.directory,'vault.json'),'utf8'));if(!testKeyRemoved)new Entry('mancode.secrets.v1',vault.keyId).deleteCredential();await rm(context.directory,{recursive:true,force:true});}finally{await new Promise(resolve=>server.close(resolve));}
+ try{const vault=JSON.parse(await readFile(path.join(context.directory,'vault.json'),'utf8'));if(!testKeyRemoved)new Entry('starcode.secrets.v1',vault.keyId).deleteCredential();await rm(context.directory,{recursive:true,force:true});}finally{await new Promise(resolve=>server.close(resolve));}
 }

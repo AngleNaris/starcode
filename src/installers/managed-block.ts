@@ -1,10 +1,10 @@
-export const DEFAULT_MANCODE_START_MARKER = '<!-- mancode:start -->';
-export const DEFAULT_MANCODE_END_MARKER = '<!-- mancode:end -->';
+export const DEFAULT_STARCODE_START_MARKER = '<!-- starcode:start -->';
+export const DEFAULT_STARCODE_END_MARKER = '<!-- starcode:end -->';
 
 export function removeManagedBlock(
   existing: string,
-  startMarker = DEFAULT_MANCODE_START_MARKER,
-  endMarker = DEFAULT_MANCODE_END_MARKER,
+  startMarker = DEFAULT_STARCODE_START_MARKER,
+  endMarker = DEFAULT_STARCODE_END_MARKER,
 ): string {
   const start = findMarkerLine(existing, startMarker);
   const end = findMarkerLine(existing, endMarker);
@@ -21,8 +21,8 @@ export function removeManagedBlock(
 
 export function hasManagedBlock(
   existing: string,
-  startMarker = DEFAULT_MANCODE_START_MARKER,
-  endMarker = DEFAULT_MANCODE_END_MARKER,
+  startMarker = DEFAULT_STARCODE_START_MARKER,
+  endMarker = DEFAULT_STARCODE_END_MARKER,
 ): boolean {
   const start = findMarkerLine(existing, startMarker);
   const end = findMarkerLine(existing, endMarker);
@@ -32,8 +32,8 @@ export function hasManagedBlock(
 /** Returns the exact managed block bytes-as-text, including both markers. */
 export function extractManagedBlock(
   existing: string,
-  startMarker = DEFAULT_MANCODE_START_MARKER,
-  endMarker = DEFAULT_MANCODE_END_MARKER,
+  startMarker = DEFAULT_STARCODE_START_MARKER,
+  endMarker = DEFAULT_STARCODE_END_MARKER,
 ): string | null {
   const starts = findMarkerLines(existing, startMarker);
   const ends = findMarkerLines(existing, endMarker);
@@ -57,8 +57,8 @@ function cleanUpOrphanedNewlines(content: string): string {
 export function replaceManagedBlock(
   existing: string,
   block: string,
-  startMarker = DEFAULT_MANCODE_START_MARKER,
-  endMarker = DEFAULT_MANCODE_END_MARKER,
+  startMarker = DEFAULT_STARCODE_START_MARKER,
+  endMarker = DEFAULT_STARCODE_END_MARKER,
 ): string {
   const normalizedBlock = normalizeManagedBlock(block, startMarker, endMarker);
   const start = findMarkerLine(existing, startMarker);

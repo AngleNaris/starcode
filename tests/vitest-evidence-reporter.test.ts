@@ -6,13 +6,13 @@ import Reporter from '../src/system/vitest-evidence-reporter.js';
 afterEach(() => vi.unstubAllEnvs());
 
 it('preserves collection/unhandled failures and exclusively binds the report to an execution', async () => {
-  const base = process.env.MANCODE_TEST_ROOT ?? tmpdir();
+  const base = process.env.STARCODE_TEST_ROOT ?? tmpdir();
   await mkdir(base, { recursive: true });
   const root = await mkdtemp(path.join(base, 'vitest-reporter-'));
   const output = path.join(root, 'report.json');
-  vi.stubEnv('MANCODE_VITEST_REPORT', output);
-  vi.stubEnv('MANCODE_EXECUTION_RUN_ID', 'run');
-  vi.stubEnv('MANCODE_EXECUTOR_ID', 'executor');
+  vi.stubEnv('STARCODE_VITEST_REPORT', output);
+  vi.stubEnv('STARCODE_EXECUTION_RUN_ID', 'run');
+  vi.stubEnv('STARCODE_EXECUTOR_ID', 'executor');
   const reporter = new Reporter();
   await reporter.onTestRunEnd([], [new Error('unhandled')], 'failed');
   expect(JSON.parse(await readFile(output, 'utf8'))).toMatchObject({
@@ -25,9 +25,9 @@ it('preserves collection/unhandled failures and exclusively binds the report to 
   await expect(reporter.onTestRunEnd([], [], 'passed')).rejects.toMatchObject({
     code: 'EEXIST',
   });
-  vi.stubEnv('MANCODE_VITEST_REPORT', '');
+  vi.stubEnv('STARCODE_VITEST_REPORT', '');
   await expect(reporter.onTestRunEnd([], [], 'passed')).rejects.toThrow(
-    'MANCODE_VITEST_REPORT_BINDING_REQUIRED',
+    'STARCODE_VITEST_REPORT_BINDING_REQUIRED',
   );
 });
 
@@ -37,10 +37,10 @@ it('rejects actual and symlinked test modules outside the executor project root'
   await mkdir(project);
   const outside = path.join(root, 'outside.test.ts');
   await writeFile(outside, '');
-  vi.stubEnv('MANCODE_VITEST_REPORT', path.join(root, 'report.json'));
-  vi.stubEnv('MANCODE_EXECUTION_RUN_ID', 'run');
-  vi.stubEnv('MANCODE_EXECUTOR_ID', 'executor');
-  vi.stubEnv('MANCODE_VITEST_PROJECT_ROOT', project);
+  vi.stubEnv('STARCODE_VITEST_REPORT', path.join(root, 'report.json'));
+  vi.stubEnv('STARCODE_EXECUTION_RUN_ID', 'run');
+  vi.stubEnv('STARCODE_EXECUTOR_ID', 'executor');
+  vi.stubEnv('STARCODE_VITEST_PROJECT_ROOT', project);
   const reporter = new Reporter();
   await expect(
     reporter.onTestRunEnd([{ moduleId: outside }] as never, [], 'failed'),

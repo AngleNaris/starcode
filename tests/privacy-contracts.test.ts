@@ -28,7 +28,7 @@ describe('shared privacy contract', () => {
       assertSharedTextSafe(redacted.text, 'redacted summary'),
     ).not.toThrow();
     expect(() => assertSharedTextSafe(raw, 'raw summary')).toThrow(
-      'MANCODE_PRIVACY_BLOCKED',
+      'STARCODE_PRIVACY_BLOCKED',
     );
   });
 
@@ -45,7 +45,7 @@ describe('shared privacy contract', () => {
       'reports//secret.md',
     ]) {
       expect(() => assertSafeSharedRelativePath(unsafe)).toThrow(
-        'MANCODE_ARTIFACT_PATH_UNSAFE',
+        'STARCODE_ARTIFACT_PATH_UNSAFE',
       );
     }
   });

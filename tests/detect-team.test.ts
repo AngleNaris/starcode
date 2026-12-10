@@ -38,11 +38,16 @@ describe('detectTeamStatus', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-team-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-team-'));
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('returns solo defaults when directory is not a git repo', async () => {

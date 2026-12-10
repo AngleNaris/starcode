@@ -136,7 +136,7 @@ function aggregate(): TaskAggregateInput {
 function requirementsLedger(): RequirementsLedgerV1 {
   const draft: RequirementsLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     revision: 2,
     status: 'confirmed',
@@ -202,7 +202,7 @@ function requirementsLedger(): RequirementsLedgerV1 {
 function reviewLedger(requirementsDigest: string): ReviewLedgerV1 {
   const draft: ReviewLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     revision: 1,
     status: 'passed',
@@ -235,7 +235,7 @@ function reviewLedger(requirementsDigest: string): ReviewLedgerV1 {
 function verificationLedger(requirementsDigest: string): VerificationLedgerV1 {
   const draft: VerificationLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     revision: 1,
     status: 'passed',
@@ -288,7 +288,7 @@ function metadata(
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     displaySlug: 'login-rate-limit',
     task: 'Add login rate limits.',
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     visibility: 'shared',
     coordination: 'team',
     status: 'in_progress',

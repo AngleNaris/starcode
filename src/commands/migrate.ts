@@ -39,7 +39,7 @@ export interface MigrateResolveOptions {
   json?: boolean;
 }
 
-/** Implements `mancode migrate context --dry-run|--stage|--status|--activate`. */
+/** Implements `starcode migrate context --dry-run|--stage|--status|--activate`. */
 export async function migrateContext(
   rootDir: string,
   options: MigrateContextOptions,
@@ -54,7 +54,7 @@ export async function migrateContext(
   if (selected !== 1) {
     return printError(
       options.json,
-      'MANCODE_MIGRATION_ARGUMENT_INVALID',
+      'STARCODE_MIGRATION_ARGUMENT_INVALID',
       'Choose exactly one migration operation.',
       EXIT_INVALID_ARG,
     );
@@ -62,7 +62,7 @@ export async function migrateContext(
   if (options.platform !== undefined && !options.dryRun && !options.stage) {
     return printError(
       options.json,
-      'MANCODE_MIGRATION_ARGUMENT_INVALID',
+      'STARCODE_MIGRATION_ARGUMENT_INVALID',
       '--platform is only supported with --dry-run or --stage.',
       EXIT_INVALID_ARG,
     );
@@ -76,7 +76,7 @@ export async function migrateContext(
   if (platforms === null) {
     return printError(
       options.json,
-      'MANCODE_MIGRATION_ARGUMENT_INVALID',
+      'STARCODE_MIGRATION_ARGUMENT_INVALID',
       'Unsupported platform selection. Use supported names, all, or none.',
       EXIT_INVALID_ARG,
     );
@@ -115,7 +115,7 @@ export async function migrateContext(
       });
     }
     if (options.session === undefined) {
-      throw new Error('MANCODE_SESSION_REQUIRED');
+      throw new Error('STARCODE_SESSION_REQUIRED');
     }
     assertUlid(options.session, 'migration activation session');
     if (options.rollback !== undefined) {
@@ -152,7 +152,7 @@ export async function migrateContext(
   }
 }
 
-/** Implements `mancode migrate context resolve <legacyTaskId> ...`. */
+/** Implements `starcode migrate context resolve <legacyTaskId> ...`. */
 export async function migrateContextResolve(
   rootDir: string,
   legacyTaskId: string,
@@ -198,10 +198,11 @@ async function selectStageId(
     (stage) => stage.state === 'staged',
   );
   if (mutable.length === 0)
-    throw new Error('MANCODE_MIGRATION_STAGE_NOT_FOUND');
-  if (mutable.length > 1) throw new Error('MANCODE_MIGRATION_STAGE_AMBIGUOUS');
+    throw new Error('STARCODE_MIGRATION_STAGE_NOT_FOUND');
+  if (mutable.length > 1) throw new Error('STARCODE_MIGRATION_STAGE_AMBIGUOUS');
   const stage = mutable[0];
-  if (stage === undefined) throw new Error('MANCODE_MIGRATION_STAGE_NOT_FOUND');
+  if (stage === undefined)
+    throw new Error('STARCODE_MIGRATION_STAGE_NOT_FOUND');
   return stage.stageId;
 }
 
@@ -211,7 +212,7 @@ function parseRevision(value: string | undefined): number {
     !/^[1-9][0-9]*$/.test(value) ||
     !Number.isSafeInteger(Number(value))
   ) {
-    throw new Error('MANCODE_MIGRATION_STAGE_REVISION_INVALID');
+    throw new Error('STARCODE_MIGRATION_STAGE_REVISION_INVALID');
   }
   return Number(value);
 }
@@ -226,7 +227,7 @@ async function readScopeFile(
   file: string,
 ): Promise<MigrationScopeResolutionV1> {
   if (!file.trim() || file.includes('\0')) {
-    throw new Error('MANCODE_MIGRATION_SCOPE_FILE_INVALID');
+    throw new Error('STARCODE_MIGRATION_SCOPE_FILE_INVALID');
   }
   const resolved = path.resolve(rootDir, file);
   const relative = path.relative(path.resolve(rootDir), resolved);
@@ -235,7 +236,7 @@ async function readScopeFile(
     relative.startsWith(`..${path.sep}`) ||
     path.isAbsolute(relative)
   ) {
-    throw new Error('MANCODE_MIGRATION_SCOPE_FILE_INVALID');
+    throw new Error('STARCODE_MIGRATION_SCOPE_FILE_INVALID');
   }
   try {
     return JSON.parse(
@@ -243,7 +244,7 @@ async function readScopeFile(
     ) as MigrationScopeResolutionV1;
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_MIGRATION_SCOPE_FILE_INVALID');
+      throw new Error('STARCODE_MIGRATION_SCOPE_FILE_INVALID');
     }
     throw error;
   }
@@ -275,8 +276,8 @@ function printError(
 }
 
 function errorCode(error: unknown): string {
-  if (error instanceof Error && error.message.startsWith('MANCODE_')) {
-    return error.message.split(':', 1)[0] ?? 'MANCODE_MIGRATION_FAILED';
+  if (error instanceof Error && error.message.startsWith('STARCODE_')) {
+    return error.message.split(':', 1)[0] ?? 'STARCODE_MIGRATION_FAILED';
   }
-  return 'MANCODE_MIGRATION_FAILED';
+  return 'STARCODE_MIGRATION_FAILED';
 }

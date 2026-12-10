@@ -1,19 +1,19 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { installMancodeCore, readTextIfExists } from './common.js';
+import { installStarcodeCore, readTextIfExists } from './common.js';
 import { replaceManagedBlock } from './managed-block.js';
 import { installKimiSkills } from './mode-skills.js';
 import type { InstallAdapterOptions } from './registry.js';
 import { generateSharedContent } from './shared-content.js';
 
-export const KIMI_MANCODE_START_MARKER = '<!-- mancode:kimi-code:start -->';
-export const KIMI_MANCODE_END_MARKER = '<!-- mancode:kimi-code:end -->';
+export const KIMI_STARCODE_START_MARKER = '<!-- starcode:kimi-code:start -->';
+export const KIMI_STARCODE_END_MARKER = '<!-- starcode:kimi-code:end -->';
 
 export async function installKimiCode(
   projectRoot: string,
   options: InstallAdapterOptions,
 ): Promise<void> {
-  await installMancodeCore(projectRoot);
+  await installStarcodeCore(projectRoot);
 
   const agentsPath = path.join(projectRoot, 'AGENTS.md');
   const existing = await readTextIfExists(agentsPath);
@@ -33,13 +33,13 @@ export async function installKimiCode(
   });
 
   const block = [
-    KIMI_MANCODE_START_MARKER,
-    '<!-- Managed by mancode. Do not edit this block manually. -->',
+    KIMI_STARCODE_START_MARKER,
+    '<!-- Managed by starcode. Do not edit this block manually. -->',
     '',
-    '# mancode Configuration',
+    '# starcode Configuration',
     '',
     sharedContent.trim(),
-    KIMI_MANCODE_END_MARKER,
+    KIMI_STARCODE_END_MARKER,
   ].join('\n');
 
   await writeFile(
@@ -47,8 +47,8 @@ export async function installKimiCode(
     replaceManagedBlock(
       existing,
       block,
-      KIMI_MANCODE_START_MARKER,
-      KIMI_MANCODE_END_MARKER,
+      KIMI_STARCODE_START_MARKER,
+      KIMI_STARCODE_END_MARKER,
     ),
     'utf-8',
   );

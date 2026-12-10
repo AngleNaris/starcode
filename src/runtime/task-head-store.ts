@@ -36,7 +36,7 @@ export async function createTaskHeadFence(
     ) {
       return existing;
     }
-    throw new Error('MANCODE_TASK_HEAD_FENCE_CONFLICT');
+    throw new Error('STARCODE_TASK_HEAD_FENCE_CONFLICT');
   }
 }
 
@@ -78,13 +78,13 @@ export async function readTaskHeadFence(
       parsed.taskRef.namespace !== parsedTaskRef.namespace ||
       parsed.taskRef.taskId !== parsedTaskRef.taskId
     ) {
-      throw new Error('MANCODE_TASK_HEAD_FENCE_CORRUPT');
+      throw new Error('STARCODE_TASK_HEAD_FENCE_CORRUPT');
     }
     return parsed;
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_TASK_HEAD_FENCE_CORRUPT');
+      throw new Error('STARCODE_TASK_HEAD_FENCE_CORRUPT');
     }
     throw error;
   }

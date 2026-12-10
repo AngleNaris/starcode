@@ -36,7 +36,7 @@ describe('common-dir workspace and checkout bindings', () => {
           projectPathFromWorktreeRoot: 'packages/other',
         }),
       ),
-    ).toThrow('MANCODE_WORKSPACE_BINDING_MISMATCH');
+    ).toThrow('STARCODE_WORKSPACE_BINDING_MISMATCH');
     expect(() =>
       parseWorkspaceBinding({
         ...rawWorkspaceBinding(config),

@@ -10,35 +10,35 @@ import path from 'node:path';
 import { ALL_AGENTS, renderAgent } from '../templates/agents/index.js';
 import { SOLO_SKILL } from '../templates/inline.js';
 import { MVP2_SKILLS, renderSkill } from '../templates/skills/index.js';
-import { installMancodeCore } from './common.js';
+import { installStarcodeCore } from './common.js';
 
 export const CLAUDE_SKILL_MANAGED_MARKER =
-  '<!-- Managed by mancode:claude-skill. Do not edit this marker. -->';
+  '<!-- Managed by starcode:claude-skill. Do not edit this marker. -->';
 export const CLAUDE_AGENT_MANAGED_MARKER =
-  '<!-- Managed by mancode:claude-agent. Do not edit this marker. -->';
+  '<!-- Managed by starcode:claude-agent. Do not edit this marker. -->';
 
-export const MANCODE_HOOK_COMMANDS = [
-  'node ".mancode/hooks/session-start.mjs"',
-  'node ".mancode/hooks/user-prompt-submit.mjs"',
+export const STARCODE_HOOK_COMMANDS = [
+  'node ".starcode/hooks/session-start.mjs"',
+  'node ".starcode/hooks/user-prompt-submit.mjs"',
 ] as const;
 
-const LEGACY_MANCODE_HOOK_COMMANDS = [
-  'bash .mancode/hooks/session-start.sh',
-  'bash .mancode/hooks/user-prompt-submit.sh',
+const LEGACY_STARCODE_HOOK_COMMANDS = [
+  'bash .starcode/hooks/session-start.sh',
+  'bash .starcode/hooks/user-prompt-submit.sh',
 ] as const;
 
-export function isGeneratedMancodeHookCommand(command: string): boolean {
+export function isGeneratedStarcodeHookCommand(command: string): boolean {
   const normalized = command.trim();
-  return [...MANCODE_HOOK_COMMANDS, ...LEGACY_MANCODE_HOOK_COMMANDS].some(
+  return [...STARCODE_HOOK_COMMANDS, ...LEGACY_STARCODE_HOOK_COMMANDS].some(
     (item) => item === normalized,
   );
 }
 
 export const LEGACY_CLAUDE_SKILL_SETTINGS: Readonly<Record<string, string>> = {
-  solo: '.claude/skills/mancode-solo.md',
-  man8: '.claude/skills/mancode-man8.md',
-  man: '.claude/skills/mancode-man.md',
-  mansolo: '.claude/skills/mancode-mansolo.md',
+  solo: '.claude/skills/starcode-solo.md',
+  man8: '.claude/skills/starcode-man8.md',
+  star: '.claude/skills/starcode-star.md',
+  starsolo: '.claude/skills/starcode-starsolo.md',
 };
 
 const LEGACY_MVP2_SKILL_NAMES = ['mamba', 'man8'] as const;
@@ -47,7 +47,7 @@ const LEGACY_MVP2_SKILL_NAMES = ['mamba', 'man8'] as const;
  * Claude Code 平台安装器。
  *
  * 职责见 docs/platform-adapters.md：
- * 1. 创建/修复平台无关的 .mancode/ 文件（通过 installMancodeCore）
+ * 1. 创建/修复平台无关的 .starcode/ 文件（通过 installStarcodeCore）
  * 2. 创建 .claude/settings.json（幂等合并，不覆盖用户已有配置）
  * 3. 创建 .claude/skills/<name>/SKILL.md
  *
@@ -75,7 +75,7 @@ export async function installClaudeCode(
   const force = options.force ?? false;
   await validateClaudeWriteTargets(claudeDir, options.minimal ?? false, force);
 
-  await installMancodeCore(projectRoot);
+  await installStarcodeCore(projectRoot);
 
   // 1. 创建 .claude/skills/ 并写入 solo skill + MVP-2 skills
   await mkdir(path.join(claudeDir, 'skills'), { recursive: true });
@@ -138,7 +138,7 @@ async function assertWritableClaudeSkill(
 }
 
 async function removeLegacyHookFiles(projectRoot: string): Promise<void> {
-  const hooksDir = path.join(projectRoot, '.mancode', 'hooks');
+  const hooksDir = path.join(projectRoot, '.starcode', 'hooks');
   await Promise.all([
     rm(path.join(hooksDir, 'session-start.sh'), { force: true }),
     rm(path.join(hooksDir, 'user-prompt-submit.sh'), { force: true }),
@@ -154,19 +154,19 @@ async function installSoloSkill(
     {
       name: 'solo',
       description:
-        'Default mancode solo-mode guidance for small, focused tasks.',
+        'Default starcode solo-mode guidance for small, focused tasks.',
       body: SOLO_SKILL,
     },
     force,
   );
-  await removeLegacyFlatSkill(skillsDir, 'mancode-solo', 'solo');
+  await removeLegacyFlatSkill(skillsDir, 'starcode-solo', 'solo');
 }
 
 /**
- * 写入 mode skill 目录（/man /manba /mansolo，见 docs/workflows.md）。
+ * 写入 mode skill 目录（/star /starba /starsolo，见 docs/workflows.md）。
  *
  * 目录：.claude/skills/<name>/SKILL.md（Claude Code 通过目录名识别命令）。
- * `--force` 重装时只覆盖可识别的 mancode 生成文件。
+ * `--force` 重装时只覆盖可识别的 starcode 生成文件。
  * auto-repair（force=false）时只写入缺失的 skill，不覆盖用户自定义。
  */
 async function installMvp2Skills(
@@ -175,7 +175,11 @@ async function installMvp2Skills(
 ): Promise<void> {
   for (const skill of MVP2_SKILLS) {
     await installProjectSkill(skillsDir, skill, force);
-    await removeLegacyFlatSkill(skillsDir, `mancode-${skill.name}`, skill.name);
+    await removeLegacyFlatSkill(
+      skillsDir,
+      `starcode-${skill.name}`,
+      skill.name,
+    );
   }
   await removeManagedLegacyMvp2Skills(skillsDir);
 }
@@ -183,14 +187,18 @@ async function installMvp2Skills(
 async function removeManagedLegacyMvp2Skills(skillsDir: string): Promise<void> {
   for (const modeName of LEGACY_MVP2_SKILL_NAMES) {
     await removeGeneratedSkillDir(skillsDir, modeName);
-    await removeLegacyFlatSkill(skillsDir, `mancode-${modeName}`, modeName);
+    await removeLegacyFlatSkill(skillsDir, `starcode-${modeName}`, modeName);
   }
 }
 
 async function uninstallMvp2Skills(skillsDir: string): Promise<void> {
   for (const skill of MVP2_SKILLS) {
     await removeGeneratedSkillDir(skillsDir, skill.name);
-    await removeLegacyFlatSkill(skillsDir, `mancode-${skill.name}`, skill.name);
+    await removeLegacyFlatSkill(
+      skillsDir,
+      `starcode-${skill.name}`,
+      skill.name,
+    );
   }
   await removeManagedLegacyMvp2Skills(skillsDir);
 }
@@ -239,7 +247,7 @@ async function removeLegacyFlatSkill(
  * 写入教练组 agent 文件（MVP-2）。
  *
  * 每个 agent 渲染为 .claude/agents/<name>.md（YAML frontmatter + body）。
- * `--force` 重装时直接覆盖（内容随 mancode 版本演进）。
+ * `--force` 重装时直接覆盖（内容随 starcode 版本演进）。
  * auto-repair（force=false）时只写入缺失的 agent，不覆盖用户自定义。
  */
 async function installAgents(agentsDir: string, force: boolean): Promise<void> {
@@ -295,7 +303,7 @@ export async function removeClaudeGeneratedContent(
     ...MVP2_SKILLS.map((skill) => skill.name),
   ]) {
     await removeGeneratedSkillDir(skillsDir, modeName);
-    await removeLegacyFlatSkill(skillsDir, `mancode-${modeName}`, modeName);
+    await removeLegacyFlatSkill(skillsDir, `starcode-${modeName}`, modeName);
   }
   await uninstallAgents(path.join(claudeDir, 'agents'));
 }
@@ -320,17 +328,17 @@ export function isGeneratedClaudeSkill(
   if (!content.includes(`name: ${modeName}`)) return false;
   const heading =
     modeName === 'solo'
-      ? '# mancode · solo mode'
+      ? '# starcode · solo mode'
       : modeName === 'man8'
-        ? '# mancode · /man8 (4 AM Warmup)'
-        : `# mancode · /${modeName}`;
+        ? '# starcode · /man8 (4 AM Warmup)'
+        : `# starcode · /${modeName}`;
   return content.includes(heading);
 }
 
 export function isGeneratedClaudeAgent(content: string, name: string): boolean {
   return (
     content.includes(CLAUDE_AGENT_MANAGED_MARKER) ||
-    (content.includes(`name: ${name}`) && content.includes('mancode 教练组'))
+    (content.includes(`name: ${name}`) && content.includes('starcode 教练组'))
   );
 }
 
@@ -391,8 +399,8 @@ interface ClaudeSettings {
  *
  * 幂等策略：
  * - 兼容旧版数组 hook item、错误对象 map、官方 matcher group 数组
- * - 过滤 mancode 生成的 hook（只匹配已知的精确命令）
- * - 追加新的 mancode matcher group
+ * - 过滤 starcode 生成的 hook（只匹配已知的精确命令）
+ * - 追加新的 starcode matcher group
  * - 不覆盖用户已有 matcher groups
  */
 async function readClaudeSettings(claudeDir: string): Promise<ClaudeSettings> {
@@ -421,21 +429,21 @@ async function updateClaudeSettings(
 
   settings.hooks.SessionStart = [
     ...normalizeHookGroups(settings.hooks.SessionStart),
-    createCommandGroup(MANCODE_HOOK_COMMANDS[0]),
+    createCommandGroup(STARCODE_HOOK_COMMANDS[0]),
   ];
   settings.hooks.UserPromptSubmit = [
     ...normalizeHookGroups(settings.hooks.UserPromptSubmit),
-    createCommandGroup(MANCODE_HOOK_COMMANDS[1]),
+    createCommandGroup(STARCODE_HOOK_COMMANDS[1]),
   ];
 
-  removeLegacyMancodeSkillSettings(settings);
+  removeLegacyStarcodeSkillSettings(settings);
 
   // 写回
   const content = `${JSON.stringify(settings, null, 2)}\n`;
   await writeFile(settingsPath, content, 'utf-8');
 }
 
-function removeLegacyMancodeSkillSettings(settings: ClaudeSettings): void {
+function removeLegacyStarcodeSkillSettings(settings: ClaudeSettings): void {
   if (!settings.skills) return;
   const retained = Object.fromEntries(
     Object.entries(settings.skills).filter(
@@ -463,7 +471,8 @@ function normalizeHookGroups(value: unknown): ClaudeMatcherGroup[] {
 
   if (isRecord(value)) {
     return Object.entries(value).flatMap(([key, entry]) => {
-      if (key === 'mancode' && containsLegacyMancodeHookPath(entry)) return [];
+      if (key === 'starcode' && containsLegacyStarcodeHookPath(entry))
+        return [];
       return normalizeHookGroupEntry(entry);
     });
   }
@@ -476,7 +485,7 @@ function normalizeHookGroupEntry(entry: unknown): ClaudeMatcherGroup[] {
   if (group) return [group];
 
   const hook = normalizeHookItem(entry);
-  if (hook && !isMancodeHook(hook)) return [{ hooks: [hook] }];
+  if (hook && !isStarcodeHook(hook)) return [{ hooks: [hook] }];
 
   if (Array.isArray(entry)) {
     return entry.flatMap(normalizeHookGroupEntry);
@@ -493,7 +502,7 @@ function normalizeMatcherGroup(value: unknown): ClaudeMatcherGroup | null {
   const hooks = value.hooks
     .map(normalizeHookItem)
     .filter((hook): hook is ClaudeHookItem => hook !== null)
-    .filter((hook) => !isMancodeHook(hook));
+    .filter((hook) => !isStarcodeHook(hook));
 
   if (hooks.length === 0) {
     return null;
@@ -517,20 +526,20 @@ function normalizeHookItem(value: unknown): ClaudeHookItem | null {
   } as ClaudeHookItem;
 }
 
-function isMancodeHook(hook: ClaudeHookItem): boolean {
-  return isGeneratedMancodeHookCommand(hook.command);
+function isStarcodeHook(hook: ClaudeHookItem): boolean {
+  return isGeneratedStarcodeHookCommand(hook.command);
 }
 
-function containsLegacyMancodeHookPath(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(containsLegacyMancodeHookPath);
+function containsLegacyStarcodeHookPath(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsLegacyStarcodeHookPath);
   if (!isRecord(value)) return false;
   if (
     typeof value.command === 'string' &&
-    value.command.includes('.mancode/hooks/')
+    value.command.includes('.starcode/hooks/')
   ) {
     return true;
   }
-  return Object.values(value).some(containsLegacyMancodeHookPath);
+  return Object.values(value).some(containsLegacyStarcodeHookPath);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

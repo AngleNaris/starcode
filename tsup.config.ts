@@ -6,6 +6,8 @@ export default defineConfig({
     index: 'src/index.ts',
     'execution/worker': 'src/runtime/execution-worker.ts',
     'execution/vitest-reporter': 'src/system/vitest-evidence-reporter.ts',
+    'execution/vitest-runner': 'src/system/vitest-assertion-runner.ts',
+    'execution/vitest-launcher': 'src/system/vitest-launcher.ts',
     'execution/ci-observer': 'src/system/ci-observer.ts',
   },
   format: ['esm'],

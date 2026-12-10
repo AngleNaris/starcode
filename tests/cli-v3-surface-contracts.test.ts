@@ -125,7 +125,7 @@ describe('V3 CLI command surface', () => {
       );
       expect(
         optionDescription(commandAt(cliProgram, 'init'), '--style'),
-      ).toContain('only supported with mancode init --legacy');
+      ).toContain('only supported with starcode init --legacy');
       expect(
         optionDescription(commandAt(cliProgram, 'install'), '--minimal'),
       ).toContain('Continuity bootstrap is already minimal');
@@ -139,7 +139,7 @@ describe('V3 CLI command surface', () => {
         'Agent usage',
       );
       expect(renderedHelp(commandAt(cliProgram, 'secret'))).toContain(
-        'mancode secret run <action> --input <file> --json',
+        'starcode secret run <action> --input <file> --json',
       );
       expect(renderedHelp(commandAt(cliProgram, 'secret'))).toContain(
         'agents only list and run',
@@ -166,7 +166,7 @@ describe('V3 CLI command surface', () => {
       for (const flag of ['shared-privacy']) {
         await createCliProgram().parseAsync([
           'node',
-          'mancode',
+          'starcode',
           'init',
           `--${flag}`,
           `--no-${flag}`,

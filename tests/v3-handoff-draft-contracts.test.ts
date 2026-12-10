@@ -30,7 +30,7 @@ import {
   offerV3Handoff,
   rejectV3Handoff,
 } from '../src/team/handoff-operation.js';
-import { confirmManteamPlan } from './helpers/manteam-plan.js';
+import { confirmStarteamPlan } from './helpers/starteam-plan.js';
 
 const execFile = promisify(execFileCallback);
 const NOW = new Date('2026-07-17T14:00:00.000Z');
@@ -43,7 +43,7 @@ describe('V3 local-coordination handoff draft and transition', () => {
     crashRoots = [];
     root = path.join(
       tmpdir(),
-      `mancode-v3-handoff-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-handoff-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await execFile('git', ['init'], { cwd: root });
@@ -59,7 +59,12 @@ describe('V3 local-coordination handoff draft and transition', () => {
   afterEach(async () => {
     await Promise.all(
       [root, ...crashRoots].map((target) =>
-        rm(target, { recursive: true, force: true }),
+        rm(target, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        }),
       ),
     );
   });
@@ -69,7 +74,7 @@ describe('V3 local-coordination handoff draft and transition', () => {
     const workflow = await createV3Workflow({
       projectRoot: root,
       task: 'Transfer a narrow shared implementation lane.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: actors.ownerSessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -79,7 +84,7 @@ describe('V3 local-coordination handoff draft and transition', () => {
       operationId: id(11),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: workflow.taskRef,
       sessionId: actors.ownerSessionId,
@@ -196,7 +201,7 @@ describe('V3 local-coordination handoff draft and transition', () => {
     const workflow = await createV3Workflow({
       projectRoot: root,
       task: 'Accept a narrow shared implementation lane.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: actors.ownerSessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -206,7 +211,7 @@ describe('V3 local-coordination handoff draft and transition', () => {
       operationId: id(31),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: workflow.taskRef,
       sessionId: actors.ownerSessionId,
@@ -340,7 +345,7 @@ describe('V3 local-coordination handoff draft and transition', () => {
     const workflow = await createV3Workflow({
       projectRoot: root,
       task: 'Create a handoff through the team command.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: actors.ownerSessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -390,7 +395,7 @@ describe('V3 local-coordination handoff draft and transition', () => {
         }),
       ).toBe(2);
       expect(String(logs.mock.calls.at(-1)?.[0])).toContain(
-        'MANCODE_HANDOFF_DRAFT_ARGUMENT_INVALID',
+        'STARCODE_HANDOFF_DRAFT_ARGUMENT_INVALID',
       );
     } finally {
       logs.mockRestore();
@@ -398,13 +403,15 @@ describe('V3 local-coordination handoff draft and transition', () => {
     }
   });
 
-  it('repairs or aborts handoff acceptance at every durable crash point', async () => {
-    for (const [
-      index,
-      fixture,
-    ] of OPERATION_CRASH_FIXTURES.handoff_accept.entries()) {
+  it.each(
+    OPERATION_CRASH_FIXTURES.handoff_accept.map(
+      (fixture, index) => [index, fixture] as const,
+    ),
+  )(
+    'repairs or aborts handoff acceptance at durable crash point %s',
+    async (index, fixture) => {
       const caseRoot = await mkdtemp(
-        path.join(tmpdir(), `mancode-v3-handoff-crash-${index}-`),
+        path.join(tmpdir(), `starcode-v3-handoff-crash-${index}-`),
       );
       crashRoots.push(caseRoot);
       await initializeGitFixture(caseRoot);
@@ -424,7 +431,7 @@ describe('V3 local-coordination handoff draft and transition', () => {
             now: NOW,
           }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       const recovered = await executeOperationRecovery({
         projectRoot: caseRoot,
@@ -447,8 +454,9 @@ describe('V3 local-coordination handoff draft and transition', () => {
           journal: { state: 'committed' },
         });
       }
-    }
-  }, 20_000);
+    },
+    process.platform === 'win32' ? 60_000 : 20_000,
+  );
 });
 
 async function createOfferedHandoff(
@@ -458,7 +466,7 @@ async function createOfferedHandoff(
   const workflow = await createV3Workflow({
     projectRoot,
     task: 'Recover a shared handoff acceptance after an interrupted write.',
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     sessionId: actors.ownerSessionId,
     client: 'vitest',
     sharedPrivacyConfirmed: true,
@@ -468,7 +476,7 @@ async function createOfferedHandoff(
     operationId: id(51),
     now: NOW,
   });
-  const confirmed = await confirmManteamPlan({
+  const confirmed = await confirmStarteamPlan({
     projectRoot,
     taskRef: workflow.taskRef,
     sessionId: actors.ownerSessionId,

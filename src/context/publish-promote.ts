@@ -102,7 +102,7 @@ import {
   parseWorkflowMetadata,
 } from './workflow-metadata.js';
 
-export type PromotionDestinationMode = 'man' | 'manteam';
+export type PromotionDestinationMode = 'star' | 'starteam';
 
 export interface PromoteV3TaskInput {
   projectRoot: string;
@@ -179,62 +179,62 @@ export async function previewV3TaskPromotion(
 ): Promise<PreviewedV3TaskPromotion> {
   const sourceTaskRef = parseTaskRefValue(input.sourceTaskRef);
   if (sourceTaskRef.namespace !== 'local') {
-    throw new Error('MANCODE_PROMOTION_SOURCE_MUST_BE_LOCAL');
+    throw new Error('STARCODE_PROMOTION_SOURCE_MUST_BE_LOCAL');
   }
   if (!Number.isSafeInteger(input.expectedSourceRevision)) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   assertUlid(input.sessionActorId, 'promotion preview sessionActorId');
   if (typeof input.client !== 'string' || !input.client.trim()) {
-    throw new Error('MANCODE_CLIENT_INVALID');
+    throw new Error('STARCODE_CLIENT_INVALID');
   }
   if (
-    input.destinationWorkflowMode !== 'man' &&
-    input.destinationWorkflowMode !== 'manteam'
+    input.destinationWorkflowMode !== 'star' &&
+    input.destinationWorkflowMode !== 'starteam'
   ) {
-    throw new Error('MANCODE_PROMOTION_DESTINATION_MODE_INVALID');
+    throw new Error('STARCODE_PROMOTION_DESTINATION_MODE_INVALID');
   }
   const now = input.now ?? new Date();
   const store = new V3ContextStore(input.projectRoot);
   const task = await store.readTaskSnapshot(sourceTaskRef);
   const metadata = task.metadata;
   if (metadata.revision !== input.expectedSourceRevision) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   if (
-    metadata.workflowMode !== 'man' ||
+    metadata.workflowMode !== 'star' ||
     metadata.visibility !== 'local' ||
     metadata.coordination !== 'single'
   ) {
-    throw new Error('MANCODE_PROMOTION_SOURCE_COMBINATION_INVALID');
+    throw new Error('STARCODE_PROMOTION_SOURCE_COMBINATION_INVALID');
   }
   if (
     metadata.status !== 'in_progress' &&
     metadata.status !== 'planned' &&
     metadata.status !== 'blocked'
   ) {
-    throw new Error('MANCODE_PROMOTION_SOURCE_NOT_ACTIVE');
+    throw new Error('STARCODE_PROMOTION_SOURCE_NOT_ACTIVE');
   }
   if (metadata.ownerActorId !== input.sessionActorId) {
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   }
   if (
     metadata.governance.planDecision === 'solo_handoff' ||
     metadata.soloExecution !== null
   ) {
-    throw new Error('MANCODE_PROMOTION_SOLO_HANDOFF_UNSUPPORTED');
+    throw new Error('STARCODE_PROMOTION_SOLO_HANDOFF_UNSUPPORTED');
   }
   if ((await store.listActiveChildTaskRefs(sourceTaskRef)).length > 0) {
-    throw new Error('MANCODE_PROMOTION_ACTIVE_CHILDREN');
+    throw new Error('STARCODE_PROMOTION_ACTIVE_CHILDREN');
   }
   if (
     (await readSharedActorProfile(input.projectRoot, input.sessionActorId)) ===
     null
   ) {
-    throw new Error('MANCODE_JOIN_REQUIRED');
+    throw new Error('STARCODE_JOIN_REQUIRED');
   }
   if (task.verification.schemaVersion === 2)
-    throw new Error('MANCODE_EXECUTION_CROSS_TASK_UNSUPPORTED');
+    throw new Error('STARCODE_EXECUTION_CROSS_TASK_UNSUPPORTED');
   assertPromotableReferencesForPreview(task);
   const contents = promotionPreviewContents(task);
   let quarantine = createQuarantineCandidate({
@@ -263,14 +263,14 @@ export async function previewV3TaskPromotion(
       workflowMode: input.destinationWorkflowMode,
       visibility: 'shared',
       coordination:
-        input.destinationWorkflowMode === 'manteam' ? 'team' : 'single',
+        input.destinationWorkflowMode === 'starteam' ? 'team' : 'single',
     },
     quarantine,
   };
 }
 
 /**
- * Creates a new shared successor for an active local `man` workflow. The
+ * Creates a new shared successor for an active local `star` workflow. The
  * source is never rewritten in place: a privacy-screened destination is
  * published under a multi-store journal, then the local source becomes an
  * immutable superseded predecessor.
@@ -280,13 +280,13 @@ export async function promoteV3Task(
 ): Promise<PromotedV3Task> {
   const sourceTaskRef = parseTaskRefValue(input.sourceTaskRef);
   if (sourceTaskRef.namespace !== 'local') {
-    throw new Error('MANCODE_PROMOTION_SOURCE_MUST_BE_LOCAL');
+    throw new Error('STARCODE_PROMOTION_SOURCE_MUST_BE_LOCAL');
   }
   if (!Number.isSafeInteger(input.expectedSourceRevision)) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   if (input.sharedPrivacyConfirmed !== true) {
-    throw new Error('MANCODE_PRIVACY_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_PRIVACY_CONFIRMATION_REQUIRED');
   }
   const now = input.now ?? new Date();
   const operationId = input.operationId ?? createUlid(now.getTime());
@@ -295,10 +295,10 @@ export async function promoteV3Task(
   assertUlid(operationId, 'publish/promote operationId');
   assertUlid(destinationTaskId, 'publish/promote destinationTaskId');
   if (operationId === destinationTaskId) {
-    throw new Error('MANCODE_PROMOTION_ID_CONFLICT');
+    throw new Error('STARCODE_PROMOTION_ID_CONFLICT');
   }
   if (typeof input.client !== 'string' || !input.client.trim()) {
-    throw new Error('MANCODE_CLIENT_INVALID');
+    throw new Error('STARCODE_CLIENT_INVALID');
   }
   const destinationTaskRef: TaskRef = {
     namespace: 'shared',
@@ -338,10 +338,10 @@ export async function promoteV3Task(
         destinationHomeStore,
       );
     if (destinationCoordination.pendingOperations.length > 0) {
-      throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+      throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
     }
     if (sourceContext.task.verification.schemaVersion === 2)
-      throw new Error('MANCODE_EXECUTION_CROSS_TASK_UNSUPPORTED');
+      throw new Error('STARCODE_EXECUTION_CROSS_TASK_UNSUPPORTED');
     await assertPromotionEligible(sourceContext, input.destinationWorkflowMode);
     if (
       (await readSharedActorProfile(
@@ -349,11 +349,11 @@ export async function promoteV3Task(
         sourceContext.session.actorId,
       )) === null
     ) {
-      throw new Error('MANCODE_JOIN_REQUIRED');
+      throw new Error('STARCODE_JOIN_REQUIRED');
     }
     const codeHead = await readCheckoutCodeHead(sourceContext.projectRoot);
     if (codeHead === null) {
-      throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+      throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
     }
     const timestamp = sourceContext.now.toISOString();
     const entities = buildPromotionEntities({
@@ -606,7 +606,7 @@ function buildPromotionEntities(input: {
     workflowMode: input.destinationWorkflowMode,
     visibility: 'shared',
     coordination:
-      input.destinationWorkflowMode === 'manteam' ? 'team' : 'single',
+      input.destinationWorkflowMode === 'starteam' ? 'team' : 'single',
     revision: 1,
     transitionState: 'stable',
     lastOperationId: input.operationId,
@@ -687,7 +687,7 @@ function buildPromotionEntities(input: {
   assertWorkflowMetadataTransition(
     sourcePending,
     sourceSuperseded,
-    input.destinationWorkflowMode === 'man' ? 'publish' : 'promote',
+    input.destinationWorkflowMode === 'star' ? 'publish' : 'promote',
   );
   return {
     sourcePending,
@@ -910,12 +910,12 @@ async function stageDestinationAuthority(
 ): Promise<string> {
   const target = taskRootPath(projectRoot, destinationTaskRef);
   const parent = await ensureSafeTaskParent(projectRoot, destinationTaskRef);
-  await assertPathAbsent(target, 'MANCODE_PROMOTION_DESTINATION_EXISTS');
+  await assertPathAbsent(target, 'STARCODE_PROMOTION_DESTINATION_EXISTS');
   const staging = path.join(
     parent,
     `.${destinationTaskRef.taskId}.${operationId}.staging`,
   );
-  await assertPathAbsent(staging, 'MANCODE_PROMOTION_STAGING_CONFLICT');
+  await assertPathAbsent(staging, 'STARCODE_PROMOTION_STAGING_CONFLICT');
   await mkdir(staging);
   try {
     for (const [fileName, content] of Object.entries(contents)) {
@@ -938,7 +938,7 @@ async function ensureSafeTaskParent(
 ): Promise<string> {
   await assertSafeDirectory(projectRoot);
   let current = projectRoot;
-  for (const segment of ['.mancode', taskRef.namespace, 'workflows']) {
+  for (const segment of ['.starcode', taskRef.namespace, 'workflows']) {
     current = path.join(current, segment);
     const existing = await lstatOrNull(current);
     if (existing === null) {
@@ -951,7 +951,7 @@ async function ensureSafeTaskParent(
     }
     const checked = existing ?? (await lstat(current));
     if (!checked.isDirectory() || checked.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   }
   return current;
@@ -964,7 +964,7 @@ async function publishStagedDestination(
 ): Promise<void> {
   const target = taskRootPath(projectRoot, destinationTaskRef);
   await assertSafeDirectory(staging);
-  await assertPathAbsent(target, 'MANCODE_PROMOTION_DESTINATION_EXISTS');
+  await assertPathAbsent(target, 'STARCODE_PROMOTION_DESTINATION_EXISTS');
   await rename(staging, target);
   await assertSafeDirectory(target);
 }
@@ -976,12 +976,12 @@ async function assertDestinationAbsent(
 ): Promise<void> {
   await assertPathAbsent(
     taskRootPath(projectRoot, destinationTaskRef),
-    'MANCODE_PROMOTION_DESTINATION_EXISTS',
+    'STARCODE_PROMOTION_DESTINATION_EXISTS',
   );
   if (
     (await readTaskHeadFence(destinationHomeStore, destinationTaskRef)) !== null
   ) {
-    throw new Error('MANCODE_PROMOTION_DESTINATION_EXISTS');
+    throw new Error('STARCODE_PROMOTION_DESTINATION_EXISTS');
   }
 }
 
@@ -991,39 +991,39 @@ async function assertPromotionEligible(
 ): Promise<void> {
   const metadata = context.task.metadata;
   if (
-    metadata.workflowMode !== 'man' ||
+    metadata.workflowMode !== 'star' ||
     metadata.visibility !== 'local' ||
     metadata.coordination !== 'single'
   ) {
-    throw new Error('MANCODE_PROMOTION_SOURCE_COMBINATION_INVALID');
+    throw new Error('STARCODE_PROMOTION_SOURCE_COMBINATION_INVALID');
   }
   if (
     metadata.status !== 'in_progress' &&
     metadata.status !== 'planned' &&
     metadata.status !== 'blocked'
   ) {
-    throw new Error('MANCODE_PROMOTION_SOURCE_NOT_ACTIVE');
+    throw new Error('STARCODE_PROMOTION_SOURCE_NOT_ACTIVE');
   }
   if (metadata.ownerActorId !== context.session.actorId) {
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   }
   if (
     metadata.governance.planDecision === 'solo_handoff' ||
     metadata.soloExecution !== null
   ) {
-    throw new Error('MANCODE_PROMOTION_SOLO_HANDOFF_UNSUPPORTED');
+    throw new Error('STARCODE_PROMOTION_SOLO_HANDOFF_UNSUPPORTED');
   }
   const activeChildren = await context.store.listActiveChildTaskRefs(
     context.taskRef,
   );
   if (activeChildren.length > 0) {
-    throw new Error('MANCODE_PROMOTION_ACTIVE_CHILDREN');
+    throw new Error('STARCODE_PROMOTION_ACTIVE_CHILDREN');
   }
   if (
-    destinationWorkflowMode !== 'man' &&
-    destinationWorkflowMode !== 'manteam'
+    destinationWorkflowMode !== 'star' &&
+    destinationWorkflowMode !== 'starteam'
   ) {
-    throw new Error('MANCODE_PROMOTION_DESTINATION_MODE_INVALID');
+    throw new Error('STARCODE_PROMOTION_DESTINATION_MODE_INVALID');
   }
 }
 
@@ -1036,7 +1036,7 @@ function assertPromotableReferences(context: OpenedV3TaskOperation): void {
         check.manual?.artifactRef !== null,
     )
   ) {
-    throw new Error('MANCODE_RAW_ARTIFACT_CANNOT_BE_PROMOTED');
+    throw new Error('STARCODE_RAW_ARTIFACT_CANNOT_BE_PROMOTED');
   }
 }
 
@@ -1049,7 +1049,7 @@ function assertPromotableReferencesForPreview(task: StoredTaskSnapshot): void {
         check.manual?.artifactRef !== null,
     )
   ) {
-    throw new Error('MANCODE_RAW_ARTIFACT_CANNOT_BE_PROMOTED');
+    throw new Error('STARCODE_RAW_ARTIFACT_CANNOT_BE_PROMOTED');
   }
 }
 
@@ -1074,7 +1074,7 @@ function promotionPreviewContents(
 
 function assertSharedPromotionText(value: string, label: string): void {
   if (!value.trim() || value.includes('\0')) {
-    throw new Error(`MANCODE_PROMOTION_${label.toUpperCase()}_INVALID`);
+    throw new Error(`STARCODE_PROMOTION_${label.toUpperCase()}_INVALID`);
   }
   assertSharedTextSafe(value, `promotion ${label}`);
 }
@@ -1211,7 +1211,7 @@ async function writePromotionQuarantine(
   const parent = path.dirname(directory);
   await mkdir(parent, { recursive: true });
   await assertSafeDirectory(parent);
-  await assertPathAbsent(directory, 'MANCODE_PROMOTION_QUARANTINE_CONFLICT');
+  await assertPathAbsent(directory, 'STARCODE_PROMOTION_QUARANTINE_CONFLICT');
   await mkdir(directory);
   try {
     await writeFile(
@@ -1255,12 +1255,12 @@ function completeOperationStep(
   stepId: string,
 ): OperationJournalV1['steps'] {
   const index = steps.findIndex((step) => step.id === stepId);
-  if (index < 0) throw new Error('MANCODE_OPERATION_STEP_INVALID');
+  if (index < 0) throw new Error('STARCODE_OPERATION_STEP_INVALID');
   if (steps[index]?.state === 'completed') {
-    throw new Error('MANCODE_OPERATION_STEP_ALREADY_COMPLETED');
+    throw new Error('STARCODE_OPERATION_STEP_ALREADY_COMPLETED');
   }
   if (steps.slice(0, index).some((step) => step.state !== 'completed')) {
-    throw new Error('MANCODE_OPERATION_STEP_ORDER_INVALID');
+    throw new Error('STARCODE_OPERATION_STEP_ORDER_INVALID');
   }
   return steps.map((step, currentIndex) =>
     currentIndex === index ? { ...step, state: 'completed' as const } : step,
@@ -1285,14 +1285,14 @@ function uniqueLockKeys(keys: string[]): string[] {
 async function assertPathAbsent(target: string, code: string): Promise<void> {
   const entry = await lstatOrNull(target);
   if (entry === null) return;
-  if (entry.isSymbolicLink()) throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+  if (entry.isSymbolicLink()) throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   throw new Error(code);
 }
 
 async function assertSafeDirectory(target: string): Promise<void> {
   const entry = await lstat(target);
   if (!entry.isDirectory() || entry.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
 }
 

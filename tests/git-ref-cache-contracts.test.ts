@@ -14,13 +14,20 @@ const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
 describe('git-ref local cache contract', () => {
   it('reports freshness without performing a remote read', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'mancode-cache-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'starcode-cache-'));
     roots.push(root);
     const config = gitRefConfig(3);
     const cache = await writeGitRefTeamCache(root, config, {
@@ -55,7 +62,7 @@ describe('git-ref local cache contract', () => {
   });
 
   it('does not reuse a cache from an older transport epoch', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'mancode-cache-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'starcode-cache-'));
     roots.push(root);
     await writeGitRefTeamCache(root, gitRefConfig(2), {
       manifest: null,

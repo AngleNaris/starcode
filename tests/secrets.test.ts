@@ -55,7 +55,7 @@ let spec: ActionSpec;
 const canary = 'synthetic-秘密-0123456789';
 beforeEach(async () => {
   root = await realpath(
-    await mkdtemp(path.join(os.tmpdir(), 'mancode-secrets-')),
+    await mkdtemp(path.join(os.tmpdir(), 'starcode-secrets-')),
   );
   keys = new MemoryKeys();
   context = {
@@ -94,7 +94,12 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   vi.restoreAllMocks();
-  await rm(root, { recursive: true, force: true });
+  await rm(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 });
 const transaction = <T>(body: (v: Vault) => Promise<T>) =>
   Vault.transaction(context, true, body);
@@ -221,7 +226,7 @@ describe.skipIf(process.platform === 'win32')(
       await transaction(async () => {
         await expect(
           transaction((v) => v.set('other', 'text', 'neutral', 'value')),
-        ).rejects.toThrow('MANCODE_LOCK_HELD');
+        ).rejects.toThrow('STARCODE_LOCK_HELD');
       });
     });
     it('retains the previous authority when ciphertext cannot be written', async () => {
@@ -466,19 +471,20 @@ describe.skipIf(process.platform !== 'darwin')(
       },
     );
     it('does not pass unrelated credentials or raw errors through the runner', async () => {
-      const previous = process.env.MANCODE_SYNTHETIC_CANARY;
-      process.env.MANCODE_SYNTHETIC_CANARY = canary;
+      const previous = process.env.STARCODE_SYNTHETIC_CANARY;
+      process.env.STARCODE_SYNTHETIC_CANARY = canary;
       try {
         await writeFile(
           path.join(root, 'package/main.cjs'),
-          `let s='';process.stdin.on('data',b=>s+=b);process.stdin.on('end',()=>{const value=JSON.parse(s).credentials.token;if(process.env.MANCODE_SYNTHETIC_CANARY||JSON.stringify(process.argv).includes(value)||JSON.stringify(process.env).includes(value))process.exit(1);console.error('synthetic-error');});`,
+          `let s='';process.stdin.on('data',b=>s+=b);process.stdin.on('end',()=>{const value=JSON.parse(s).credentials.token;if(process.env.STARCODE_SYNTHETIC_CANARY||JSON.stringify(process.argv).includes(value)||JSON.stringify(process.env).includes(value))process.exit(1);console.error('synthetic-error');});`,
         );
         await setup();
         expect(await run()).toMatchObject({ status: 'executor_succeeded' });
       } finally {
-        // biome-ignore lint/performance/noDelete: assigning undefined creates the literal environment value "undefined".
-        if (previous === undefined) delete process.env.MANCODE_SYNTHETIC_CANARY;
-        else process.env.MANCODE_SYNTHETIC_CANARY = previous;
+        if (previous === undefined) {
+          // biome-ignore lint/performance/noDelete: assigning undefined creates the literal environment value "undefined".
+          delete process.env.STARCODE_SYNTHETIC_CANARY;
+        } else process.env.STARCODE_SYNTHETIC_CANARY = previous;
       }
     });
     it.each([
@@ -577,7 +583,7 @@ describe.skipIf(process.platform !== 'darwin')(
           operation === 'update'
             ? v.set('contact', 'text', 'neutral', 'rotated')
             : v.remove('contact');
-        await expect(transaction(mutate)).rejects.toThrow('MANCODE_LOCK_HELD');
+        await expect(transaction(mutate)).rejects.toThrow('STARCODE_LOCK_HELD');
         expect(await pending).toMatchObject({ status: 'executor_succeeded' });
         await transaction(mutate);
         expect(await run()).toMatchObject({

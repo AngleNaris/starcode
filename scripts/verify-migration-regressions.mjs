@@ -60,7 +60,7 @@ async function command(root, args, expectedCode = 0) {
 
 async function fixture(name, platforms = ['claude-code']) {
   const root = path.join(runRoot, name);
-  await mkdir(path.join(root, '.mancode'), { recursive: true });
+  await mkdir(path.join(root, '.starcode'), { recursive: true });
   await mkdir(path.join(root, 'src'));
   await writeFile(
     path.join(root, 'src/index.js'),
@@ -80,14 +80,14 @@ async function fixture(name, platforms = ['claude-code']) {
     ),
   );
   await writeFile(
-    path.join(root, '.mancode/state.json'),
+    path.join(root, '.starcode/state.json'),
     JSON.stringify(
       {
         version: '0.3.9',
-        currentMode: 'man',
+        currentMode: 'star',
         lastMode: 'solo',
         currentTask: legacyTaskId,
-        currentWorkflowMode: 'man',
+        currentWorkflowMode: 'star',
         initializedAt: '2026-07-17T09:00:00.000Z',
         platforms,
       },
@@ -95,7 +95,7 @@ async function fixture(name, platforms = ['claude-code']) {
       2,
     ),
   );
-  const workflow = path.join(root, '.mancode/workflows', legacyTaskId);
+  const workflow = path.join(root, '.starcode/workflows', legacyTaskId);
   await mkdir(path.join(workflow, 'reports'), { recursive: true });
   const digest = 'a'.repeat(64);
   const timestamp = '2026-07-17T11:00:00.000Z';
@@ -103,7 +103,7 @@ async function fixture(name, platforms = ['claude-code']) {
     'metadata.json': {
       taskId: legacyTaskId,
       task: 'Add login rate limits.',
-      mode: 'man',
+      mode: 'star',
       currentStep: 9,
       skippedSteps: [],
       startedAt: timestamp,
@@ -248,13 +248,13 @@ try {
     const file = shared ? 'AGENTS.md' : 'CLAUDE.md';
     await writeFile(path.join(root, file), before);
     if (shared) await symlink('AGENTS.md', path.join(root, 'CLAUDE.md'));
-    const legacy = await read(root, '.mancode/state.json');
+    const legacy = await read(root, '.starcode/state.json');
     const report = await command(root, ['migrate', 'context', '--dry-run']);
     assert.deepEqual(
       Object.keys(report.managedAdapters).sort(),
       [...platforms].sort(),
     );
-    await missing(root, '.mancode/schema.json');
+    await missing(root, '.starcode/schema.json');
     let stage = await command(root, ['migrate', 'context', '--stage']);
     const { id, actorId } = await session(root);
     stage = await command(root, [
@@ -292,7 +292,7 @@ try {
       for (const name of ['codex', 'claude']) {
         assert.equal(
           (await read(root, file)).split(
-            `<!-- mancode:continuity:${name}:start -->`,
+            `<!-- starcode:continuity:${name}:start -->`,
           ).length,
           2,
         );
@@ -308,7 +308,7 @@ try {
       id,
     ]);
     assert.equal(await read(root, file), before);
-    assert.equal(await read(root, '.mancode/state.json'), legacy);
+    assert.equal(await read(root, '.starcode/state.json'), legacy);
     await missing(root, '.claude');
     const retry = await command(root, ['migrate', 'context', '--stage']);
     assert.equal(retry.state, 'staged');
@@ -333,7 +333,7 @@ try {
   );
   assert.equal(
     noEvidence.error.code,
-    'MANCODE_MIGRATION_ADAPTER_INVENTORY_REQUIRED',
+    'STARCODE_MIGRATION_ADAPTER_INVENTORY_REQUIRED',
   );
   const emptyStage = await command(empty, [
     'migrate',
@@ -377,8 +377,8 @@ await import(pathToFileURL(cli).href);
     const target = path.join(
       root,
       method === 'rename'
-        ? '.mancode/shared/config.json'
-        : '.mancode/local/migration/.bootstrap.lock',
+        ? '.starcode/shared/config.json'
+        : '.starcode/local/migration/.bootstrap.lock',
     );
     const killed = spawnSync(process.execPath, [worker, cli, method, target], {
       cwd: root,
@@ -386,9 +386,9 @@ await import(pathToFileURL(cli).href);
       timeout: 30_000,
     });
     assert.equal(killed.signal, 'SIGKILL', killed.stderr || killed.stdout);
-    await missing(root, '.mancode/schema.json');
+    await missing(root, '.starcode/schema.json');
     if (method === 'rename') {
-      const journalPath = '.mancode/local/migration/dual-read-bootstrap.json';
+      const journalPath = '.starcode/local/migration/dual-read-bootstrap.json';
       const journal = await read(root, journalPath);
       const preview = await command(
         root,
@@ -397,11 +397,11 @@ await import(pathToFileURL(cli).href);
       );
       assert.equal(
         preview.error.code,
-        'MANCODE_MIGRATION_DUAL_READ_SHELL_RECOVERY_REQUIRED',
+        'STARCODE_MIGRATION_DUAL_READ_SHELL_RECOVERY_REQUIRED',
       );
       assert.equal(await read(root, journalPath), journal);
       const owner = JSON.parse(
-        await read(root, '.mancode/local/migration/.bootstrap.lock/owner.json'),
+        await read(root, '.starcode/local/migration/.bootstrap.lock/owner.json'),
       );
       console.log('Waiting for the killed bootstrap owner lease to expire...');
       await new Promise((resolve) =>
@@ -423,7 +423,7 @@ await import(pathToFileURL(cli).href);
       );
       assert.equal(
         rejected.error.code,
-        'MANCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED',
+        'STARCODE_MIGRATION_BOOTSTRAP_LOCK_STALE_UNVERIFIED',
       );
       assert.deepEqual(await readdir(target), []);
     }

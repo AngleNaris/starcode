@@ -16,11 +16,12 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { inc } from 'semver';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sealModeContent } from '../src/installers/mode-integrity.js';
 import { resolveUpgradeNpmEntry } from '../src/system/upgrade-package.js';
 
 const execute = promisify(execFile);
-const binary = process.env.MANCODE_CLI_BINARY;
-const testBase = process.env.MANCODE_UPGRADE_REAL_TEST_ROOT;
+const binary = process.env.STARCODE_CLI_BINARY;
+const testBase = process.env.STARCODE_UPGRADE_REAL_TEST_ROOT;
 const suites = binary ? describe : describe.skip;
 
 /** Faults live only in copies of the built package served by this test registry. */
@@ -29,8 +30,8 @@ function instrumentFixtureCli(input: string): string {
   const helper = `
 import * as __upgradeFixtureFs from "node:fs";
 function __upgradeFixtureFault(point) {
-  const marker = process.env.MANCODE_FIXTURE_FAULT_MARKER;
-  if (!marker || process.env.MANCODE_FIXTURE_FAULT !== point || __upgradeFixtureFs.existsSync(marker)) return false;
+  const marker = process.env.STARCODE_FIXTURE_FAULT_MARKER;
+  if (!marker || process.env.STARCODE_FIXTURE_FAULT !== point || __upgradeFixtureFs.existsSync(marker)) return false;
   __upgradeFixtureFs.writeFileSync(marker, JSON.stringify({ point, pid: process.pid, argv: process.argv, time: Date.now(), interruption: point.startsWith("adapter:") || process.platform === "win32" ? "exception" : "signal" }));
   return true;
 }
@@ -38,7 +39,7 @@ async function __upgradeFixtureInterrupt(point) {
   if (!__upgradeFixtureFault(point)) return;
   // Windows kill(SIGINT) is a hard termination, unlike console Ctrl-C.
   // Exercise its process-exit recovery separately without claiming console-signal coverage.
-  if (process.platform === "win32") throw new Error("MANCODE_UPGRADE_CANCELLED");
+  if (process.platform === "win32") throw new Error("STARCODE_UPGRADE_CANCELLED");
   process.kill(process.pid, "SIGINT");
   await new Promise(resolve => setTimeout(resolve, 30));
 }
@@ -66,7 +67,7 @@ async function __upgradeFixtureInterrupt(point) {
   );
   replace(
     'async function installUpgradePackage(options) {',
-    'async function installUpgradePackage(options) {\n  if (process.env.MANCODE_FIXTURE_INSTALL_TRACE) __upgradeFixtureFs.appendFileSync(process.env.MANCODE_FIXTURE_INSTALL_TRACE, JSON.stringify({ pid: process.pid, version: options.target.version }) + "\\n");',
+    'async function installUpgradePackage(options) {\n  if (process.env.STARCODE_FIXTURE_INSTALL_TRACE) __upgradeFixtureFs.appendFileSync(process.env.STARCODE_FIXTURE_INSTALL_TRACE, JSON.stringify({ pid: process.pid, version: options.target.version }) + "\\n");',
   );
   replace(
     /(await run\(args, \{ cwd, timeoutMs: 12e4, signal: options\.signal \}\);)/,
@@ -74,7 +75,7 @@ async function __upgradeFixtureInterrupt(point) {
   );
   replace(
     'function throwIfOperationCrashInjected(operationType, crashAfter) {',
-    'function throwIfOperationCrashInjected(operationType, crashAfter) {\n  if (operationType === "adapter_upgrade" && __upgradeFixtureFault("adapter:" + crashAfter)) throw new Error("MANCODE_TEST_OPERATION_CRASH_INJECTED");',
+    'function throwIfOperationCrashInjected(operationType, crashAfter) {\n  if (operationType === "adapter_upgrade" && __upgradeFixtureFault("adapter:" + crashAfter)) throw new Error("STARCODE_TEST_OPERATION_CRASH_INJECTED");',
   );
   return source;
 }
@@ -91,7 +92,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
   const tarballs = new Map<string, Buffer>();
   const versions: Record<string, unknown> = {};
   const requests: string[] = [];
-  const testShell = process.env.MANCODE_UPGRADE_TEST_SHELL;
+  const testShell = process.env.STARCODE_UPGRADE_TEST_SHELL;
   const shellInvocations: { shim: string; args: string[] }[] = [];
   const server = createServer((req, res) => {
     requests.push(req.url ?? '');
@@ -101,10 +102,10 @@ suites('real CLI upgrade through npm and the target renderer', () => {
       return;
     }
     res.setHeader('content-type', 'application/json');
-    if (req.url === '/mancode' || req.url?.startsWith('/mancode?')) {
+    if (req.url === '/starcode' || req.url?.startsWith('/starcode?')) {
       res.end(
         JSON.stringify({
-          name: 'mancode',
+          name: 'starcode',
           'dist-tags': { latest: targetVersion },
           versions,
         }),
@@ -121,7 +122,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
     npm_config_cache: path.join(root, 'cache'),
     npm_config_update_notifier: 'false',
     npm_config_fetch_retries: '0',
-    MANCODE_SESSION_ID: '',
+    STARCODE_SESSION_ID: '',
     NO_PROXY: '127.0.0.1,localhost',
     no_proxy: '127.0.0.1,localhost',
   });
@@ -156,7 +157,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
       const globalRoot = path.join(
         prefix,
         process.platform === 'win32' ? 'node_modules' : 'lib/node_modules',
-        'mancode',
+        'starcode',
       );
       const bin =
         packageRoot === globalRoot
@@ -166,26 +167,26 @@ suites('real CLI upgrade through npm and the target renderer', () => {
           : path.join(path.dirname(packageRoot), '.bin');
       const extension =
         testShell === 'cmd' ? '.cmd' : testShell === 'powershell' ? '.ps1' : '';
-      const shim = path.join(bin, `mancode${extension}`);
+      const shim = path.join(bin, `starcode${extension}`);
       await readFile(shim);
-      env.MANCODE_UPGRADE_SHIM = shim;
+      env.STARCODE_UPGRADE_SHIM = shim;
       if (testShell === 'bash') {
-        command = process.env.MANCODE_UPGRADE_TEST_BASH ?? 'bash';
+        command = process.env.STARCODE_UPGRADE_TEST_BASH ?? 'bash';
         if (
           process.platform === 'win32' &&
-          !process.env.MANCODE_UPGRADE_TEST_BASH
+          !process.env.STARCODE_UPGRADE_TEST_BASH
         )
           throw new Error('Explicit Git Bash executable required on Windows');
-        env.MANCODE_UPGRADE_SHIM = shim.replaceAll('\\', '/');
+        env.STARCODE_UPGRADE_SHIM = shim.replaceAll('\\', '/');
         commandArgs = [
           '-c',
-          'exec "$MANCODE_UPGRADE_SHIM" "$@"',
-          'mancode-upgrade-test',
+          'exec "$STARCODE_UPGRADE_SHIM" "$@"',
+          'starcode-upgrade-test',
           ...args,
         ];
       } else if (testShell === 'powershell') {
         command = 'powershell.exe';
-        env.MANCODE_UPGRADE_ARGV = JSON.stringify(args);
+        env.STARCODE_UPGRADE_ARGV = JSON.stringify(args);
         // Windows PowerShell returns the JSON array as one pipeline object.
         // Assign it directly so splatting expands arguments, not a nested array.
         commandArgs = [
@@ -195,7 +196,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
           '-ExecutionPolicy',
           'Bypass',
           '-Command',
-          '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding; $cliArgs = ConvertFrom-Json $env:MANCODE_UPGRADE_ARGV; & $env:MANCODE_UPGRADE_SHIM @cliArgs; exit $LASTEXITCODE',
+          '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding; $cliArgs = ConvertFrom-Json $env:STARCODE_UPGRADE_ARGV; & $env:STARCODE_UPGRADE_SHIM @cliArgs; exit $LASTEXITCODE',
         ];
       } else if (testShell === 'cmd') {
         // Only fixed fixture arguments are accepted by this CMD test driver.
@@ -203,13 +204,13 @@ suites('real CLI upgrade through npm and the target renderer', () => {
         if ([shim, ...args].some((value) => /[%!"&|<>^\r\n]/.test(value)))
           throw new Error('Unsupported CMD fixture argument');
         for (const [index, arg] of args.entries())
-          env[`MANCODE_UPGRADE_ARG_${index}`] = arg;
+          env[`STARCODE_UPGRADE_ARG_${index}`] = arg;
         command = process.env.ComSpec ?? 'cmd.exe';
         commandArgs = [
           '/d',
           '/s',
           '/c',
-          `chcp 65001 >nul & call "%MANCODE_UPGRADE_SHIM%" ${args.map((_, index) => `"%MANCODE_UPGRADE_ARG_${index}%"`).join(' ')}`,
+          `chcp 65001 >nul & call "%STARCODE_UPGRADE_SHIM%" ${args.map((_, index) => `"%STARCODE_UPGRADE_ARG_${index}%"`).join(' ')}`,
         ];
       } else {
         throw new Error(`Unsupported upgrade test shell: ${testShell}`);
@@ -244,9 +245,9 @@ suites('real CLI upgrade through npm and the target renderer', () => {
         cwd: project,
         env: {
           ...envFor(prefix),
-          MANCODE_FIXTURE_FAULT: fault,
-          MANCODE_FIXTURE_FAULT_MARKER: marker,
-          MANCODE_FIXTURE_INSTALL_TRACE: trace,
+          STARCODE_FIXTURE_FAULT: fault,
+          STARCODE_FIXTURE_FAULT_MARKER: marker,
+          STARCODE_FIXTURE_INSTALL_TRACE: trace,
         },
         timeout: 120_000,
         maxBuffer: 5 * 1024 * 1024,
@@ -342,9 +343,9 @@ suites('real CLI upgrade through npm and the target renderer', () => {
         }
       }
       await npmRun(['pack', '--json'], pkg, path.join(root, 'pack-prefix'));
-      const archive = path.join(pkg, `mancode-${version}.tgz`);
+      const archive = path.join(pkg, `starcode-${version}.tgz`);
       const blob = await readFile(archive);
-      const route = `/mancode/-/mancode-${version}.tgz`;
+      const route = `/starcode/-/starcode-${version}.tgz`;
       tarballs.set(route, blob);
       versions[version] = {
         ...metadata,
@@ -377,7 +378,13 @@ suites('real CLI upgrade through npm and the target renderer', () => {
         path.join(root, 'registry-requests.json'),
         JSON.stringify(requests, null, 2),
       );
-    else if (root) await rm(root, { recursive: true, force: true });
+    else if (root)
+      await rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
   });
   it('updates a global prefix and publishes rules generated by the new CLI', async () => {
     const prefix = path.join(root, 'global prefix 中文');
@@ -391,7 +398,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
     const packageRoot = path.join(
       prefix,
       process.platform === 'win32' ? 'node_modules' : 'lib/node_modules',
-      'mancode',
+      'starcode',
     );
     const entry = path.join(packageRoot, 'dist/cli.js');
     await cli(
@@ -452,13 +459,13 @@ suites('real CLI upgrade through npm and the target renderer', () => {
       JSON.stringify({
         name: 'upgrade-fixture',
         private: true,
-        devDependencies: { mancode: `~${oldVersion}` },
+        devDependencies: { starcode: `~${oldVersion}` },
       }),
     );
     await npmRun(
       [
         'install',
-        `mancode@${oldVersion}`,
+        `starcode@${oldVersion}`,
         '--save-dev',
         '--save-prefix',
         '~',
@@ -468,7 +475,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
       project,
       prefix,
     );
-    const entry = path.join(project, 'node_modules/mancode/dist/cli.js');
+    const entry = path.join(project, 'node_modules/starcode/dist/cli.js');
     await cli(entry, ['init', '--platform', 'codex', '--yes'], project, prefix);
     const output = JSON.parse(
       await cli(
@@ -486,15 +493,15 @@ suites('real CLI upgrade through npm and the target renderer', () => {
     const manifest = JSON.parse(
       await readFile(path.join(project, 'package.json'), 'utf8'),
     );
-    expect(manifest.devDependencies.mancode).toBe(`~${targetVersion}`);
+    expect(manifest.devDependencies.starcode).toBe(`~${targetVersion}`);
     const lock = JSON.parse(
       await readFile(path.join(project, 'package-lock.json'), 'utf8'),
     );
-    expect(lock.packages['node_modules/mancode'].version).toBe(targetVersion);
+    expect(lock.packages['node_modules/starcode'].version).toBe(targetVersion);
     await writeFile(
       path.join(root, 'local-result.json'),
       JSON.stringify(
-        { output, declaration: manifest.devDependencies.mancode },
+        { output, declaration: manifest.devDependencies.starcode },
         null,
         2,
       ),
@@ -513,8 +520,10 @@ suites('real CLI upgrade through npm and the target renderer', () => {
       project,
       prefix,
     );
-    const skill = path.join(project, '.agents/skills/man/SKILL.md');
-    const original = `${await readFile(skill, 'utf8')}\nobsolete managed content`;
+    const skill = path.join(project, '.agents/skills/star/SKILL.md');
+    const original = sealModeContent(
+      `${await readFile(skill, 'utf8')}\nobsolete managed content`,
+    );
     await writeFile(skill, original);
     const args = [
       'upgrade',
@@ -538,14 +547,14 @@ suites('real CLI upgrade through npm and the target renderer', () => {
     expect(await readFile(skill, 'utf8')).toBe(original);
     const receiptFile = path.join(
       project,
-      '.mancode/local/upgrade/continuation.json',
+      '.starcode/local/upgrade/continuation.json',
     );
     const receipt = JSON.parse(await readFile(receiptFile, 'utf8'));
     await expect(
       readFile(
         path.join(
           project,
-          '.mancode/local/runtime/operations',
+          '.starcode/local/runtime/operations',
           `${receipt.operationId}.json`,
         ),
       ),
@@ -593,7 +602,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
     const entry = path.join(
       prefix,
       process.platform === 'win32' ? 'node_modules' : 'lib/node_modules',
-      'mancode/dist/cli.js',
+      'starcode/dist/cli.js',
     );
     await cli(
       entry,
@@ -613,7 +622,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
     expect(first.code, first.stdout || first.stderr).toBe(130);
     const receiptFile = path.join(
       project,
-      '.mancode/local/upgrade/continuation.json',
+      '.starcode/local/upgrade/continuation.json',
     );
     const receipt = JSON.parse(await readFile(receiptFile, 'utf8'));
     expect(receipt).toMatchObject({
@@ -625,7 +634,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
     const before = await readFile(agents, 'utf8');
     // An actual original-package-manager update, not an edited receipt/version mock.
     await npmRun(
-      ['install', '--global', '--prefix', prefix, `mancode@${newerVersion}`],
+      ['install', '--global', '--prefix', prefix, `starcode@${newerVersion}`],
       project,
       prefix,
     );
@@ -650,7 +659,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
     ]);
     expect(changed.code).toBe(4);
     expect(JSON.parse(changed.stdout).code).toBe(
-      'MANCODE_UPGRADE_PREVIEW_VERSION_CHANGED',
+      'STARCODE_UPGRADE_PREVIEW_VERSION_CHANGED',
     );
     expect(await readFile(agents, 'utf8')).toBe(before);
     await expect(readFile(receiptFile)).rejects.toMatchObject({
@@ -708,7 +717,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
       const packageRoot = path.join(
         prefix,
         process.platform === 'win32' ? 'node_modules' : 'lib/node_modules',
-        'mancode',
+        'starcode',
       );
       const entry = path.join(packageRoot, 'dist/cli.js');
       await cli(
@@ -751,7 +760,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
       });
       const receiptFile = path.join(
         project,
-        '.mancode/local/upgrade/continuation.json',
+        '.starcode/local/upgrade/continuation.json',
       );
       const receipt = JSON.parse(await readFile(receiptFile, 'utf8'));
       const installedVersion = (
@@ -767,7 +776,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
       );
       const journalFile = path.join(
         project,
-        '.mancode/local/runtime/operations',
+        '.starcode/local/runtime/operations',
         `${receipt.operationId}.json`,
       );
       let journalBefore: {
@@ -810,7 +819,7 @@ suites('real CLI upgrade through npm and the target renderer', () => {
       let explicitProjectRecovery: unknown = null;
       if (fault === 'install-result-unknown') {
         expect(second.code).not.toBe(0);
-        expect(output.code).toBe('MANCODE_UPGRADE_INSTALL_RESULT_UNKNOWN');
+        expect(output.code).toBe('STARCODE_UPGRADE_INSTALL_RESULT_UNKNOWN');
         expect(attemptsAfter).toBe(attemptsBefore);
         expect(
           JSON.parse(await readFile(receiptFile, 'utf8')).operationId,

@@ -2,19 +2,24 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { init } from '../src/commands/init.js';
 import { install } from '../src/commands/install.js';
 import { listPlatforms } from '../src/commands/list-platforms.js';
+import { init } from './helpers/legacy-init.js';
 
-describe('mancode list-platforms', () => {
+describe('starcode list-platforms', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-list-platforms-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-list-platforms-'));
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('lists available platforms before initialization', async () => {

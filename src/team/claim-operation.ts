@@ -164,7 +164,7 @@ export async function transferV3Claim(
   assertUlid(successorClaimId, 'claim transfer successorClaimId');
   if (successorClaimId === claim.claimId) {
     await context.release();
-    throw new Error('MANCODE_CLAIM_TRANSFER_SUCCESSOR_INVALID');
+    throw new Error('STARCODE_CLAIM_TRANSFER_SUCCESSOR_INVALID');
   }
 
   // Reopen with the successor lock as well. The first locked snapshot proves
@@ -193,7 +193,7 @@ export async function transferV3Claim(
         (candidate) => candidate.claimId === successorClaimId,
       )
     ) {
-      throw new Error('MANCODE_CLAIM_TRANSFER_SUCCESSOR_CONFLICT');
+      throw new Error('STARCODE_CLAIM_TRANSFER_SUCCESSOR_CONFLICT');
     }
     const branch =
       (await readCheckoutBranch(lockedContext.projectRoot)) ?? 'HEAD';
@@ -320,7 +320,7 @@ export async function reclaimV3Claim(
   input: ReclaimV3ClaimInput,
 ): Promise<UpdatedV3Claim> {
   if (!input.reason.trim()) {
-    throw new Error('MANCODE_RECLAIM_REASON_REQUIRED');
+    throw new Error('STARCODE_RECLAIM_REASON_REQUIRED');
   }
   const now = input.now ?? new Date();
   const operationId = input.operationId ?? createUlid(now.getTime());
@@ -339,10 +339,10 @@ export async function reclaimV3Claim(
     assertLocalClaimTransport(context);
     assertActiveClaim(claim);
     if (context.task.metadata.ownerActorId !== context.session.actorId) {
-      throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+      throw new Error('STARCODE_TASK_OWNER_REQUIRED');
     }
     if (Date.parse(claim.expiresAt) > context.now.getTime()) {
-      throw new Error('MANCODE_CLAIM_RECLAIM_NOT_ELIGIBLE');
+      throw new Error('STARCODE_CLAIM_RECLAIM_NOT_ELIGIBLE');
     }
     const timestamp = context.now.toISOString();
     const expired = parseClaim({
@@ -470,7 +470,7 @@ export async function revalidateV3Claim(
     });
     const taskHeadFence = nextTaskHeadFence(context, aggregate, timestamp);
     if (taskHeadFence === null) {
-      throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+      throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
     }
     journal = await createTaskOperationJournal(context, {
       type: 'claim_revalidation',
@@ -691,9 +691,9 @@ async function openExistingClaimContext(
     runtime.entityHomeStoreContext,
   );
   const preflight = await readClaim(coordinationStore, input.claimId);
-  if (preflight === null) throw new Error('MANCODE_CLAIM_NOT_FOUND');
+  if (preflight === null) throw new Error('STARCODE_CLAIM_NOT_FOUND');
   if (preflight.revision !== input.expectedClaimRevision) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   const store = new V3ContextStore(input.projectRoot);
   const snapshot = await store.readTaskSnapshot(preflight.taskRef);
@@ -717,11 +717,11 @@ async function openExistingClaimContext(
   );
   if (claim === undefined) {
     await context.release();
-    throw new Error('MANCODE_CLAIM_NOT_FOUND');
+    throw new Error('STARCODE_CLAIM_NOT_FOUND');
   }
   if (claim.revision !== input.expectedClaimRevision) {
     await context.release();
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   return { context, claim };
 }
@@ -731,7 +731,7 @@ function assertLocalClaimTransport(context: OpenedV3TaskOperation): void {
     context.taskRef.namespace !== 'shared' ||
     context.project.config.transport.mode !== 'local'
   ) {
-    throw new Error('MANCODE_GIT_REF_TRANSPORT_NOT_IMPLEMENTED');
+    throw new Error('STARCODE_GIT_REF_TRANSPORT_NOT_IMPLEMENTED');
   }
 }
 
@@ -741,13 +741,13 @@ function assertOwnedClaim(
 ): void {
   assertActiveClaim(claim);
   if (claim.ownerActorId !== context.session.actorId) {
-    throw new Error('MANCODE_CLAIM_OWNER_REQUIRED');
+    throw new Error('STARCODE_CLAIM_OWNER_REQUIRED');
   }
 }
 
 function assertActiveClaim(claim: ClaimV1): void {
   if (claim.state !== 'active') {
-    throw new Error('MANCODE_CLAIM_NOT_ACTIVE');
+    throw new Error('STARCODE_CLAIM_NOT_ACTIVE');
   }
 }
 
@@ -757,8 +757,8 @@ function assertClaimFreshForRenewOrTransfer(
 ): void {
   const validity = claimValidity(context, claim);
   if (validity === 'fresh') return;
-  if (validity === 'expired') throw new Error('MANCODE_CLAIM_EXPIRED');
-  throw new Error('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+  if (validity === 'expired') throw new Error('STARCODE_CLAIM_EXPIRED');
+  throw new Error('STARCODE_CLAIM_REVALIDATION_REQUIRED');
 }
 
 function claimValidity(
@@ -780,11 +780,11 @@ function assertRevalidatable(validity: ClaimValidity): void {
   if (validity === 'needs_revalidation' || validity === 'code_ref_stale') {
     return;
   }
-  if (validity === 'expired') throw new Error('MANCODE_CLAIM_EXPIRED');
+  if (validity === 'expired') throw new Error('STARCODE_CLAIM_EXPIRED');
   if (validity === 'fresh') {
-    throw new Error('MANCODE_CLAIM_REVALIDATION_NOT_REQUIRED');
+    throw new Error('STARCODE_CLAIM_REVALIDATION_NOT_REQUIRED');
   }
-  throw new Error('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+  throw new Error('STARCODE_CLAIM_REVALIDATION_REQUIRED');
 }
 
 async function assertTransferRecipient(
@@ -792,13 +792,13 @@ async function assertTransferRecipient(
   toActorId: Ulid,
 ): Promise<void> {
   if (toActorId === context.session.actorId) {
-    throw new Error('MANCODE_CLAIM_TRANSFER_TARGET_INVALID');
+    throw new Error('STARCODE_CLAIM_TRANSFER_TARGET_INVALID');
   }
   if (!context.task.metadata.participants.includes(toActorId)) {
-    throw new Error('MANCODE_PARTICIPANT_REQUIRED');
+    throw new Error('STARCODE_PARTICIPANT_REQUIRED');
   }
   if ((await readSharedActorProfile(context.projectRoot, toActorId)) === null) {
-    throw new Error('MANCODE_PARTICIPANT_JOIN_REQUIRED');
+    throw new Error('STARCODE_PARTICIPANT_JOIN_REQUIRED');
   }
 }
 
@@ -964,7 +964,7 @@ function revalidationExpectedRevisions(
     expected[`checkpoint:${checkpoint.checkpointId}`] = 0;
   }
   const fence = context.coordination.taskHeadFence;
-  if (fence === null) throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+  if (fence === null) throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
   expected[taskHeadEntityKey(context.taskRef)] = fence.fenceRevision;
   return expected;
 }
@@ -979,7 +979,7 @@ export function claimTransferSuccessorId(
   assertUlid(predecessorClaimId, 'claim transfer predecessorClaimId');
   const milliseconds = Date.parse(timestamp);
   if (Number.isNaN(milliseconds)) {
-    throw new Error('MANCODE_CLAIM_TRANSFER_TIMESTAMP_INVALID');
+    throw new Error('STARCODE_CLAIM_TRANSFER_TIMESTAMP_INVALID');
   }
   const entropy = createHash('sha256')
     .update(`claim-transfer:${operationId}:${predecessorClaimId}`, 'utf8')
@@ -990,7 +990,7 @@ export function claimTransferSuccessorId(
 
 function requireCodeHead(context: OpenedV3TaskOperation): string {
   if (context.codeHead === null) {
-    throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+    throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
   }
   return context.codeHead;
 }
@@ -998,7 +998,7 @@ function requireCodeHead(context: OpenedV3TaskOperation): string {
 function assertPositiveRevision(value: number, label: string): void {
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new Error(
-      `MANCODE_${label.toUpperCase().replaceAll(' ', '_')}_INVALID`,
+      `STARCODE_${label.toUpperCase().replaceAll(' ', '_')}_INVALID`,
     );
   }
 }

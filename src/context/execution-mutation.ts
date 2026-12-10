@@ -2,7 +2,7 @@ import path from 'node:path';
 import { executionCommandDigest } from '../runtime/execution-runner.js';
 import type { OpenedV3TaskOperation } from '../runtime/task-operation.js';
 import { assertCiObserverInvocation } from '../system/ci-observer.js';
-import { packagedVitestReporterPath } from '../system/tdd-evidence.js';
+import { buildVitestArgv } from '../system/tdd-evidence.js';
 import { digestCanonicalJson } from './canonical.js';
 import {
   type ExecutionAction,
@@ -12,7 +12,7 @@ import {
   reduceExecution,
 } from './execution-ledger.js';
 import { createUlid } from './ids.js';
-import type { ManEvidenceSubject } from './man-delivery-evidence.js';
+import type { StarEvidenceSubject } from './star-delivery-evidence.js';
 import {
   type VerificationComponentEvidence,
   type VerificationLedgerV2,
@@ -46,7 +46,7 @@ export function ciObserverTarget(
     target = parseCiContract(JSON.parse(run.argv[3] ?? 'null'));
     assertCiObserverInvocation(run, target);
   } catch {
-    throw new Error('MANCODE_EXECUTION_CI_OBSERVER_REQUIRED');
+    throw new Error('STARCODE_EXECUTION_CI_OBSERVER_REQUIRED');
   }
   const {
     candidateSha: _candidate,
@@ -61,7 +61,7 @@ export function ciObserverTarget(
     ),
   };
   if (digestCanonicalJson(comparable) !== digestCanonicalJson(policy.ci))
-    throw new Error('MANCODE_EXECUTION_CI_CONTRACT_MISMATCH');
+    throw new Error('STARCODE_EXECUTION_CI_CONTRACT_MISMATCH');
   return target;
 }
 
@@ -74,14 +74,14 @@ export function assertExecutionActionAuthority(
     context.task.verification.schemaVersion !== 2 ||
     context.task.metadata.governance.policyVersions.verification !== 2
   )
-    throw new Error('MANCODE_EXECUTION_POLICY_REQUIRED');
+    throw new Error('STARCODE_EXECUTION_POLICY_REQUIRED');
   assertSoloHandoffSession(context.task.metadata, context.session);
   if (
     action &&
     ['run.reserve', 'attempt.reserve'].includes(action.type) &&
     context.task.metadata.status === 'blocked'
   )
-    throw new Error('MANCODE_EXECUTION_TASK_BLOCKED');
+    throw new Error('STARCODE_EXECUTION_TASK_BLOCKED');
   if (
     action &&
     [
@@ -93,34 +93,34 @@ export function assertExecutionActionAuthority(
     ].includes(action.type) &&
     context.task.metadata.ownerActorId !== context.session.actorId
   )
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   if (
     !isActiveSoloHandoff(context.task.metadata) &&
     context.task.metadata.ownerActorId !== context.session.actorId
   )
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   if (
     context.task.metadata.status !== 'in_progress' &&
     context.task.metadata.status !== 'blocked'
   )
-    throw new Error('MANCODE_EXECUTION_TASK_NOT_ACTIVE');
+    throw new Error('STARCODE_EXECUTION_TASK_NOT_ACTIVE');
   if (
     !isActiveSoloHandoff(context.task.metadata) &&
     (context.task.metadata.governance.planDecision !== 'governed_execution' ||
       context.task.metadata.currentStep < 5)
   )
-    throw new Error('MANCODE_EXECUTION_PLAN_REQUIRED');
+    throw new Error('STARCODE_EXECUTION_PLAN_REQUIRED');
 }
 
 export function buildExecutionVerification(
   context: OpenedV3TaskOperation,
   action: ExecutionAction,
-  subject: ManEvidenceSubject,
+  subject: StarEvidenceSubject,
 ): VerificationLedgerV2 {
   assertExecutionActionAuthority(context, action);
   const previous = context.task.verification;
   if (previous.schemaVersion !== 2)
-    throw new Error('MANCODE_EXECUTION_POLICY_REQUIRED');
+    throw new Error('STARCODE_EXECUTION_POLICY_REQUIRED');
   if (
     action.type === 'run.reserve' &&
     action.runnerArgv !== undefined &&
@@ -129,13 +129,9 @@ export function buildExecutionVerification(
     if (
       !['tdd_red', 'tdd_green', 'regression_replay'].includes(action.purpose) ||
       digestCanonicalJson(action.runnerArgv) !==
-        digestCanonicalJson([
-          ...action.argv,
-          '--reporter',
-          packagedVitestReporterPath(),
-        ])
+        digestCanonicalJson(buildVitestArgv(action.argv))
     )
-      throw new Error('MANCODE_EXECUTION_RUNNER_ARGV_INVALID');
+      throw new Error('STARCODE_EXECUTION_RUNNER_ARGV_INVALID');
   }
   if (action.type === 'run.reserve' && action.purpose === 'ci_observation') {
     ciObserverTarget(
@@ -152,10 +148,10 @@ export function buildExecutionVerification(
     const run = previous.execution.runs.find(
       (item) => item.runId === action.runId,
     );
-    if (!run) throw new Error('MANCODE_EXECUTION_RUN_UNKNOWN');
+    if (!run) throw new Error('STARCODE_EXECUTION_RUN_UNKNOWN');
     const target = ciObserverTarget(run, previous.execution.policy);
     if (digestCanonicalJson(target) !== digestCanonicalJson(action.target))
-      throw new Error('MANCODE_EXECUTION_CI_TARGET_MISMATCH');
+      throw new Error('STARCODE_EXECUTION_CI_TARGET_MISMATCH');
   }
   if (action.type === 'run.start' || action.type === 'run.finish') {
     const run = previous.execution.runs.find(
@@ -174,7 +170,7 @@ export function buildExecutionVerification(
         ) ||
         run.checkoutId !== context.runtime.checkoutId)
     )
-      throw new Error('MANCODE_EXECUTION_COMMAND_IDENTITY_MISMATCH');
+      throw new Error('STARCODE_EXECUTION_COMMAND_IDENTITY_MISMATCH');
   }
   const authority = {
     actorId: context.session.actorId,
@@ -241,17 +237,17 @@ export function buildExecutionVerification(
       const definition = execution.policy.checks.find(
         (item) => item.id === run.checkId,
       );
-      if (!definition) throw new Error('MANCODE_EXECUTION_CHECK_UNKNOWN');
+      if (!definition) throw new Error('STARCODE_EXECUTION_CHECK_UNKNOWN');
       for (const check of checks.filter((item) =>
         definition?.acceptanceIds.includes(item.displayId),
       )) {
         if (check.automated === null)
-          throw new Error('MANCODE_EXECUTION_AUTOMATED_SLOT_REQUIRED');
+          throw new Error('STARCODE_EXECUTION_AUTOMATED_SLOT_REQUIRED');
         const surface = context.task.requirements.acceptanceCriteria.find(
           (item) => item.criterionId === check.criterionId,
         )?.verificationSurfaces?.automated;
         if (surface !== definition?.surface)
-          throw new Error('MANCODE_EXECUTION_SURFACE_MISMATCH');
+          throw new Error('STARCODE_EXECUTION_SURFACE_MISMATCH');
         const passed = run.state === 'succeeded';
         check.automated = {
           ...empty(),
@@ -279,7 +275,7 @@ export function buildExecutionVerification(
       !action.acceptanceIds.length ||
       !action.summary.trim()
     )
-      throw new Error('MANCODE_EXECUTION_MANUAL_CONFIRMATION_REQUIRED');
+      throw new Error('STARCODE_EXECUTION_MANUAL_CONFIRMATION_REQUIRED');
     for (const acceptanceId of action.acceptanceIds) {
       const check = checks.find((item) => item.displayId === acceptanceId);
       const criterion = context.task.requirements.acceptanceCriteria.find(
@@ -289,7 +285,7 @@ export function buildExecutionVerification(
         !check?.manual ||
         criterion?.verificationSurfaces?.manual !== action.surface
       )
-        throw new Error('MANCODE_EXECUTION_MANUAL_SURFACE_MISMATCH');
+        throw new Error('STARCODE_EXECUTION_MANUAL_SURFACE_MISMATCH');
       check.manual = {
         ...empty(),
         status: 'passed',

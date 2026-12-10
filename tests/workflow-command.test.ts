@@ -2,25 +2,30 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { init } from '../src/commands/init.js';
 import {
   EXIT_INVALID_ARG,
   EXIT_OK,
   workflow,
 } from '../src/commands/workflow.js';
 import { createWorkflow, readWorkflow } from '../src/system/workflow.js';
+import { init } from './helpers/legacy-init.js';
 
-describe('mancode workflow command', () => {
+describe('starcode workflow command', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-workflow-command-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-workflow-command-'));
     await mkdir(path.join(dir, '.git'), { recursive: true });
     await silentInit(dir);
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('workflow list is empty on initialized project', async () => {
@@ -31,14 +36,14 @@ describe('mancode workflow command', () => {
 
   it('workflow create creates metadata through the command path', async () => {
     const logs = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'add', 'oauth', 'login'], {
+      workflow(dir, 'create', ['star', 'add', 'oauth', 'login'], {
         json: true,
       }),
     );
     const meta = JSON.parse(logs.stdout.join('\n'));
 
     expect(logs.code).toBe(EXIT_OK);
-    expect(meta.mode).toBe('man');
+    expect(meta.mode).toBe('star');
     expect(meta.task).toBe('add oauth login');
     await expect(readWorkflow(dir, meta.taskId)).resolves.toMatchObject({
       task: 'add oauth login',
@@ -51,7 +56,7 @@ describe('mancode workflow command', () => {
 
   it('requires ready requirements and a plan before the plan gate', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'plan', 'a', 'feature'], { json: true }),
+      workflow(dir, 'create', ['star', 'plan', 'a', 'feature'], { json: true }),
     );
     const meta = JSON.parse(created.stdout.join('\n'));
 
@@ -86,22 +91,22 @@ describe('mancode workflow command', () => {
 
   it('hands a confirmed plan to solo without abandoning the workflow', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'build', 'a', 'prototype'], {
+      workflow(dir, 'create', ['star', 'build', 'a', 'prototype'], {
         json: true,
       }),
     );
     const meta = JSON.parse(created.stdout.join('\n'));
     await preparePlanGate(dir, meta.taskId);
-    const statePath = path.join(dir, '.mancode', 'state.json');
+    const statePath = path.join(dir, '.starcode', 'state.json');
     const state = JSON.parse(await readFile(statePath, 'utf-8'));
     await writeFile(
       statePath,
       `${JSON.stringify(
         {
           ...state,
-          currentMode: 'man',
+          currentMode: 'star',
           currentTask: meta.taskId,
-          currentWorkflowMode: 'man',
+          currentWorkflowMode: 'star',
         },
         null,
         2,
@@ -130,7 +135,7 @@ describe('mancode workflow command', () => {
 
   it('completes a solo handoff and removes it from Active Plans', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'deliver', 'a', 'prototype'], {
+      workflow(dir, 'create', ['star', 'deliver', 'a', 'prototype'], {
         json: true,
       }),
     );
@@ -155,10 +160,10 @@ describe('mancode workflow command', () => {
       }),
     );
     const state = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'state.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'state.json'), 'utf-8'),
     );
     const spec = await readFile(
-      path.join(dir, '.mancode', 'memory', 'spec.md'),
+      path.join(dir, '.starcode', 'memory', 'spec.md'),
       'utf-8',
     );
 
@@ -174,7 +179,7 @@ describe('mancode workflow command', () => {
 
   it('refuses to overwrite another active solo plan', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'replacement', 'plan'], { json: true }),
+      workflow(dir, 'create', ['star', 'replacement', 'plan'], { json: true }),
     );
     const meta = JSON.parse(created.stdout.join('\n'));
     await preparePlanGate(dir, meta.taskId);
@@ -187,7 +192,7 @@ describe('mancode workflow command', () => {
       workflow(dir, 'handoff', [meta.taskId], { to: 'solo' }),
     );
     const state = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'state.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'state.json'), 'utf-8'),
     );
 
     expect(handedOff.code).toBe(EXIT_INVALID_ARG);
@@ -202,7 +207,7 @@ describe('mancode workflow command', () => {
 
   it('applies the plan-only decision and returns state to solo together', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'plan', 'only'], { json: true }),
+      workflow(dir, 'create', ['star', 'plan', 'only'], { json: true }),
     );
     const meta = JSON.parse(created.stdout.join('\n'));
     await preparePlanGate(dir, meta.taskId);
@@ -215,7 +220,7 @@ describe('mancode workflow command', () => {
       }),
     );
     const state = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'state.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'state.json'), 'utf-8'),
     );
 
     expect(decided.code).toBe(EXIT_OK);
@@ -234,7 +239,7 @@ describe('mancode workflow command', () => {
 
   it('keeps blocking requirements at step 2', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'clarify', 'scope'], { json: true }),
+      workflow(dir, 'create', ['star', 'clarify', 'scope'], { json: true }),
     );
     const meta = JSON.parse(created.stdout.join('\n'));
     const input = await writeRequirementsInput(dir, meta.taskId, {
@@ -264,7 +269,7 @@ describe('mancode workflow command', () => {
 
   it('blocks review and later steps until required verification passes', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'verify', 'behavior'], { json: true }),
+      workflow(dir, 'create', ['star', 'verify', 'behavior'], { json: true }),
     );
     const meta = JSON.parse(created.stdout.join('\n'));
     await prepareGovernedWorkflow(dir, meta.taskId, 6);
@@ -306,7 +311,7 @@ describe('mancode workflow command', () => {
 
   it('requires explicit manual confirmation and guards the unblock path', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'verify', 'pointer', 'lock'], {
+      workflow(dir, 'create', ['star', 'verify', 'pointer', 'lock'], {
         json: true,
       }),
     );
@@ -356,7 +361,7 @@ describe('mancode workflow command', () => {
 
   it('rejects legacy step names in policy-v2 skipped steps', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'strict', 'review'], { json: true }),
+      workflow(dir, 'create', ['star', 'strict', 'review'], { json: true }),
     );
     const meta = JSON.parse(created.stdout.join('\n'));
 
@@ -381,7 +386,7 @@ describe('mancode workflow command', () => {
 
   it('requires structured automated verification evidence', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'structured', 'evidence'], {
+      workflow(dir, 'create', ['star', 'structured', 'evidence'], {
         json: true,
       }),
     );
@@ -414,7 +419,7 @@ describe('mancode workflow command', () => {
 
   it('invalidates pre-remediation evidence and permits Step 9 re-verification', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'remediate', 'and', 'reverify'], {
+      workflow(dir, 'create', ['star', 'remediate', 'and', 'reverify'], {
         json: true,
       }),
     );
@@ -487,7 +492,7 @@ describe('mancode workflow command', () => {
 
   it('requires summary.md even when the user explicitly skips review', async () => {
     const created = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'finish', 'verified', 'work'], {
+      workflow(dir, 'create', ['star', 'finish', 'verified', 'work'], {
         json: true,
       }),
     );
@@ -535,7 +540,7 @@ describe('mancode workflow command', () => {
   });
 
   it('workflow update updates metadata through the command path', async () => {
-    const meta = await createWorkflow(dir, 'fix login bug', 'man');
+    const meta = await createWorkflow(dir, 'fix login bug', 'star');
 
     const logs = await captureLog(() =>
       workflow(dir, 'update', [meta.taskId], {
@@ -559,7 +564,7 @@ describe('mancode workflow command', () => {
   });
 
   it('workflow review enforces a bounded targeted review', async () => {
-    const meta = await createWorkflow(dir, 'review login change', 'man');
+    const meta = await createWorkflow(dir, 'review login change', 'star');
     await captureLog(() =>
       workflow(dir, 'update', [meta.taskId], { step: '6' }),
     );
@@ -574,7 +579,7 @@ describe('mancode workflow command', () => {
     expect(initialized.code).toBe(EXIT_OK);
 
     await writeFile(
-      path.join(dir, '.mancode', 'workflows', meta.taskId, 'film-report-1.md'),
+      path.join(dir, '.starcode', 'workflows', meta.taskId, 'film-report-1.md'),
       '# Film report\n',
       'utf-8',
     );
@@ -599,7 +604,7 @@ describe('mancode workflow command', () => {
   });
 
   it('workflow completion rejects an unfinished governed review', async () => {
-    const meta = await createWorkflow(dir, 'review checkout change', 'man');
+    const meta = await createWorkflow(dir, 'review checkout change', 'star');
     await captureLog(() =>
       workflow(dir, 'update', [meta.taskId], { step: '6' }),
     );
@@ -634,7 +639,7 @@ describe('mancode workflow command', () => {
   });
 
   it('workflow update rejects partially numeric steps', async () => {
-    const meta = await createWorkflow(dir, 'invalid step', 'man');
+    const meta = await createWorkflow(dir, 'invalid step', 'star');
 
     const logs = await captureLog(() =>
       workflow(dir, 'update', [meta.taskId], { step: '2garbage' }),
@@ -655,11 +660,11 @@ describe('mancode workflow command', () => {
     expect(logs.stderr.join('\n')).toContain(
       'invalid workflow mode: unknown-mode',
     );
-    expect(logs.stderr.join('\n')).toContain('<man|manba|manteam>');
+    expect(logs.stderr.join('\n')).toContain('<star|starba|starteam>');
   });
 
   it('workflow update rejects a blocking reason for a non-blocked status', async () => {
-    const meta = await createWorkflow(dir, 'invalid blocking reason', 'man');
+    const meta = await createWorkflow(dir, 'invalid blocking reason', 'star');
 
     const logs = await captureLog(() =>
       workflow(dir, 'update', [meta.taskId], {
@@ -675,7 +680,7 @@ describe('mancode workflow command', () => {
   });
 
   it('workflow update increments plan versions exactly once', async () => {
-    const meta = await createWorkflow(dir, 'revise plan', 'man');
+    const meta = await createWorkflow(dir, 'revise plan', 'star');
 
     const updated = await captureLog(() =>
       workflow(dir, 'update', [meta.taskId], {
@@ -696,7 +701,7 @@ describe('mancode workflow command', () => {
   });
 
   it('workflow update rejects plan revisions before the step 4 gate', async () => {
-    const meta = await createWorkflow(dir, 'premature revision', 'man');
+    const meta = await createWorkflow(dir, 'premature revision', 'star');
 
     const logs = await captureLog(() =>
       workflow(dir, 'update', [meta.taskId], { planVersion: '2' }),
@@ -724,33 +729,33 @@ describe('mancode workflow command', () => {
   });
 
   it('adds Active Plans only after the plan reaches the step 4 gate', async () => {
-    const meta = await createWorkflow(dir, 'plan timing', 'man');
+    const meta = await createWorkflow(dir, 'plan timing', 'star');
     await workflow(dir, 'update', [meta.taskId], { step: '3' });
 
     const before = await readFile(
-      path.join(dir, '.mancode', 'memory', 'spec.md'),
+      path.join(dir, '.starcode', 'memory', 'spec.md'),
       'utf-8',
     );
     expect(before).not.toContain(meta.taskId);
 
     await workflow(dir, 'update', [meta.taskId], { step: '4' });
     const after = await readFile(
-      path.join(dir, '.mancode', 'memory', 'spec.md'),
+      path.join(dir, '.starcode', 'memory', 'spec.md'),
       'utf-8',
     );
     expect(after).toContain(meta.taskId);
   });
 
   it('workflow list shows created workflow', async () => {
-    const meta = await createWorkflow(dir, 'add oauth login', 'man');
+    const meta = await createWorkflow(dir, 'add oauth login', 'star');
 
     const logs = await captureLog(() => workflow(dir, 'list'));
 
     expect(logs.code).toBe(EXIT_OK);
     const output = logs.stdout.join('\n');
-    expect(output).toContain('mancode workflows');
+    expect(output).toContain('starcode workflows');
     expect(output).toContain(meta.taskId);
-    expect(output).toContain('man');
+    expect(output).toContain('star');
     expect(output).toContain('in_progress');
     expect(output).toContain('Step 1/9');
     expect(output).toContain('plan=v1');
@@ -765,11 +770,11 @@ describe('mancode workflow command', () => {
     const output = logs.stdout.join('\n');
     expect(output).toContain(`Workflow:    ${meta.taskId}`);
     expect(output).toContain('Task:        fix login bug');
-    expect(output).toContain('Mode:        manba');
+    expect(output).toContain('Mode:        starba');
   });
 
   it('workflow show displays the current plan version for governed workflows', async () => {
-    const meta = await createWorkflow(dir, 'plan visibility', 'man');
+    const meta = await createWorkflow(dir, 'plan visibility', 'star');
 
     const logs = await captureLog(() => workflow(dir, 'show', [meta.taskId]));
 
@@ -778,7 +783,7 @@ describe('mancode workflow command', () => {
   });
 
   it('workflow show --json includes active child workflows', async () => {
-    const parent = await createWorkflow(dir, 'parent task', 'man');
+    const parent = await createWorkflow(dir, 'parent task', 'star');
     await workflow(dir, 'update', [parent.taskId], { step: '6' });
     const child = await createWorkflow(dir, 'child task', 'mamba', {
       parentTaskId: parent.taskId,
@@ -793,9 +798,9 @@ describe('mancode workflow command', () => {
     expect(shown.activeChildren[0].taskId).toBe(child.taskId);
   });
 
-  it('creates and completes linked manba workflows through the CLI contract', async () => {
+  it('creates and completes linked starba workflows through the CLI contract', async () => {
     const parentLogs = await captureLog(() =>
-      workflow(dir, 'create', ['man', 'parent', 'implementation'], {
+      workflow(dir, 'create', ['star', 'parent', 'implementation'], {
         json: true,
       }),
     );
@@ -803,7 +808,7 @@ describe('mancode workflow command', () => {
     await prepareGovernedWorkflow(dir, parent.taskId, 6);
 
     const childLogs = await captureLog(() =>
-      workflow(dir, 'create', ['manba', 'verify', 'regression'], {
+      workflow(dir, 'create', ['starba', 'verify', 'regression'], {
         parentTask: parent.taskId,
         json: true,
       }),
@@ -830,7 +835,7 @@ describe('mancode workflow command', () => {
     });
   });
 
-  it('accepts every documented standalone manba outcome through the CLI', async () => {
+  it('accepts every documented standalone starba outcome through the CLI', async () => {
     for (const outcome of [
       'fixed',
       'verified',
@@ -838,7 +843,7 @@ describe('mancode workflow command', () => {
       'manual_test_required',
     ]) {
       const createdLogs = await captureLog(() =>
-        workflow(dir, 'create', ['manba', `outcome-${outcome}`], {
+        workflow(dir, 'create', ['starba', `outcome-${outcome}`], {
           json: true,
         }),
       );
@@ -870,17 +875,21 @@ describe('mancode workflow command', () => {
 
     expect(createdLogs.code).toBe(EXIT_OK);
     expect(created.mode).toBe('mamba');
-    expect(shownLogs.stdout.join('\n')).toContain('Mode:        manba');
+    expect(shownLogs.stdout.join('\n')).toContain('Mode:        starba');
     expect(shownLogs.stdout.join('\n')).not.toContain('Mode:        mamba');
   });
 
-  it('propagates a CLI-blocked manba child to its parent', async () => {
-    const parent = await createWorkflow(dir, 'parent for blocked child', 'man');
+  it('propagates a CLI-blocked starba child to its parent', async () => {
+    const parent = await createWorkflow(
+      dir,
+      'parent for blocked child',
+      'star',
+    );
     await captureLog(() =>
       workflow(dir, 'update', [parent.taskId], { step: '6' }),
     );
     const childLogs = await captureLog(() =>
-      workflow(dir, 'create', ['manba', 'blocked-child'], {
+      workflow(dir, 'create', ['starba', 'blocked-child'], {
         parentTask: parent.taskId,
         json: true,
       }),
@@ -909,7 +918,7 @@ describe('mancode workflow command', () => {
   });
 
   it('workflow clean --dry-run does not delete files', async () => {
-    const meta = await createWorkflow(dir, 'temp cleanup task', 'man');
+    const meta = await createWorkflow(dir, 'temp cleanup task', 'star');
     await rewriteMetadata(dir, { ...meta, status: 'completed' });
 
     const logs = await captureLog(() =>
@@ -922,8 +931,8 @@ describe('mancode workflow command', () => {
   });
 
   it('workflow clean --older-than 30d only deletes old workflows', async () => {
-    const oldMeta = await createWorkflow(dir, 'old task', 'man');
-    const recentMeta = await createWorkflow(dir, 'recent task', 'man');
+    const oldMeta = await createWorkflow(dir, 'old task', 'star');
+    const recentMeta = await createWorkflow(dir, 'recent task', 'star');
     await rewriteMetadata(dir, {
       ...oldMeta,
       status: 'completed',
@@ -942,7 +951,7 @@ describe('mancode workflow command', () => {
   });
 
   it('workflow clean preserves planned and blocked workflows', async () => {
-    const planned = await createWorkflow(dir, 'saved plan', 'man');
+    const planned = await createWorkflow(dir, 'saved plan', 'star');
     await workflow(dir, 'update', [planned.taskId], {
       step: '4',
       status: 'planned',
@@ -964,7 +973,7 @@ describe('mancode workflow command', () => {
     const parent = await createWorkflow(
       dir,
       'corrupted terminal parent',
-      'man',
+      'star',
     );
     await workflow(dir, 'update', [parent.taskId], { step: '6' });
     await createWorkflow(dir, 'active child', 'mamba', {
@@ -987,7 +996,7 @@ describe('mancode workflow command', () => {
   });
 
   it('workflow clean does not orphan a newer terminal child', async () => {
-    const parent = await createWorkflow(dir, 'old completed parent', 'man');
+    const parent = await createWorkflow(dir, 'old completed parent', 'star');
     await workflow(dir, 'update', [parent.taskId], { step: '6' });
     const child = await createWorkflow(dir, 'recent completed child', 'mamba', {
       parentTaskId: parent.taskId,
@@ -1138,16 +1147,16 @@ async function pointStateAtWorkflow(
   taskId: string,
   activeSoloPlan: { taskId: string; planVersion: number } | null = null,
 ): Promise<void> {
-  const statePath = path.join(dir, '.mancode', 'state.json');
+  const statePath = path.join(dir, '.starcode', 'state.json');
   const state = JSON.parse(await readFile(statePath, 'utf-8'));
   await writeFile(
     statePath,
     `${JSON.stringify(
       {
         ...state,
-        currentMode: 'man',
+        currentMode: 'star',
         currentTask: taskId,
-        currentWorkflowMode: 'man',
+        currentWorkflowMode: 'star',
         activeSoloPlan,
       },
       null,
@@ -1177,7 +1186,7 @@ async function writeWorkflowArtifact(
   content: string,
 ): Promise<void> {
   await writeFile(
-    path.join(dir, '.mancode', 'workflows', taskId, filename),
+    path.join(dir, '.starcode', 'workflows', taskId, filename),
     content,
     'utf-8',
   );
@@ -1188,7 +1197,7 @@ async function rewriteMetadata(
   meta: Awaited<ReturnType<typeof createWorkflow>>,
 ): Promise<void> {
   await writeFile(
-    path.join(dir, '.mancode', 'workflows', meta.taskId, 'metadata.json'),
+    path.join(dir, '.starcode', 'workflows', meta.taskId, 'metadata.json'),
     `${JSON.stringify(meta, null, 2)}\n`,
     'utf-8',
   );

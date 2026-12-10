@@ -34,10 +34,10 @@ export interface UpgradeContinuation {
 }
 
 async function receiptPath(root: string, create = false): Promise<string> {
-  const directory = path.join(root, '.mancode', 'local', 'upgrade');
+  const directory = path.join(root, '.starcode', 'local', 'upgrade');
   // Validate existing parents before recursive mkdir can follow a redirected
   // ancestor and create an upgrade directory outside this checkout.
-  for (const relative of ['.mancode', '.mancode/local']) {
+  for (const relative of ['.starcode', '.starcode/local']) {
     const parent = path.join(root, relative);
     try {
       const stat = await lstat(parent);
@@ -46,7 +46,7 @@ async function receiptPath(root: string, create = false): Promise<string> {
         stat.isSymbolicLink() ||
         (await realpath(parent)) !== path.resolve(parent)
       )
-        throw new Error('MANCODE_UPGRADE_RECEIPT_PATH_INVALID');
+        throw new Error('STARCODE_UPGRADE_RECEIPT_PATH_INVALID');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
@@ -55,10 +55,10 @@ async function receiptPath(root: string, create = false): Promise<string> {
   try {
     const stat = await lstat(directory);
     if (!stat.isDirectory() || stat.isSymbolicLink()) {
-      throw new Error('MANCODE_UPGRADE_RECEIPT_PATH_INVALID');
+      throw new Error('STARCODE_UPGRADE_RECEIPT_PATH_INVALID');
     }
     if ((await realpath(directory)) !== path.resolve(directory))
-      throw new Error('MANCODE_UPGRADE_RECEIPT_PATH_INVALID');
+      throw new Error('STARCODE_UPGRADE_RECEIPT_PATH_INVALID');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
@@ -73,7 +73,7 @@ export async function readUpgradeContinuation(
   try {
     const stat = await lstat(target);
     if (!stat.isFile() || stat.isSymbolicLink())
-      throw new Error('MANCODE_UPGRADE_RECEIPT_PATH_INVALID');
+      throw new Error('STARCODE_UPGRADE_RECEIPT_PATH_INVALID');
     value = JSON.parse(await readFile(target, 'utf8'));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
@@ -116,7 +116,7 @@ export async function readUpgradeContinuation(
     typeof value.createdSession !== 'boolean' ||
     !['installing', 'project'].includes(String(value.phase))
   ) {
-    throw new Error('MANCODE_UPGRADE_RECEIPT_INVALID');
+    throw new Error('STARCODE_UPGRADE_RECEIPT_INVALID');
   }
   assertUlid(value.operationId, 'upgrade operationId');
   assertUlid(value.sessionId, 'upgrade sessionId');

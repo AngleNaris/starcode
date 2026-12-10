@@ -29,7 +29,7 @@ import {
   createV3HandoffDraft,
   offerV3Handoff,
 } from '../src/team/handoff-operation.js';
-import { confirmManteamPlan } from './helpers/manteam-plan.js';
+import { confirmStarteamPlan } from './helpers/starteam-plan.js';
 
 const execFile = promisify(execFileCallback);
 const NOW = new Date('2026-07-18T10:00:00.000Z');
@@ -41,7 +41,7 @@ describe('V3 linked-worktree end to end', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-worktree-e2e-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-worktree-e2e-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     linked = null;
     await mkdir(root, { recursive: true });
@@ -59,9 +59,19 @@ describe('V3 linked-worktree end to end', () => {
       await git(root, ['worktree', 'remove', '--force', linked]).catch(
         () => undefined,
       );
-      await rm(linked, { recursive: true, force: true });
+      await rm(linked, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('uses Git for shared task delivery and the common dir for immediate claim coordination', async () => {
@@ -82,7 +92,7 @@ describe('V3 linked-worktree end to end', () => {
 
     linked = path.join(
       tmpdir(),
-      `mancode-v3-worktree-linked-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-worktree-linked-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await git(root, ['worktree', 'add', '-b', 'worktree-b', linked]);
     await ensureProjectRuntimeContext(linked, NOW);
@@ -93,7 +103,7 @@ describe('V3 linked-worktree end to end', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Coordinate authentication boundary changes across two worktrees.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: sessionA,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -103,7 +113,7 @@ describe('V3 linked-worktree end to end', () => {
       operationId: id(11),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: created.taskRef,
       sessionId: sessionA,
@@ -113,7 +123,7 @@ describe('V3 linked-worktree end to end', () => {
 
     await expect(
       new V3ContextStore(linked).readTaskSnapshot(created.taskRef),
-    ).rejects.toThrow('MANCODE_TASK_NOT_FOUND');
+    ).rejects.toThrow('STARCODE_TASK_NOT_FOUND');
 
     await commitSharedAuthority(root, 'publish shared task');
     await reconcileV3TaskHead({
@@ -158,7 +168,7 @@ describe('V3 linked-worktree end to end', () => {
         operationId: id(23),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_SCOPE_CONFLICT');
+    ).rejects.toThrow('STARCODE_SCOPE_CONFLICT');
 
     const secondClaim = await acquireV3Claim({
       projectRoot: linked,
@@ -203,7 +213,7 @@ describe('V3 linked-worktree end to end', () => {
 
     linked = path.join(
       tmpdir(),
-      `mancode-v3-worktree-handoff-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-worktree-handoff-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await git(root, ['worktree', 'add', '-b', 'worktree-handoff', linked]);
     await ensureProjectRuntimeContext(linked, NOW);
@@ -214,7 +224,7 @@ describe('V3 linked-worktree end to end', () => {
     const workflow = await createV3Workflow({
       projectRoot: root,
       task: 'Recover a linked-worktree handoff without duplicate ownership.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: sessionA,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -224,7 +234,7 @@ describe('V3 linked-worktree end to end', () => {
       operationId: id(48),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: workflow.taskRef,
       sessionId: sessionA,
@@ -301,7 +311,7 @@ describe('V3 linked-worktree end to end', () => {
           now: NOW,
         }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
     const recovered = await executeOperationRecovery({
       projectRoot: linked,
@@ -353,8 +363,8 @@ async function commitSharedAuthority(
   await git(projectRoot, [
     'add',
     '--force',
-    '.mancode/schema.json',
-    '.mancode/shared',
+    '.starcode/schema.json',
+    '.starcode/shared',
   ]);
   await git(projectRoot, ['commit', '-m', message]);
 }

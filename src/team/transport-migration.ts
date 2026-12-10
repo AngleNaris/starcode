@@ -246,14 +246,14 @@ export async function previewTransportMigration(
     input.operationStore.kind === 'checkout_local' ||
     input.operationStore.workspaceId !== config.workspaceId
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_OPERATION_STORE_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_OPERATION_STORE_INVALID');
   }
   assertSourceConfig(config, input);
   if (config.revision !== input.expectedConfigRevision) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   if (unfinished.length > 0) {
-    throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+    throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   }
   const snapshot = await inspectSource(input.source, config, input.operationId);
   assertNoPendingOperations(snapshot, input.operationId);
@@ -315,7 +315,7 @@ export async function recoverTransportMigration(
     input.operationId,
   );
   if (journal === null || journal.type !== 'transport_migrate') {
-    throw new Error('MANCODE_OPERATION_JOURNAL_NOT_FOUND');
+    throw new Error('STARCODE_OPERATION_JOURNAL_NOT_FOUND');
   }
   assertRecoveryIdentity(input, journal);
   if (journal.state === 'aborted') return { state: 'aborted', journal };
@@ -434,7 +434,7 @@ async function abortMigration(
   journal: OperationJournalV1,
 ): Promise<TransportMigrationRecoveryResult> {
   if (journal.state === 'repair_required') {
-    throw new Error('MANCODE_OPERATION_ABORT_UNSAFE');
+    throw new Error('STARCODE_OPERATION_ABORT_UNSAFE');
   }
   const [config, stagedValue, establishedValue] = await Promise.all([
     readConfig(input.config),
@@ -442,7 +442,7 @@ async function abortMigration(
     input.target.readEstablished(journal.operationId),
   ]);
   if (stagedValue === null && establishedValue !== null) {
-    throw new Error('MANCODE_OPERATION_ABORT_UNSAFE');
+    throw new Error('STARCODE_OPERATION_ABORT_UNSAFE');
   }
   if (stagedValue !== null) {
     const staged = parseStagedTransportAuthority(stagedValue);
@@ -451,7 +451,7 @@ async function abortMigration(
       digestCanonicalJson(config) !==
       digestCanonicalJson(staged.manifest.source.config)
     ) {
-      throw new Error('MANCODE_OPERATION_ABORT_UNSAFE');
+      throw new Error('STARCODE_OPERATION_ABORT_UNSAFE');
     }
     await input.target.discard({
       operationId: journal.operationId,
@@ -461,10 +461,10 @@ async function abortMigration(
       (await input.target.readStaged(journal.operationId)) !== null ||
       (await input.target.readEstablished(journal.operationId)) !== null
     ) {
-      throw new Error('MANCODE_OPERATION_ABORT_UNSAFE');
+      throw new Error('STARCODE_OPERATION_ABORT_UNSAFE');
     }
   } else if (!configMatchesUnstagedJournal(config, input, journal)) {
-    throw new Error('MANCODE_OPERATION_ABORT_UNSAFE');
+    throw new Error('STARCODE_OPERATION_ABORT_UNSAFE');
   }
   await input.source.unfreeze({ operationId: journal.operationId });
   const aborted = await updateOperationJournal(
@@ -488,7 +488,7 @@ async function loadRecoveryManifest(
   }
   const config = await readConfig(input.config);
   if (config.transport.mode !== input.source.mode) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_STAGE_MISSING');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_STAGE_MISSING');
   }
   const snapshot = await inspectSource(
     input.source,
@@ -520,7 +520,7 @@ async function assertSourceMatchesManifest(
     (candidate) => candidate.operationId !== input.operationId,
   );
   if (unrelated.length > 0) {
-    throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+    throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   }
   assertNoPendingOperations(snapshot, input.operationId);
   if (
@@ -528,7 +528,7 @@ async function assertSourceMatchesManifest(
     digestCanonicalJson(snapshotFromManifest(manifest)) !==
       digestCanonicalJson(snapshot)
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_SOURCE_CHANGED');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_SOURCE_CHANGED');
   }
 }
 
@@ -651,7 +651,7 @@ async function ensureStepIntent(
   stepId: string,
 ): Promise<OperationJournalV1> {
   const step = journal.steps.find((candidate) => candidate.id === stepId);
-  if (step === undefined) throw new Error('MANCODE_OPERATION_STEP_INVALID');
+  if (step === undefined) throw new Error('STARCODE_OPERATION_STEP_INVALID');
   if (step.state === 'completed') return journal;
   return updateOperationJournal(
     store,
@@ -687,9 +687,9 @@ async function commitJournal(
 
 function completeStep(steps: OperationStep[], stepId: string): OperationStep[] {
   const index = steps.findIndex((step) => step.id === stepId);
-  if (index < 0) throw new Error('MANCODE_OPERATION_STEP_INVALID');
+  if (index < 0) throw new Error('STARCODE_OPERATION_STEP_INVALID');
   if (steps.slice(0, index).some((step) => step.state !== 'completed')) {
-    throw new Error('MANCODE_OPERATION_STEP_ORDER_INVALID');
+    throw new Error('STARCODE_OPERATION_STEP_ORDER_INVALID');
   }
   return steps.map((step, currentIndex) =>
     currentIndex === index ? { ...step, state: 'completed' as const } : step,
@@ -770,7 +770,7 @@ async function activateConfig(
   if (
     digestCanonicalJson(current) !== digestCanonicalJson(manifest.source.config)
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_SPLIT_BRAIN');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_SPLIT_BRAIN');
   }
   const written = parseProjectConfig(
     await configAdapter.compareAndSwap({
@@ -780,7 +780,7 @@ async function activateConfig(
     }),
   );
   if (digestCanonicalJson(written) !== digestCanonicalJson(next)) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_CONFIG_CONFLICT');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_CONFIG_CONFLICT');
   }
   return written;
 }
@@ -893,7 +893,7 @@ async function inspectSource(
     snapshot.transportMode !== source.mode ||
     snapshot.transportEpoch !== config.transport.epoch
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_SOURCE_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_SOURCE_MISMATCH');
   }
   assertAuthoritySnapshotConsistency(snapshot, operationId);
   return {
@@ -921,7 +921,7 @@ function assertNoPendingOperations(
   if (
     snapshot.pendingOperationIds.some((candidate) => candidate !== operationId)
   ) {
-    throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+    throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   }
 }
 
@@ -934,13 +934,13 @@ function assertStartInput(input: TransportMigrationStartInput): void {
     !Number.isSafeInteger(input.expectedConfigRevision) ||
     input.expectedConfigRevision < 1
   ) {
-    throw new Error('MANCODE_EXPECTED_REVISION_INVALID');
+    throw new Error('STARCODE_EXPECTED_REVISION_INVALID');
   }
   if (
     typeof input.joined !== 'boolean' ||
     typeof input.explicitConfirmation !== 'boolean'
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_CONFIRMATION_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_CONFIRMATION_INVALID');
   }
   assertAdapterPair(input.source, input.target);
 }
@@ -957,7 +957,7 @@ function assertAdapterPair(
   target: TransportMigrationTargetAdapter,
 ): void {
   if (source.mode === target.mode) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_MODE_UNCHANGED');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_MODE_UNCHANGED');
   }
   assertTransportRemote(source.mode, source.remote);
   assertTransportRemote(target.mode, target.remote);
@@ -968,7 +968,7 @@ function assertAdapterPair(
     source.authorityId === target.authorityId ||
     !target.coordinationDomainId.startsWith(`${target.mode}:`)
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_TARGET_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_TARGET_INVALID');
   }
 }
 
@@ -980,7 +980,7 @@ function assertSourceConfig(
     config.transport.mode !== input.source.mode ||
     config.transport.remote !== input.source.remote
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_SOURCE_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_SOURCE_MISMATCH');
   }
 }
 
@@ -993,7 +993,7 @@ function assertRecoveryIdentity(
     journal.actorId !== input.actorId ||
     journal.sessionId !== input.sessionId
   ) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_AUTHORIZATION_MISMATCH');
+    throw new Error('STARCODE_OPERATION_RECOVERY_AUTHORIZATION_MISMATCH');
   }
 }
 
@@ -1008,7 +1008,7 @@ function assertJournalManifestBinding(
     !journal.entityLocks.includes(key) ||
     manifest.operationId !== journal.operationId
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_MANIFEST_CONFLICT');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_MANIFEST_CONFLICT');
   }
 }
 
@@ -1025,7 +1025,7 @@ function assertStagedMatches(
     digestCanonicalJson(staged.manifest) !== digestCanonicalJson(manifest) ||
     target.authorityId !== manifest.target.authorityId
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT');
   }
 }
 
@@ -1041,7 +1041,7 @@ function assertEstablishedMatches(
     established.coordinationDomainId !== manifest.target.coordinationDomainId ||
     target.authorityId !== manifest.target.authorityId
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_ESTABLISH_CONFLICT');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_ESTABLISH_CONFLICT');
   }
   assertReissuedClaims(manifest, established.activeClaims);
 }
@@ -1054,7 +1054,7 @@ function assertReissuedClaims(
     (claim) => claim.state === 'active',
   );
   if (sourceClaims.length !== targetClaims.length) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_CLAIM_REISSUE_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_CLAIM_REISSUE_INVALID');
   }
   const sourceIds = new Set(sourceClaims.map((claim) => claim.claimId));
   const mapped = new Set<string>();
@@ -1072,7 +1072,7 @@ function assertReissuedClaims(
       target.authority.mode !== manifest.target.mode ||
       !sameClaimAssignment(source, target)
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_CLAIM_REISSUE_INVALID');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_CLAIM_REISSUE_INVALID');
     }
     mapped.add(source.claimId);
   }
@@ -1126,7 +1126,7 @@ function assertAuthoritySnapshotConsistency(
       );
     })
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
   }
   for (const claim of snapshot.claims) {
     const task = tasks.get(claim.taskRef.taskId);
@@ -1137,10 +1137,10 @@ function assertAuthoritySnapshotConsistency(
       !profiles.has(claim.ownerActorId) ||
       task === undefined
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_CLAIM_SNAPSHOT_INVALID');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_CLAIM_SNAPSHOT_INVALID');
     }
     if (claim.state === 'pending') {
-      throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+      throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
     }
     if (
       claim.state === 'active' &&
@@ -1148,7 +1148,7 @@ function assertAuthoritySnapshotConsistency(
         claim.lastValidatedTaskRevision !== task.taskRevision ||
         claim.lastValidatedCodeRef.head !== task.taskHeadFence.codeRef.head)
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_CLAIM_SNAPSHOT_INVALID');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_CLAIM_SNAPSHOT_INVALID');
     }
   }
   for (const handoff of snapshot.handoffs) {
@@ -1161,11 +1161,11 @@ function assertAuthoritySnapshotConsistency(
       ((handoff.state === 'draft' || handoff.state === 'offered') &&
         handoff.ownershipEpochAtOffer !== task.ownershipEpoch)
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_HANDOFF_SNAPSHOT_INVALID');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_HANDOFF_SNAPSHOT_INVALID');
     }
   }
   if (snapshot.pendingOperationIds.some((id) => id !== operationId)) {
-    throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+    throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   }
 }
 
@@ -1603,7 +1603,7 @@ function assertTransportRemote(
     (mode === 'git-ref' &&
       (typeof remote !== 'string' || !remote.trim() || remote.includes('\0')))
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_REMOTE_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_REMOTE_INVALID');
   }
 }
 

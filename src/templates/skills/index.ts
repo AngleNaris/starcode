@@ -1,23 +1,23 @@
-export { MAN_SKILL } from './man.js';
+export { STAR_SKILL } from './star.js';
 export { MAMBA_SKILL } from './mamba.js';
-export { MANPS_SKILL } from './manps.js';
-export { MANSOLO_SKILL } from './mansolo.js';
-export { MANTEAM_SKILL } from './manteam.js';
+export { STARPS_SKILL } from './starps.js';
+export { STARSOLO_SKILL } from './starsolo.js';
+export { STARTEAM_SKILL } from './starteam.js';
 
 import { MAMBA_SKILL } from './mamba.js';
-import { MAN_SKILL } from './man.js';
-import { MANPS_SKILL } from './manps.js';
-import { MANSOLO_SKILL } from './mansolo.js';
-import { MANTEAM_SKILL } from './manteam.js';
+import { STAR_SKILL } from './star.js';
+import { STARPS_SKILL } from './starps.js';
+import { STARSOLO_SKILL } from './starsolo.js';
+import { STARTEAM_SKILL } from './starteam.js';
 
 /**
  * Skill 规格（用于生成 .claude/skills/<name>/SKILL.md）。
  *
  * skill 文件是纯 markdown（Claude Code 加载后按指令执行）。
- * name 是命令名（如 man → \`/man\`）。
+ * name 是命令名（如 star → \`/star\`）。
  */
 export interface SkillSpec {
-  /** 命令名，不含前缀 /，也是文件名中段（mancode-<name>.md） */
+  /** 命令名，不含前缀 /，也是文件名中段（starcode-<name>.md） */
   name: string;
   /** 一句话描述，告诉 Claude 这个 skill 是干什么的 */
   description: string;
@@ -27,11 +27,11 @@ export interface SkillSpec {
 
 /** 所有 MVP-2 skill（不含 solo，solo 由 inline.ts 提供） */
 export const MVP2_SKILLS: SkillSpec[] = [
-  MAN_SKILL,
+  STAR_SKILL,
   MAMBA_SKILL,
-  MANTEAM_SKILL,
-  MANPS_SKILL,
-  MANSOLO_SKILL,
+  STARTEAM_SKILL,
+  STARPS_SKILL,
+  STARSOLO_SKILL,
 ];
 
 /**

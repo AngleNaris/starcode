@@ -69,7 +69,14 @@ beforeEach(() => {
 
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -211,7 +218,7 @@ async function bootstrap(): Promise<{
 }> {
   const root = path.join(
     tmpdir(),
-    `mancode-git-ref-handoff-repair-${Date.now()}-${Math.random()
+    `starcode-git-ref-handoff-repair-${Date.now()}-${Math.random()
       .toString(16)
       .slice(2)}`,
   );
@@ -255,7 +262,7 @@ async function bootstrap(): Promise<{
   await createV3Workflow({
     projectRoot: root,
     task: 'Recover accepted remote ownership handoff',
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     sessionId: OWNER_SESSION_ID,
     client: 'vitest',
     participantActorIds: [RECEIVER_ID],
@@ -401,7 +408,7 @@ async function readJournal(
 function metadataPath(projectRoot: string): string {
   return path.join(
     projectRoot,
-    '.mancode',
+    '.starcode',
     'shared',
     'workflows',
     TASK_ID,
@@ -412,7 +419,7 @@ function metadataPath(projectRoot: string): string {
 function journalPath(projectRoot: string): string {
   return path.join(
     projectRoot,
-    '.mancode',
+    '.starcode',
     'local',
     'journals',
     'git-ref-handoff',

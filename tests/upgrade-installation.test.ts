@@ -25,9 +25,9 @@ async function write(file: string, value: unknown) {
 }
 async function fixture(packageRoot: string) {
   await write(path.join(packageRoot, 'package.json'), {
-    name: 'mancode',
+    name: 'starcode',
     version: '0.6.8',
-    bin: { mancode: 'dist/cli.js' },
+    bin: { starcode: 'dist/cli.js' },
   });
   const entryPath = path.join(packageRoot, 'dist/cli.js');
   await write(entryPath, 'console.log("0.6.8")');
@@ -44,7 +44,12 @@ beforeEach(async () => {
   );
 });
 afterEach(async () => {
-  await fs.rm(root, { recursive: true, force: true });
+  await fs.rm(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 });
 
 describe('upgrade installation identification', () => {
@@ -52,9 +57,9 @@ describe('upgrade installation identification', () => {
     'preserves %s ownership and tilde style',
     async (section) => {
       await write(path.join(root, 'package.json'), {
-        [section]: { mancode: '~0.6.8' },
+        [section]: { starcode: '~0.6.8' },
       });
-      const entryPath = await fixture(path.join(root, 'node_modules/mancode'));
+      const entryPath = await fixture(path.join(root, 'node_modules/starcode'));
       expect(
         await detectUpgradeInstallation({ cwd: root, entryPath, run }),
       ).toMatchObject({
@@ -67,16 +72,16 @@ describe('upgrade installation identification', () => {
     },
   );
   it.each([
-    'file:../mancode',
-    'github:owner/mancode',
+    'file:../starcode',
+    'github:owner/starcode',
     'workspace:*',
     '>=0.6.8',
     'latest',
   ])('does not rewrite unsupported declaration %s', async (declaration) => {
     await write(path.join(root, 'package.json'), {
-      dependencies: { mancode: declaration },
+      dependencies: { starcode: declaration },
     });
-    const entryPath = await fixture(path.join(root, 'node_modules/mancode'));
+    const entryPath = await fixture(path.join(root, 'node_modules/starcode'));
     expect(
       (await detectUpgradeInstallation({ cwd: root, entryPath, run })).kind,
     ).toBe('unsupported');
@@ -85,10 +90,10 @@ describe('upgrade installation identification', () => {
     'recognizes %s without npm writes',
     async (marker) => {
       await write(path.join(root, 'package.json'), {
-        dependencies: { mancode: '^0.6.8' },
+        dependencies: { starcode: '^0.6.8' },
       });
       await write(path.join(root, marker), '');
-      const entryPath = await fixture(path.join(root, 'node_modules/mancode'));
+      const entryPath = await fixture(path.join(root, 'node_modules/starcode'));
       expect(
         (await detectUpgradeInstallation({ cwd: root, entryPath, run })).kind,
       ).toBe('unsupported');
@@ -100,9 +105,11 @@ describe('upgrade installation identification', () => {
     });
     const project = path.join(root, 'packages/app');
     await write(path.join(project, 'package.json'), {
-      devDependencies: { mancode: '^0.6.8' },
+      devDependencies: { starcode: '^0.6.8' },
     });
-    const entryPath = await fixture(path.join(project, 'node_modules/mancode'));
+    const entryPath = await fixture(
+      path.join(project, 'node_modules/starcode'),
+    );
     expect(
       (await detectUpgradeInstallation({ cwd: project, entryPath, run }))
         .reason,
@@ -110,7 +117,7 @@ describe('upgrade installation identification', () => {
   });
   it('blocks npx and source checkouts', async () => {
     for (const packageRoot of [
-      path.join(root, '_npx/hash/node_modules/mancode'),
+      path.join(root, '_npx/hash/node_modules/starcode'),
       path.join(root, 'source'),
     ]) {
       const entryPath = await fixture(packageRoot);
@@ -121,7 +128,7 @@ describe('upgrade installation identification', () => {
   });
   it('resolves the real entry of an npm link and does not overwrite its source', async () => {
     const entryPath = await fixture(path.join(root, 'source'));
-    const shim = path.join(root, 'mancode');
+    const shim = path.join(root, 'starcode');
     await fs.symlink(entryPath, shim);
     expect(
       (await detectUpgradeInstallation({ cwd: root, entryPath: shim, run }))
@@ -130,10 +137,10 @@ describe('upgrade installation identification', () => {
   });
   it('detects both local and global copies and permits explicit target selection', async () => {
     await write(path.join(root, 'package.json'), {
-      dependencies: { mancode: '0.6.8' },
+      dependencies: { starcode: '0.6.8' },
     });
-    const local = await fixture(path.join(root, 'node_modules/mancode'));
-    const global = await fixture(path.join(globalRoot, 'mancode'));
+    const local = await fixture(path.join(root, 'node_modules/starcode'));
+    const global = await fixture(path.join(globalRoot, 'starcode'));
     const ambiguous = await detectUpgradeInstallation({
       cwd: root,
       entryPath: local,
@@ -155,11 +162,11 @@ describe('upgrade installation identification', () => {
     ).toBe('npm-local');
   });
   it('verifies the actual npm global prefix and bin', async () => {
-    const entryPath = await fixture(path.join(globalRoot, 'mancode'));
+    const entryPath = await fixture(path.join(globalRoot, 'starcode'));
     const prefix = path.join(root, 'global');
     const shim = path.join(
       prefix,
-      process.platform === 'win32' ? 'mancode.cmd' : 'bin/mancode',
+      process.platform === 'win32' ? 'starcode.cmd' : 'bin/starcode',
     );
     await fs.mkdir(path.dirname(shim), { recursive: true });
     if (process.platform === 'win32') await fs.writeFile(shim, '@echo off');
@@ -169,17 +176,17 @@ describe('upgrade installation identification', () => {
     ).toMatchObject({ kind: 'npm-global', prefix });
   });
   it('refuses a package bin pointing outside the package', async () => {
-    await fixture(path.join(root, 'node_modules/mancode'));
-    await write(path.join(root, 'node_modules/mancode/package.json'), {
-      name: 'mancode',
+    await fixture(path.join(root, 'node_modules/starcode'));
+    await write(path.join(root, 'node_modules/starcode/package.json'), {
+      name: 'starcode',
       version: '0.6.8',
-      bin: { mancode: '../../other.js' },
+      bin: { starcode: '../../other.js' },
     });
     expect(
       (
         await detectUpgradeInstallation({
           cwd: root,
-          entryPath: path.join(root, 'node_modules/mancode/dist/cli.js'),
+          entryPath: path.join(root, 'node_modules/starcode/dist/cli.js'),
           run,
         })
       ).kind,

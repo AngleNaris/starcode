@@ -1,4 +1,4 @@
-import { fork } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -39,7 +39,7 @@ async function readLocal<T>(directory: string, name: string): Promise<T> {
   const file = path.join(directory, name);
   const info = await lstat(file);
   if (!info.isFile() || info.isSymbolicLink() || info.size > 20 * 1024 * 1024)
-    throw new Error('MANCODE_RUN_RECEIPT_INVALID');
+    throw new Error('STARCODE_RUN_RECEIPT_INVALID');
   return JSON.parse(await readFile(file, 'utf8')) as T;
 }
 
@@ -53,14 +53,14 @@ async function controlRequest(
     control.port > 65535 ||
     !/^[a-f0-9]{64}$/.test(control.token)
   )
-    throw new Error('MANCODE_RUN_CONTROL_INVALID');
+    throw new Error('STARCODE_RUN_CONTROL_INVALID');
   const response = await fetch(`http://127.0.0.1:${control.port}/${action}`, {
     method: action === 'inspect' ? 'GET' : 'POST',
     headers: { authorization: `Bearer ${control.token}` },
     signal: AbortSignal.timeout(1000),
     redirect: 'error',
   });
-  if (!response.ok) throw new Error('MANCODE_RUN_CONTROL_REJECTED');
+  if (!response.ok) throw new Error('STARCODE_RUN_CONTROL_REJECTED');
   const value = (await response.json()) as {
     identity: ExecutionIdentity;
     state?: string;
@@ -70,7 +70,7 @@ async function controlRequest(
     value.identity.executorId !== control.identity.executorId ||
     value.identity.commandDigest !== control.identity.commandDigest
   )
-    throw new Error('MANCODE_RUN_IDENTITY_MISMATCH');
+    throw new Error('STARCODE_RUN_IDENTITY_MISMATCH');
   return value;
 }
 
@@ -91,7 +91,7 @@ export async function inspectBoundedRun(
       'request.json',
     );
     if (request.runId !== input.runId)
-      throw new Error('MANCODE_RUN_IDENTITY_MISMATCH');
+      throw new Error('STARCODE_RUN_IDENTITY_MISMATCH');
     try {
       const result = await readLocal<BoundedRunResult>(
         input.runDirectory,
@@ -102,7 +102,7 @@ export async function inspectBoundedRun(
         result.identity.executorId !== request.executorId ||
         result.identity.commandDigest !== request.commandDigest
       )
-        throw new Error('MANCODE_RUN_IDENTITY_MISMATCH');
+        throw new Error('STARCODE_RUN_IDENTITY_MISMATCH');
       return { state: 'terminal', result };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -115,7 +115,7 @@ export async function inspectBoundedRun(
       control.identity.runId !== input.runId ||
       control.identity.executorId !== request.executorId
     )
-      throw new Error('MANCODE_RUN_IDENTITY_MISMATCH');
+      throw new Error('STARCODE_RUN_IDENTITY_MISMATCH');
     const observed = await controlRequest(control, 'inspect');
     return {
       state: observed.state === 'ready' ? 'ready' : 'running',
@@ -124,7 +124,8 @@ export async function inspectBoundedRun(
   } catch (error) {
     return {
       state: 'interrupted',
-      reason: error instanceof Error ? error.message : 'MANCODE_RUN_UNVERIFIED',
+      reason:
+        error instanceof Error ? error.message : 'STARCODE_RUN_UNVERIFIED',
     };
   }
 }
@@ -142,11 +143,10 @@ export async function cancelBoundedRun(
   );
   // An authenticated live supervisor owns process handles. No PID-only fallback.
   await controlRequest(control, 'cancel');
-  const deadline = performance.now() + 1800;
+  const deadline = performance.now() + 6500;
   do {
     const observed = await inspectBoundedRun(input);
-    if (observed.state !== 'ready' && observed.state !== 'running')
-      return observed;
+    if (observed.state === 'terminal') return observed;
     await new Promise<void>((resolve) => setTimeout(resolve, 25));
   } while (performance.now() < deadline);
   return inspectBoundedRun(input);
@@ -167,7 +167,7 @@ export async function runBoundedCommand(
     input.maxOutputBytes < 1 ||
     input.maxOutputBytes > 8 * 1024 * 1024
   )
-    throw new Error('MANCODE_RUN_INPUT_INVALID');
+    throw new Error('STARCODE_RUN_INPUT_INVALID');
   const root = await realpath(input.projectRoot);
   // Resolve the checkout alias once (/var -> /private/var on macOS), then
   // still reject symlinks introduced inside the run receipt directory.
@@ -180,7 +180,7 @@ export async function runBoundedCommand(
   );
   await mkdir(directory, { recursive: true, mode: 0o700 });
   if ((await realpath(directory)) !== directory)
-    throw new Error('MANCODE_RUN_DIRECTORY_SYMLINK');
+    throw new Error('STARCODE_RUN_DIRECTORY_SYMLINK');
   const request: ExecutionRequest = {
     protocolVersion: 1,
     runId: input.runId,
@@ -207,13 +207,18 @@ export async function runBoundedCommand(
   const began = performance.now();
   const workerPath =
     input.workerPath ??
-    fileURLToPath(new URL('./execution/worker.js', import.meta.url));
-  const worker = fork(workerPath, [directory], {
+    (import.meta.url.endsWith('.ts')
+      ? fileURLToPath(
+          new URL('../../dist/execution/worker.js', import.meta.url),
+        )
+      : fileURLToPath(new URL('./execution/worker.js', import.meta.url)));
+  const worker = spawn(process.execPath, [workerPath, directory], {
     detached: true,
+    windowsHide: true,
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    execArgv: [],
   });
   return new Promise<BoundedRunResult>((resolve) => {
+    let terminalResult: BoundedRunResult | null = null;
     let done = false;
     const finish = (result: BoundedRunResult) => {
       if (done) return;
@@ -255,7 +260,7 @@ export async function runBoundedCommand(
       if (worker.connected) worker.disconnect();
       worker.unref();
       void unknown('supervisor_deadline');
-    }, input.timeoutMs + 4000);
+    }, input.timeoutMs + 8000);
     worker.on('message', (message: unknown) => {
       const event = message as {
         type?: string;
@@ -290,13 +295,14 @@ export async function runBoundedCommand(
         event.type === 'terminal' &&
         event.result?.identity?.executorId === request.executorId
       )
-        finish(event.result);
+        terminalResult = event.result;
     });
     worker.once('error', () => {
       void unknown('supervisor_start_failed');
     });
     worker.once('exit', () => {
-      if (!done) void unknown('supervisor_exited');
+      if (terminalResult) finish(terminalResult);
+      else if (!done) void unknown('supervisor_exited');
     });
     input.signal?.addEventListener('abort', abort, { once: true });
   });

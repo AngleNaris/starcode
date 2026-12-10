@@ -6,7 +6,7 @@ import type { SensitiveCategory } from './types.js';
 import { isIdentityCard, isJwt, isPaymentCard } from './validators.js';
 
 // Adapted rule ideas from Maskit 19ee664; see docs/privacy-rule-sources.md.
-export const RULESET_VERSION = 'mancode-sensitive-text:1';
+export const RULESET_VERSION = 'starcode-sensitive-text:1';
 export const PRIVATE_KEY_RULE_ID = 'pem-private-key';
 
 export interface SensitiveRule {

@@ -1,11 +1,4 @@
-import {
-  lstat,
-  mkdir,
-  readFile,
-  rename,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
+import { lstat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { digestCanonicalJson } from '../context/canonical.js';
 import { assertCompatibilityGate } from '../context/compatibility.js';
@@ -20,6 +13,7 @@ import {
 } from '../context/manifest.js';
 import { V3ContextStore } from '../context/store.js';
 import { assertKnownKeys, assertRecord } from '../context/validation.js';
+import { replaceFileAtomically } from '../runtime/atomic-file.js';
 import { resolveLocalEntityHomeStore } from '../runtime/entity-home-store.js';
 import {
   type LocalLockHandle,
@@ -140,7 +134,7 @@ export async function upgradeV3Adapters(
     listUnfinishedOperationRecoveries(root),
   ]);
   if (unfinished.length > 0) {
-    throw new Error('MANCODE_ADAPTER_UPGRADE_OPERATION_PENDING');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_OPERATION_PENDING');
   }
   const actualVersions = await import('./v3-adapter.js').then(
     ({ inspectV3AdapterVersions }) =>
@@ -246,22 +240,22 @@ export async function upgradeV3Adapters(
     return { ...resultBase, state: 'already_ready', journal: null };
   }
   if (input.explicitConfirmation !== true) {
-    throw new Error('MANCODE_EXPLICIT_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_EXPLICIT_CONFIRMATION_REQUIRED');
   }
   if (!operationIdProvided) {
-    throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_REQUIRED');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_REQUIRED');
   }
   if (input.sessionId === undefined) {
-    throw new Error('MANCODE_SESSION_REQUIRED');
+    throw new Error('STARCODE_SESSION_REQUIRED');
   }
   assertUlid(input.sessionId, 'adapter upgrade sessionId');
   const session = await readSession(root, input.sessionId);
   if (session === null || session.status !== 'active') {
-    throw new Error('MANCODE_SESSION_NOT_FOUND');
+    throw new Error('STARCODE_SESSION_NOT_FOUND');
   }
   const preview = await readAdapterUpgradePreview(root, operationId);
   if (preview === null) {
-    throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_REQUIRED');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_REQUIRED');
   }
   assertAdapterUpgradePreviewMatches(preview, previewCandidate);
   await assertStagedAdapterFiles(root, preview, plans);
@@ -312,7 +306,7 @@ async function commitAdapterUpgrade(input: {
   const adapterTargets = new Set<string>();
   for (const platform of input.platforms) {
     adapterTargets.add(`adapter:${primaryTargetForPlatform(platform)}`);
-    for (const mode of ['manba', 'man', 'manteam', 'manps', 'mansolo']) {
+    for (const mode of ['starba', 'star', 'starteam', 'starps', 'starsolo']) {
       adapterTargets.add(`adapter:${modeTargetForPlatform(platform, mode)}`);
     }
   }
@@ -427,7 +421,7 @@ async function commitAdapterUpgrade(input: {
       lockedProject.fingerprint !== input.project.fingerprint ||
       JSON.stringify(lockedPlans) !== JSON.stringify(input.plans)
     ) {
-      throw new Error('MANCODE_REVISION_CONFLICT');
+      throw new Error('STARCODE_REVISION_CONFLICT');
     }
     await writeOperationRecoveryPayload(localStore, payload);
     await createPreparedOperationJournal(localStore, journal);
@@ -476,12 +470,12 @@ async function commitAdapterUpgrade(input: {
       input.platforms.map((platform) => inspectV3Adapter(input.root, platform)),
     );
     if (verified.some((status) => !status.ready)) {
-      throw new Error('MANCODE_ADAPTER_CONTENT_STALE');
+      throw new Error('STARCODE_ADAPTER_CONTENT_STALE');
     }
     if (input.manifestTarget !== null) {
       const after = await new V3ContextStore(input.root).readProjectSnapshot();
       if (after.manifest.lastOperationId !== input.operationId) {
-        throw new Error('MANCODE_ADAPTER_MANIFEST_VERIFY_FAILED');
+        throw new Error('STARCODE_ADAPTER_MANIFEST_VERIFY_FAILED');
       }
     }
     journal = await completeAdapterStep(
@@ -530,12 +524,12 @@ async function completeAdapterStep(
   throwIfDeferredOperationCrashInjected(previous.type);
   const index = previous.steps.findIndex((step) => step.id === stepId);
   if (index < 0 || previous.steps[index]?.state === 'completed') {
-    throw new Error('MANCODE_OPERATION_STEP_INVALID');
+    throw new Error('STARCODE_OPERATION_STEP_INVALID');
   }
   if (
     previous.steps.slice(0, index).some((step) => step.state !== 'completed')
   ) {
-    throw new Error('MANCODE_OPERATION_STEP_ORDER_INVALID');
+    throw new Error('STARCODE_OPERATION_STEP_ORDER_INVALID');
   }
   const next: OperationJournalV1 = {
     ...previous,
@@ -606,7 +600,7 @@ function normalizePlatforms(
   platforms: readonly PlatformName[],
 ): PlatformName[] {
   if (!Array.isArray(platforms) || platforms.length === 0) {
-    throw new Error('MANCODE_ADAPTER_UPGRADE_PLATFORM_REQUIRED');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_PLATFORM_REQUIRED');
   }
   const set = new Set(platforms);
   if (
@@ -614,7 +608,7 @@ function normalizePlatforms(
       (platform) => !V3_ADAPTER_PLATFORMS.includes(platform as PlatformName),
     )
   ) {
-    throw new Error('MANCODE_ADAPTER_UPGRADE_PLATFORM_INVALID');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_PLATFORM_INVALID');
   }
   return V3_ADAPTER_PLATFORMS.filter((platform) => set.has(platform));
 }
@@ -651,7 +645,7 @@ async function writeSchemaManifest(
   projectRoot: string,
   manifest: SchemaManifest,
 ): Promise<void> {
-  const target = path.join(projectRoot, '.mancode', 'schema.json');
+  const target = path.join(projectRoot, '.starcode', 'schema.json');
   const temporary = path.join(
     path.dirname(target),
     `.schema.adapter-upgrade.${process.pid}.${Date.now()}.tmp`,
@@ -661,7 +655,7 @@ async function writeSchemaManifest(
       encoding: 'utf8',
       flag: 'wx',
     });
-    await rename(temporary, target);
+    await replaceFileAtomically(temporary, target);
   } finally {
     await rm(temporary, { force: true }).catch(() => undefined);
   }
@@ -691,7 +685,7 @@ function adapterUpgradePreview(input: {
 function adapterUpgradePreviewPath(root: string, operationId: Ulid): string {
   return path.join(
     root,
-    '.mancode',
+    '.starcode',
     'staging',
     'adapters',
     'upgrade',
@@ -706,7 +700,7 @@ export async function removeAdapterUpgradePreview(
 ): Promise<void> {
   const upgradeRoot = path.join(
     path.resolve(root),
-    '.mancode',
+    '.starcode',
     'staging',
     'adapters',
     'upgrade',
@@ -715,7 +709,7 @@ export async function removeAdapterUpgradePreview(
     adapterUpgradePreviewPath(root, operationId),
   );
   if (path.dirname(operationRoot) !== upgradeRoot) {
-    throw new Error('MANCODE_ADAPTER_UPGRADE_STAGING_INVALID');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_STAGING_INVALID');
   }
   await rm(operationRoot, { recursive: true, force: true });
 }
@@ -728,7 +722,7 @@ async function readAdapterUpgradePreview(
   try {
     const stat = await lstat(target);
     if (!stat.isFile() || stat.isSymbolicLink()) {
-      throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
+      throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
     }
     return parseAdapterUpgradePreview(
       JSON.parse(await readFile(target, 'utf8')),
@@ -736,7 +730,7 @@ async function readAdapterUpgradePreview(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
+      throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
     }
     throw error;
   }
@@ -771,7 +765,7 @@ function parseAdapterUpgradePreview(value: unknown): AdapterUpgradePreviewV1 {
     'adapter upgrade preview',
   );
   if (value.schemaVersion !== 1) {
-    throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
   }
   assertUlid(value.operationId, 'adapter upgrade preview operationId');
   const platforms = normalizePlatforms(
@@ -788,7 +782,7 @@ function parseAdapterUpgradePreview(value: unknown): AdapterUpgradePreviewV1 {
     typeof value.createdAt !== 'string' ||
     !Number.isFinite(Date.parse(value.createdAt))
   ) {
-    throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
   }
   return {
     schemaVersion: 1,
@@ -813,7 +807,7 @@ function assertAdapterUpgradePreviewMatches(
     preview.plansDigest !== candidate.plansDigest ||
     preview.manifestTargetDigest !== candidate.manifestTargetDigest
   ) {
-    throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_STALE');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_STALE');
   }
 }
 
@@ -823,23 +817,23 @@ async function assertStagedAdapterFiles(
   plans: readonly V3AdapterFilePlan[],
 ): Promise<void> {
   if (preview.stagedTargets.length !== plans.length) {
-    throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
   }
   for (const [index, plan] of plans.entries()) {
     const relative = preview.stagedTargets[index];
     if (relative === undefined) {
-      throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
+      throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
     }
     const target = path.resolve(root, relative);
     if (!target.startsWith(`${root}${path.sep}`)) {
-      throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
+      throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
     }
     const stat = await lstat(target);
     if (!stat.isFile() || stat.isSymbolicLink()) {
-      throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
+      throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_INVALID');
     }
     if ((await readFile(target, 'utf8')) !== plan.targetContent) {
-      throw new Error('MANCODE_ADAPTER_UPGRADE_PREVIEW_STALE');
+      throw new Error('STARCODE_ADAPTER_UPGRADE_PREVIEW_STALE');
     }
   }
 }

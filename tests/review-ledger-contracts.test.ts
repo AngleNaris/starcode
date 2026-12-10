@@ -111,14 +111,14 @@ describe('review ledger V3 contract', () => {
           },
         }),
       ),
-    ).toThrow(/MANCODE_PRIVACY_BLOCKED/);
+    ).toThrow(/STARCODE_PRIVACY_BLOCKED/);
   });
 });
 
 function reviewLedger(): ReviewLedgerV1 {
   const draft: ReviewLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     revision: 1,
     status: 'passed',

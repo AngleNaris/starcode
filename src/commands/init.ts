@@ -4,13 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import {
-  inspectMancodeLayout,
+  inspectStarcodeLayout,
   scanLegacyAuthority,
 } from '../context/layout.js';
 import { parseSchemaManifest } from '../context/manifest.js';
 import { validateClaudeCodeSettings } from '../installers/claude-code.js';
-import { installMancodeCore } from '../installers/common.js';
-import { MANCODE_CURSOR_RULE_FILES } from '../installers/cursor.js';
+import { installStarcodeCore } from '../installers/common.js';
+import { STARCODE_CURSOR_RULE_FILES } from '../installers/cursor.js';
 import { MODE_NAMES } from '../installers/mode-skills.js';
 import { isPlatformPresent } from '../installers/platform-status.js';
 import {
@@ -29,6 +29,10 @@ import {
 } from '../installers/v3-adapter.js';
 import { detectTeamStatus } from '../system/detect-team.js';
 import { detectSystemDeps } from '../system/detect.js';
+import {
+  checkPreviousGovernance,
+  discoverProjectDocuments,
+} from '../system/document-onboarding.js';
 import {
   type InitLocale,
   type InitPrompter,
@@ -62,18 +66,18 @@ export const EXIT_INIT_FAILED = 5;
 const DEFAULT_INIT_PLATFORM: PlatformName = 'claude-code';
 
 /**
- * mancode state 文件的内容。
+ * starcode state 文件的内容。
  *
  * 字段命名采用 camelCase（JSON 输出），与 docs/12-lifecycle.md
  * 的 SessionStart hook 读取逻辑（json_get "currentMode"）保持一致。
  *
  * MVP-2 新增字段（currentTask / currentWorkflowMode / skippedSteps /
- * teamModeAutoDetected / contributors）支持 /man /manba 流程和团队检测。
+ * teamModeAutoDetected / contributors）支持 /star /starba 流程和团队检测。
  */
-export interface MancodeState {
+export interface StarcodeState {
   version: string;
-  currentMode: 'solo' | 'man' | 'mamba' | 'manteam' | 'manps';
-  lastMode: 'solo' | 'man' | 'mamba' | 'manteam' | 'manps';
+  currentMode: 'solo' | 'star' | 'mamba' | 'starteam' | 'starps';
+  lastMode: 'solo' | 'star' | 'mamba' | 'starteam' | 'starps';
   /** Initial/default adapter platform. Installed platforms live in config.json. */
   platform: PlatformName;
   initializedAt: string;
@@ -81,9 +85,9 @@ export interface MancodeState {
   uiLibrary: string;
   // MVP-2: workflow 状态
   currentTask: string | null;
-  currentWorkflowMode: 'man' | 'mamba' | 'manteam' | null;
+  currentWorkflowMode: 'star' | 'mamba' | 'starteam' | null;
   skippedSteps: string[];
-  /** Confirmed /man plan currently being implemented in lightweight solo mode. */
+  /** Confirmed /star plan currently being implemented in lightweight solo mode. */
   activeSoloPlan: { taskId: string; planVersion: number } | null;
   // MVP-2: 团队检测
   teamModeAutoDetected: boolean;
@@ -93,6 +97,8 @@ export interface MancodeState {
 }
 
 export interface InitOptions {
+  dryRun?: boolean;
+  json?: boolean;
   /** Injectable existing-project update menu. */
   upgradePrompter?: UpgradePrompter;
   /** --force: 覆盖已有配置 */
@@ -117,31 +123,25 @@ export interface InitOptions {
   legacy?: boolean;
   /** Internal marker for the public CLI entry point. */
   fromCli?: boolean;
-  /** Internal CLI flag. Undefined preserves the programmatic API's legacy default. */
+  /** Internal CLI flag controlling prompts, never the storage authority. */
   interactive?: boolean;
   /** Injectable prompt adapter for terminal and tests. */
   prompter?: InitPrompter;
 }
 
-/**
- * The public CLI now enters V3 by default. Keeping the programmatic API's
- * historical default avoids silently changing embedders and gives them time
- * to opt in explicitly. `--legacy` is deliberately stronger than the CLI
- * default, while an explicit V3 request still works outside the CLI.
- */
+/** Both API and CLI use the journaled V3 layout unless legacy is explicit. */
 export function resolveInitAuthority(options: InitOptions): 'legacy' | 'v3' {
   if (options.legacy) return 'legacy';
-  if (options.v3 || options.fromCli) return 'v3';
-  return 'legacy';
+  return 'v3';
 }
 
 /**
- * `mancode init` 命令（完整版）。
+ * `starcode init` 命令（完整版）。
  *
  * 职责见 docs/12-lifecycle.md：
  * 1. 检测可选系统依赖（git）
  * 2. 检测中立 project profile（类型、语言、框架与验证能力）
- * 3. 创建 8 个文件/目录（.mancode/ + .claude/）
+ * 3. 创建 8 个文件/目录（.starcode/ + .claude/）
  * 4. 支持 --force / --yes / --team / --style 参数
  *
  * MVP-1 实现范围：
@@ -160,14 +160,47 @@ export async function init(
   rootDir: string = process.cwd(),
   options: InitOptions = {},
 ): Promise<number> {
+  try {
+    await checkPreviousGovernance(rootDir);
+  } catch (error) {
+    printV3InitError(error);
+    return EXIT_INIT_FAILED;
+  }
+  if (options.dryRun) {
+    try {
+      if (options.v3 && options.legacy)
+        throw new Error('STARCODE_INIT_CONFLICTING_AUTHORITY');
+      const documents = await discoverProjectDocuments(rootDir);
+      console.log(
+        JSON.stringify(
+          {
+            dryRun: true,
+            authority: resolveInitAuthority(options),
+            entryInstallation: {
+              status: 'preview',
+              platforms: options.platform ?? 'none',
+            },
+            documentAccess: documents,
+            governance: { status: 'not_modified' },
+          },
+          null,
+          2,
+        ),
+      );
+      return EXIT_OK;
+    } catch (error) {
+      printV3InitError(error);
+      return EXIT_INIT_FAILED;
+    }
+  }
   if (options.v3 && options.legacy) {
     console.error('✗  --v3 and --legacy cannot be used together.');
     return EXIT_INIT_FAILED;
   }
   const authority = resolveInitAuthority(options);
-  const mancodeDir = path.join(rootDir, '.mancode');
-  const stateFile = path.join(mancodeDir, 'state.json');
-  const v3SchemaFile = path.join(mancodeDir, 'schema.json');
+  const starcodeDir = path.join(rootDir, '.starcode');
+  const stateFile = path.join(starcodeDir, 'state.json');
+  const v3SchemaFile = path.join(starcodeDir, 'schema.json');
   const wasInitialized = await pathExists(stateFile);
   let mutationSnapshots: FileSnapshot[] = [];
   let directorySnapshots: DirectorySnapshot[] = [];
@@ -180,10 +213,10 @@ export async function init(
 
   if (authority === 'legacy' && (await pathExists(v3SchemaFile))) {
     console.error(
-      '✗  mancode authority is already present; refusing to create legacy state.json.',
+      '✗  starcode authority is already present; refusing to create legacy state.json.',
     );
     console.error(
-      '   Use `mancode status` or `mancode install <platform>` to inspect or repair this project.',
+      '   Use `starcode status` or `starcode install <platform>` to inspect or repair this project.',
     );
     return EXIT_INIT_FAILED;
   }
@@ -194,16 +227,16 @@ export async function init(
       console.log(
         localize(
           locale,
-          'ℹ️  mancode 已经初始化。',
-          'ℹ️  mancode already initialized.',
+          'ℹ️  starcode 已经初始化。',
+          'ℹ️  starcode already initialized.',
         ),
       );
       console.log(`   ${stateFile}`);
       console.log(
         localize(
           locale,
-          '   运行 `mancode init --force` 重新安装。',
-          '   Run `mancode init --force` to reinstall.',
+          '   运行 `starcode init --force` 重新安装。',
+          '   Run `starcode init --force` to reinstall.',
         ),
       );
       return EXIT_ALREADY_INITIALIZED;
@@ -232,7 +265,7 @@ export async function init(
 
   if (authority === 'legacy' && options.sharedPrivacy !== undefined) {
     console.error(
-      'Privacy initialization options require journaled mancode initialization.',
+      'Privacy initialization options require journaled starcode initialization.',
     );
     return EXIT_INIT_FAILED;
   }
@@ -352,7 +385,7 @@ export async function init(
       ? await readExistingInitPlatform(stateFile)
       : null;
     const existingConfig = wasInitialized
-      ? await readExistingInitPreferences(mancodeDir)
+      ? await readExistingInitPreferences(starcodeDir)
       : { platforms: [], minimalByPlatform: {} };
     const recoverablePlatforms =
       wasInitialized && existingConfig.platforms.length === 0
@@ -418,8 +451,8 @@ export async function init(
     const managedFiles = getInitManagedFilePaths(rootDir, selectedPlatforms);
     mutationSnapshots = await snapshotFiles(managedFiles);
     directorySnapshots = await snapshotDirectories(managedFiles, [
-      path.join(mancodeDir, 'workflows'),
-      path.join(mancodeDir, 'preseason-reports'),
+      path.join(starcodeDir, 'workflows'),
+      path.join(starcodeDir, 'preseason-reports'),
     ]);
 
     // 4.1 检测多人协作（MVP-2）
@@ -461,13 +494,13 @@ export async function init(
       console.log(
         localize(
           locale,
-          `   团队模式：${team.contributors} 位贡献者（可使用 /manteam）`,
-          `   team: ${team.contributors} contributors (/manteam available)`,
+          `   团队模式：${team.contributors} 位贡献者（可使用 /starteam）`,
+          `   team: ${team.contributors} contributors (/starteam available)`,
         ),
       );
     }
 
-    const state: MancodeState = {
+    const state: StarcodeState = {
       version: VERSION,
       currentMode: 'solo',
       lastMode: 'solo',
@@ -489,21 +522,21 @@ export async function init(
       await validateClaudeCodeSettings(rootDir);
     }
 
-    // 6. 创建平台无关的 .mancode/ 基础文件。
-    await installMancodeCore(rootDir);
+    // 6. 创建平台无关的 .starcode/ 基础文件。
+    await installStarcodeCore(rootDir);
 
-    // 7. 创建 .mancode/state.json。静态平台 adapter 会读取它生成规则。
-    await fs.mkdir(mancodeDir, { recursive: true });
+    // 7. 创建 .starcode/state.json。静态平台 adapter 会读取它生成规则。
+    await fs.mkdir(starcodeDir, { recursive: true });
     const stateContent = `${JSON.stringify(state, null, 2)}\n`;
     await fs.writeFile(stateFile, stateContent, 'utf-8');
     await fs.writeFile(
-      path.join(mancodeDir, 'project-profile.json'),
+      path.join(starcodeDir, 'project-profile.json'),
       `${JSON.stringify(profile, null, 2)}\n`,
       'utf-8',
     );
 
     await updateConfigOptions(
-      mancodeDir,
+      starcodeDir,
       {
         forceTeamMode:
           options.team === undefined && wasInitialized
@@ -537,8 +570,8 @@ export async function init(
     // 8. 审美扫描（profile 确认 UI 资产时才扫）。必须早于静态平台规则生成。
     let styleLine = localize(
       locale,
-      '  .mancode/aesthetics/        # style-tokens.json（空）',
-      '  .mancode/aesthetics/        # style-tokens.json (empty)',
+      '  .starcode/aesthetics/        # style-tokens.json（空）',
+      '  .starcode/aesthetics/        # style-tokens.json (empty)',
     );
     if (profile.uiAssets === 'detected') {
       console.log(
@@ -550,7 +583,7 @@ export async function init(
       );
       const tokens = await scanAesthetics(rootDir, uiLibrary);
       const tokensPath = path.join(
-        mancodeDir,
+        starcodeDir,
         'aesthetics',
         'style-tokens.json',
       );
@@ -572,8 +605,8 @@ export async function init(
         );
         styleLine = localize(
           locale,
-          `  .mancode/aesthetics/        # style-tokens.json（${colorCount} 个颜色）`,
-          `  .mancode/aesthetics/        # style-tokens.json (${colorCount} colors)`,
+          `  .starcode/aesthetics/        # style-tokens.json（${colorCount} 个颜色）`,
+          `  .starcode/aesthetics/        # style-tokens.json (${colorCount} colors)`,
         );
       } else if (tokens.matchLevel === 'low') {
         console.log(
@@ -585,8 +618,8 @@ export async function init(
         );
         styleLine = localize(
           locale,
-          '  .mancode/aesthetics/        # style-tokens.json（低匹配）',
-          '  .mancode/aesthetics/        # style-tokens.json (low match)',
+          '  .starcode/aesthetics/        # style-tokens.json（低匹配）',
+          '  .starcode/aesthetics/        # style-tokens.json (low match)',
         );
       } else {
         console.log(
@@ -598,8 +631,8 @@ export async function init(
         );
         styleLine = localize(
           locale,
-          '  .mancode/aesthetics/        # style-tokens.json（无 token）',
-          '  .mancode/aesthetics/        # style-tokens.json (no tokens)',
+          '  .starcode/aesthetics/        # style-tokens.json（无 token）',
+          '  .starcode/aesthetics/        # style-tokens.json (no tokens)',
         );
       }
     }
@@ -625,40 +658,40 @@ export async function init(
     // 10. 完成
     console.log('');
     console.log(
-      localize(locale, '✓  mancode 初始化完成。', '✓  mancode initialized.'),
+      localize(locale, '✓  starcode 初始化完成。', '✓  starcode initialized.'),
     );
     console.log('');
     console.log(localize(locale, '已创建：', 'Created:'));
     console.log(
       localize(
         locale,
-        '  .mancode/state.json         # 项目状态',
-        '  .mancode/state.json         # project state',
+        '  .starcode/state.json         # 项目状态',
+        '  .starcode/state.json         # project state',
       ),
     );
     console.log(
       localize(
         locale,
-        '  .mancode/project-profile.json # 检测到的项目事实',
-        '  .mancode/project-profile.json # detected project facts',
+        '  .starcode/project-profile.json # 检测到的项目事实',
+        '  .starcode/project-profile.json # detected project facts',
       ),
     );
     console.log(
       localize(
         locale,
-        '  .mancode/config.json        # 配置',
-        '  .mancode/config.json        # configuration',
+        '  .starcode/config.json        # 配置',
+        '  .starcode/config.json        # configuration',
       ),
     );
     console.log(
       localize(
         locale,
-        '  .mancode/hooks/             # SessionStart + UserPromptSubmit',
-        '  .mancode/hooks/             # SessionStart + UserPromptSubmit',
+        '  .starcode/hooks/             # SessionStart + UserPromptSubmit',
+        '  .starcode/hooks/             # SessionStart + UserPromptSubmit',
       ),
     );
     console.log(styleLine);
-    console.log('  .mancode/logs/              # hooks.log');
+    console.log('  .starcode/logs/              # hooks.log');
     for (const platform of selectedPlatforms)
       printPlatformCreatedFiles(platform, locale);
     console.log('');
@@ -666,8 +699,8 @@ export async function init(
     console.log(
       localize(
         locale,
-        '  mancode status              # 显示项目状态',
-        '  mancode status              # Show project state',
+        '  starcode status              # 显示项目状态',
+        '  starcode status              # Show project state',
       ),
     );
     if (selectedPlatforms.includes('claude-code')) {
@@ -697,8 +730,8 @@ export async function init(
     console.error(
       localize(
         locale,
-        `✗  mancode 初始化失败：${msg}`,
-        `✗  mancode init failed: ${msg}`,
+        `✗  starcode 初始化失败：${msg}`,
+        `✗  starcode init failed: ${msg}`,
       ),
     );
     return EXIT_INIT_FAILED;
@@ -711,18 +744,18 @@ async function initializeV3(
 ): Promise<number> {
   if (options.force) {
     console.error(
-      '✗  --force is not supported for journaled mancode initialization.',
+      '✗  --force is not supported for journaled starcode initialization.',
     );
     return EXIT_INIT_FAILED;
   }
   if (options.style !== undefined) {
-    console.error('✗  --style is only supported by `mancode init --legacy`.');
+    console.error('✗  --style is only supported by `starcode init --legacy`.');
     console.error(
-      '   mancode detects project facts; run `mancode refresh-style` after initialization to refresh local style tokens.',
+      '   starcode detects project facts; run `starcode refresh-style` after initialization to refresh local style tokens.',
     );
     return EXIT_INIT_FAILED;
   }
-  const schemaPath = path.join(rootDir, '.mancode', 'schema.json');
+  const schemaPath = path.join(rootDir, '.starcode', 'schema.json');
   let existingV3 = false;
   let registeredAdapters = new Set<PlatformName>();
   if (await pathExists(schemaPath)) {
@@ -732,7 +765,7 @@ async function initializeV3(
       );
       if (manifest.activationState !== 'v3_active') {
         throw new Error(
-          `MANCODE_V3_INIT_UNAVAILABLE_DURING_${manifest.activationState.toUpperCase()}`,
+          `STARCODE_V3_INIT_UNAVAILABLE_DURING_${manifest.activationState.toUpperCase()}`,
         );
       }
       existingV3 = true;
@@ -753,9 +786,9 @@ async function initializeV3(
             prompter: options.upgradePrompter,
           });
         }
-        console.log('ℹ️  mancode is already initialized.');
+        console.log('ℹ️  starcode is already initialized.');
         console.log(
-          '   Privacy choices are preserved; use `mancode privacy` commands to change them.',
+          '   Privacy choices are preserved; use `starcode privacy` commands to change them.',
         );
         return EXIT_ALREADY_INITIALIZED;
       }
@@ -764,7 +797,7 @@ async function initializeV3(
       return EXIT_INIT_FAILED;
     }
   } else if ((await scanLegacyAuthority(rootDir)).authorityPresent) {
-    printV3InitError(new Error('MANCODE_LEGACY_AUTHORITY_PRESENT'));
+    printV3InitError(new Error('STARCODE_LEGACY_AUTHORITY_PRESENT'));
     return EXIT_INIT_FAILED;
   }
   const selectedPlatforms =
@@ -821,7 +854,7 @@ async function initializeV3(
       selectedPlatforms.some((platform) => !registeredAdapters.has(platform))
     ) {
       throw new Error(
-        'MANCODE_ADAPTER_REGISTRATION_REQUIRED: run `mancode adapter upgrade --platform <platform> --dry-run`, then confirm that operation with an active session.',
+        'STARCODE_ADAPTER_REGISTRATION_REQUIRED: run `starcode adapter upgrade --platform <platform> --dry-run`, then confirm that operation with an active session.',
       );
     }
     for (const platform of selectedPlatforms) {
@@ -835,16 +868,16 @@ async function initializeV3(
       );
       if (statuses.some((status) => !status.ready)) {
         throw new Error(
-          'MANCODE_ADAPTER_REPAIR_REQUIRED: run `mancode adapter status --json`, then preview and confirm the required platform upgrade with an active session.',
+          'STARCODE_ADAPTER_REPAIR_REQUIRED: run `starcode adapter status --json`, then preview and confirm the required platform upgrade with an active session.',
         );
       }
-      console.log('ℹ️  mancode is already initialized.');
+      console.log('ℹ️  starcode is already initialized.');
       return EXIT_ALREADY_INITIALIZED;
     }
-    // Last pre-flight check before the journaled initializer: a `.mancode`
+    // Last pre-flight check before the journaled initializer: a `.starcode`
     // that holds only non-Continuity scratch is moved aside here, so the
     // initializer itself keeps its strict never-touch-existing-target rule.
-    const scratch = await resolveScratchMancodeTarget(rootDir, options);
+    const scratch = await resolveScratchStarcodeTarget(rootDir, options);
     if (scratch.exit !== null) return scratch.exit;
     scratchBackup = scratch.backupPath;
     const result = await initializeV3Project({
@@ -856,12 +889,18 @@ async function initializeV3(
         options.team === undefined ? 'auto' : options.team ? 'on' : 'off',
       sharedPrivacy,
     });
-    console.log('✓  Initialized mancode project.');
+    console.log('✓  Initialized starcode project.');
     console.log(
       `   Shared enhanced privacy: ${sharedPrivacy ? 'enabled' : 'disabled'}.`,
     );
     console.log(`   workspace: ${result.runtime.workspaceId}`);
     console.log(`   operation: ${result.journal.operationId}`);
+    console.log(
+      `   Document access: ${result.documents.documents.length} original paths mapped.${result.documents.truncated ? ' Scan budget reached; see remaining ranges in .starcode/local/document-map.json.' : ''}`,
+    );
+    console.log(
+      `   Layers: entry installation ${selectedPlatforms.length ? 'ready' : 'not selected'}; document access ready; governance ready; progress initialization follows.`,
+    );
     if (scratchBackup !== null) {
       await restoreScratchBackup(rootDir, scratchBackup);
     }
@@ -872,11 +911,14 @@ async function initializeV3(
     }
     if (selectedPlatforms.length === 0) {
       console.log(
-        '   No platform bootstrap selected. Run `mancode adapter upgrade --platform <platform> --dry-run`, then confirm that operation with an active session.',
+        '   No platform bootstrap selected. Run `starcode adapter upgrade --platform <platform> --dry-run`, then confirm that operation with an active session.',
       );
     } else {
-      console.log(`   mancode bootstrap: ${selectedPlatforms.join(', ')}`);
+      console.log(`   starcode bootstrap: ${selectedPlatforms.join(', ')}`);
     }
+    let progressReadiness: { status: string; code?: string } = {
+      status: 'pending',
+    };
     try {
       const { bindProjectProgress } = await import(
         '../context/project-progress-storage.js'
@@ -885,24 +927,51 @@ async function initializeV3(
         '../runtime/project-progress-events.js'
       );
       await bindProjectProgress(rootDir);
-      await notifyCommittedProgress(rootDir, {
+      progressReadiness = await notifyCommittedProgress(rootDir, {
         full: true,
         reason: 'initialization',
       });
     } catch (error) {
       const code =
-        error instanceof Error && /^MANCODE_[A-Z_]+$/.test(error.message)
+        error instanceof Error && /^STARCODE_[A-Z_]+$/.test(error.message)
           ? error.message
-          : 'MANCODE_PROGRESS_INITIALIZATION_FAILED';
+          : 'STARCODE_PROGRESS_INITIALIZATION_FAILED';
+      progressReadiness = { status: 'needs_attention', code };
       console.error(
         `Project initialized; progress page needs attention (${code}).`,
       );
     }
+    const report = {
+      schemaVersion: 1,
+      authority: 'v3',
+      entryInstallation: {
+        status: selectedPlatforms.length ? 'ready' : 'not_selected',
+        platforms: selectedPlatforms,
+      },
+      documentAccess: {
+        status: 'mapped_originals',
+        count: result.documents.documents.length,
+        map: '.starcode/local/document-map.json',
+        truncated: result.documents.truncated,
+        continuationHint: result.documents.continuationHint,
+        skipped: result.documents.skipped,
+      },
+      progress: progressReadiness,
+      governance: { status: 'ready', workspaceId: result.runtime.workspaceId },
+    };
+    await fs.writeFile(
+      path.join(rootDir, '.starcode/local/onboarding-report.json'),
+      JSON.stringify(report, null, 2),
+      'utf8',
+    );
+    console.log(
+      `   Readiness report: .starcode/local/onboarding-report.json (progress=${progressReadiness.status}).`,
+    );
     return EXIT_OK;
   } catch (error) {
     if (scratchBackup !== null) {
       console.error(
-        `   Previous .mancode scratch was preserved at ${path.relative(rootDir, scratchBackup)}.`,
+        `   Previous .starcode scratch was preserved at ${path.relative(rootDir, scratchBackup)}.`,
       );
     }
     printV3InitError(error);
@@ -964,8 +1033,8 @@ async function resolveUnsafeInitAdapterPaths(
   if (choice === 'write-through') {
     console.log(
       locale === 'zh-CN'
-        ? 'ℹ️  保留符号链接，mancode 将读写其解析目标。'
-        : 'ℹ️  Keeping the symbolic link(s); mancode reads and writes the resolved target.',
+        ? 'ℹ️  保留符号链接，starcode 将读写其解析目标。'
+        : 'ℹ️  Keeping the symbolic link(s); starcode reads and writes the resolved target.',
     );
     return null;
   }
@@ -973,40 +1042,40 @@ async function resolveUnsafeInitAdapterPaths(
   return null;
 }
 
-const SCRATCH_BACKUP_PREFIX = '.mancode.preinit-scratch-';
+const SCRATCH_BACKUP_PREFIX = '.starcode.preinit-scratch-';
 
 /**
- * Interactive greenfield init: a `.mancode` that holds only non-Continuity
+ * Interactive greenfield init: a `.starcode` that holds only non-Continuity
  * scratch (release artifacts, other-tool backups) must never block a fresh
  * initialization.  Interactive callers choose to move it aside; non-
- * interactive callers get a descriptive refusal.  An empty `.mancode` is
+ * interactive callers get a descriptive refusal.  An empty `.starcode` is
  * removed silently — nothing exists to preserve.  Real authority still
  * refuses later inside the journaled initializer.
  */
-async function resolveScratchMancodeTarget(
+async function resolveScratchStarcodeTarget(
   rootDir: string,
   options: InitOptions,
 ): Promise<{ exit: number | null; backupPath: string | null }> {
-  const inspection = await inspectMancodeLayout(rootDir);
+  const inspection = await inspectStarcodeLayout(rootDir);
   if (!inspection.v3ScratchOnly) {
     return { exit: null, backupPath: null };
   }
-  const mancodeRoot = path.join(rootDir, '.mancode');
+  const starcodeRoot = path.join(rootDir, '.starcode');
   if (inspection.v3TargetEntries.length === 0) {
-    await fs.rmdir(mancodeRoot);
+    await fs.rmdir(starcodeRoot);
     console.log(
-      'ℹ️  Removed an empty .mancode directory before initialization.',
+      'ℹ️  Removed an empty .starcode directory before initialization.',
     );
     return { exit: null, backupPath: null };
   }
   const prompter =
     options.prompter ?? (options.interactive ? createTerminalPrompter() : null);
   if (!prompter) {
-    throw new Error('MANCODE_V3_SCRATCH_TARGET_REQUIRES_CHOICE');
+    throw new Error('STARCODE_V3_SCRATCH_TARGET_REQUIRES_CHOICE');
   }
   const locale = detectInitLocale(options.lang) ?? 'en';
-  const choice = prompter.resolveScratchMancodeTarget
-    ? await prompter.resolveScratchMancodeTarget({
+  const choice = prompter.resolveScratchStarcodeTarget
+    ? await prompter.resolveScratchStarcodeTarget({
         locale,
         entries: inspection.v3TargetEntries,
       })
@@ -1021,16 +1090,16 @@ async function resolveScratchMancodeTarget(
     rootDir,
     `${SCRATCH_BACKUP_PREFIX}${randomUUID()}`,
   );
-  await fs.rename(mancodeRoot, backupPath);
+  await fs.rename(starcodeRoot, backupPath);
   console.log(
-    `ℹ️  Moved non-Continuity .mancode scratch aside: ${path.relative(rootDir, backupPath)}`,
+    `ℹ️  Moved non-Continuity .starcode scratch aside: ${path.relative(rootDir, backupPath)}`,
   );
   return { exit: null, backupPath };
 }
 
 /**
  * Best-effort restore after a successful init: the previous scratch keeps its
- * old home under `.mancode/local/`, anything else lands in
+ * old home under `.starcode/local/`, anything else lands in
  * `local/preinit-scratch/`.  Name collisions stay in the backup; a leftover
  * backup is reported, never deleted.
  */
@@ -1038,7 +1107,7 @@ async function restoreScratchBackup(
   rootDir: string,
   backupPath: string,
 ): Promise<void> {
-  const localTarget = path.join(rootDir, '.mancode', 'local');
+  const localTarget = path.join(rootDir, '.starcode', 'local');
   const leftover = path.relative(rootDir, backupPath);
   try {
     await fs.mkdir(localTarget, { recursive: true });
@@ -1067,34 +1136,34 @@ async function restoreScratchBackup(
       );
     } else {
       console.log(
-        'ℹ️  Restored previous .mancode scratch into .mancode/local/.',
+        'ℹ️  Restored previous .starcode scratch into .starcode/local/.',
       );
     }
   } catch {
     console.warn(
-      `⚠️  Failed to restore previous .mancode scratch; it remains at ${leftover}.`,
+      `⚠️  Failed to restore previous .starcode scratch; it remains at ${leftover}.`,
     );
   }
 }
 
 function printV3InitError(error: unknown): void {
   const message =
-    error instanceof Error ? error.message : 'mancode initialization failed';
+    error instanceof Error ? error.message : 'starcode initialization failed';
   console.error(`✗  ${message}`);
-  if (message === 'MANCODE_LEGACY_AUTHORITY_PRESENT') {
-    console.error('   Run `mancode migrate context --dry-run` instead.');
+  if (message === 'STARCODE_LEGACY_AUTHORITY_PRESENT') {
+    console.error('   Run `starcode migrate context --dry-run` instead.');
   }
-  if (message === 'MANCODE_V3_TARGET_EXISTS') {
+  if (message === 'STARCODE_V3_TARGET_EXISTS') {
     console.error(
-      '   `.mancode` already exists with Continuity authority content; refusing to overwrite it.',
+      '   `.starcode` already exists with Continuity authority content; refusing to overwrite it.',
     );
     console.error(
-      '   For an initialized project, use `mancode adapter status` / `mancode adapter upgrade`; otherwise inspect `.mancode` first.',
+      '   For an initialized project, use `starcode adapter status` / `starcode adapter upgrade`; otherwise inspect `.starcode` first.',
     );
   }
-  if (message === 'MANCODE_V3_SCRATCH_TARGET_REQUIRES_CHOICE') {
+  if (message === 'STARCODE_V3_SCRATCH_TARGET_REQUIRES_CHOICE') {
     console.error(
-      '   `.mancode` holds only non-Continuity scratch (release artifacts, other-tool backups).',
+      '   `.starcode` holds only non-Continuity scratch (release artifacts, other-tool backups).',
     );
     console.error(
       '   Run init interactively to move it aside, or remove/rename the directory yourself.',
@@ -1103,7 +1172,7 @@ function printV3InitError(error: unknown): void {
 }
 
 async function updateConfigOptions(
-  mancodeDir: string,
+  starcodeDir: string,
   patch: {
     forceTeamMode?: boolean;
     teamMode?: 'auto' | 'on' | 'off';
@@ -1113,7 +1182,7 @@ async function updateConfigOptions(
   },
   preserveInstalledPlatforms: boolean,
 ): Promise<void> {
-  const configPath = path.join(mancodeDir, 'config.json');
+  const configPath = path.join(starcodeDir, 'config.json');
   let config: Record<string, unknown> = {};
   try {
     config = JSON.parse(await fs.readFile(configPath, 'utf-8')) as Record<
@@ -1153,7 +1222,7 @@ async function updateConfigOptions(
   );
 }
 
-async function readExistingInitPreferences(mancodeDir: string): Promise<{
+async function readExistingInitPreferences(starcodeDir: string): Promise<{
   platforms: PlatformName[];
   forceTeamMode?: boolean;
   teamMode?: 'auto' | 'on' | 'off';
@@ -1161,7 +1230,7 @@ async function readExistingInitPreferences(mancodeDir: string): Promise<{
 }> {
   try {
     const config = JSON.parse(
-      await fs.readFile(path.join(mancodeDir, 'config.json'), 'utf-8'),
+      await fs.readFile(path.join(starcodeDir, 'config.json'), 'utf-8'),
     ) as Record<string, unknown>;
     const preferences: {
       platforms: PlatformName[];
@@ -1303,26 +1372,26 @@ async function validateV3CliProjectBoundary(
   const hasEvidence = await hasProjectEvidence(rootDir);
   if (isGitRepo || hasEvidence) return null;
 
-  const inspection = await inspectMancodeLayout(rootDir);
+  const inspection = await inspectStarcodeLayout(rootDir);
   const v3Initialized =
     inspection.v3AuthorityPathsPresent.includes('schema.json');
   const legacyAuthorityPresent =
     legacyInitialized || inspection.legacy.authorityPresent;
-  // A scratch-only `.mancode` is not a project manifest, but it is exactly
+  // A scratch-only `.starcode` is not a project manifest, but it is exactly
   // the state the scratch resolution flow owns; let it through to that flow
   // instead of mislabeling the directory as foreign.
-  const scratchOnlyMancode = inspection.v3ScratchOnly;
+  const scratchOnlyStarcode = inspection.v3ScratchOnly;
   if (
     !genericSafety.ok &&
     !(
-      (legacyAuthorityPresent || v3Initialized || scratchOnlyMancode) &&
+      (legacyAuthorityPresent || v3Initialized || scratchOnlyStarcode) &&
       genericSafety.reason === 'nonempty'
     )
   ) {
     printNotProjectDirectory(rootDir, locale, genericSafety.reason);
     return EXIT_NOT_A_PROJECT_DIR;
   }
-  if (legacyAuthorityPresent || v3Initialized || scratchOnlyMancode) {
+  if (legacyAuthorityPresent || v3Initialized || scratchOnlyStarcode) {
     return null;
   }
 
@@ -1392,33 +1461,33 @@ function getInitManagedFilePaths(
   platforms: PlatformName[],
 ): string[] {
   const files = [
-    '.mancode/state.json',
-    '.mancode/config.json',
-    '.mancode/project-profile.json',
-    '.mancode/aesthetics/style-tokens.json',
-    '.mancode/hooks/session-start.mjs',
-    '.mancode/hooks/user-prompt-submit.mjs',
-    '.mancode/logs/hooks.log',
-    '.mancode/memory/prd.md',
-    '.mancode/memory/spec.md',
-    '.mancode/memory/decisions.md',
+    '.starcode/state.json',
+    '.starcode/config.json',
+    '.starcode/project-profile.json',
+    '.starcode/aesthetics/style-tokens.json',
+    '.starcode/hooks/session-start.mjs',
+    '.starcode/hooks/user-prompt-submit.mjs',
+    '.starcode/logs/hooks.log',
+    '.starcode/memory/prd.md',
+    '.starcode/memory/spec.md',
+    '.starcode/memory/decisions.md',
   ];
   if (platforms.includes('claude-code')) {
     files.push(
-      '.mancode/hooks/session-start.sh',
-      '.mancode/hooks/user-prompt-submit.sh',
+      '.starcode/hooks/session-start.sh',
+      '.starcode/hooks/user-prompt-submit.sh',
       '.claude/settings.json',
       '.claude/skills/man8/SKILL.md',
       '.claude/skills/mamba/SKILL.md',
       '.claude/skills/solo/SKILL.md',
-      '.claude/skills/mancode-mamba.md',
-      '.claude/skills/mancode-solo.md',
-      '.claude/skills/mancode-man8.md',
+      '.claude/skills/starcode-mamba.md',
+      '.claude/skills/starcode-solo.md',
+      '.claude/skills/starcode-man8.md',
     );
     for (const mode of MODE_NAMES) {
       files.push(
         `.claude/skills/${mode}/SKILL.md`,
-        `.claude/skills/mancode-${mode}.md`,
+        `.claude/skills/starcode-${mode}.md`,
       );
     }
     for (const agent of ALL_AGENTS) {
@@ -1427,12 +1496,12 @@ function getInitManagedFilePaths(
   }
   if (platforms.includes('cursor')) {
     files.push(
-      '.cursor/rules/mancode-mamba.mdc',
-      '.cursor/rules/mancode-man8.mdc',
+      '.cursor/rules/starcode-mamba.mdc',
+      '.cursor/rules/starcode-man8.mdc',
       '.cursor/commands/mamba.md',
       '.cursor/commands/man8.md',
     );
-    for (const fileName of MANCODE_CURSOR_RULE_FILES) {
+    for (const fileName of STARCODE_CURSOR_RULE_FILES) {
       files.push(`.cursor/rules/${fileName}`);
     }
     for (const mode of MODE_NAMES) {

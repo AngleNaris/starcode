@@ -268,7 +268,7 @@ export function verificationLedgerPath(
 function verificationPath(projectRoot: string, taskId: string): string {
   return path.join(
     projectRoot,
-    '.mancode',
+    '.starcode',
     'workflows',
     taskId,
     VERIFICATION_FILE,

@@ -24,7 +24,8 @@ export function containsEnhancedSensitiveText(
   const stack: Array<[unknown, string?]> = [[value]];
   let visited = 0;
   while (stack.length > 0) {
-    if (++visited > 100_000) throw new Error('MANCODE_PRIVACY_SCAN_INCOMPLETE');
+    if (++visited > 100_000)
+      throw new Error('STARCODE_PRIVACY_SCAN_INCOMPLETE');
     const [item, key] = stack.pop() as [unknown, string?];
     if (typeof item === 'string') {
       // Preserve decoded business-key semantics without rewriting the entity.
@@ -33,7 +34,7 @@ export function containsEnhancedSensitiveText(
         ruleIds,
       );
       if (scan.status !== 'complete')
-        throw new Error('MANCODE_PRIVACY_SCAN_INCOMPLETE');
+        throw new Error('STARCODE_PRIVACY_SCAN_INCOMPLETE');
       if (scan.findings.length > 0) return true;
     } else if (Array.isArray(item)) {
       stack.push(...item.map((content): [unknown, string?] => [content, key]));
@@ -66,12 +67,12 @@ export function assertPrivacyValueAllowed(
   value: unknown,
 ): void {
   if (isPrivacyExcluded(snapshot, value))
-    throw new Error('MANCODE_PRIVACY_ENTITY_EXCLUDED');
+    throw new Error('STARCODE_PRIVACY_ENTITY_EXCLUDED');
   if (
     snapshot?.policy.enabled &&
     containsEnhancedSensitiveText(value, snapshot.policy.enabledRuleIds)
   )
-    throw new Error('MANCODE_PRIVACY_BLOCKED');
+    throw new Error('STARCODE_PRIVACY_BLOCKED');
 }
 
 export async function assertSharedPrivacyValue(
@@ -104,7 +105,7 @@ export async function acquireSharedPrivacyWriteBarrier(
       // Only wait for acquisition; policy checks and entity CAS are never retried.
       if (
         !(error instanceof Error) ||
-        error.message !== 'MANCODE_LOCK_HELD' ||
+        error.message !== 'STARCODE_LOCK_HELD' ||
         performance.now() >= deadline
       )
         throw error;
@@ -140,7 +141,7 @@ export async function assertSharedTaskWriteAtRoot(
   if (
     path.basename(workflows) !== 'workflows' ||
     path.basename(shared) !== 'shared' ||
-    path.basename(authority) !== '.mancode'
+    path.basename(authority) !== '.starcode'
   )
     return;
   await assertSharedPrivacyValue(
@@ -209,9 +210,9 @@ export function assertPrivacyRecoveryActionsAllowed(
 
 async function hasProjectAuthority(root: string): Promise<boolean> {
   try {
-    const stat = await lstat(path.join(root, '.mancode', 'schema.json'));
+    const stat = await lstat(path.join(root, '.starcode', 'schema.json'));
     if (!stat.isFile() || stat.isSymbolicLink())
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     return true;
   } catch (error) {
     if (
@@ -222,7 +223,7 @@ async function hasProjectAuthority(root: string): Promise<boolean> {
     )
       throw error;
     try {
-      await lstat(path.join(root, '.mancode', 'shared', 'config.json'));
+      await lstat(path.join(root, '.starcode', 'shared', 'config.json'));
     } catch (configError) {
       if (
         configError !== null &&
@@ -233,7 +234,7 @@ async function hasProjectAuthority(root: string): Promise<boolean> {
         return false;
       throw configError;
     }
-    throw new Error('MANCODE_PRIVACY_POLICY_UNAVAILABLE');
+    throw new Error('STARCODE_PRIVACY_POLICY_UNAVAILABLE');
   }
 }
 
@@ -245,7 +246,7 @@ export function privacyContentValue(
   try {
     return JSON.parse(content);
   } catch {
-    throw new Error('MANCODE_PRIVACY_SHARED_JSON_INVALID');
+    throw new Error('STARCODE_PRIVACY_SHARED_JSON_INVALID');
   }
 }
 
@@ -316,22 +317,23 @@ async function collectSharedFiles(
   root: string,
   relative: string,
 ): Promise<string[]> {
-  const target = path.join(root, '.mancode', relative);
+  const target = path.join(root, '.starcode', relative);
   const stat = await lstat(target);
   if (!stat.isDirectory() || stat.isSymbolicLink())
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   const files: string[] = [];
   for (const entry of (await readdir(target, { withFileTypes: true })).sort(
     (a, b) => a.name.localeCompare(b.name, 'en'),
   )) {
-    if (entry.isSymbolicLink()) throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    if (entry.isSymbolicLink())
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     const child = `${relative}/${entry.name}`;
     if (entry.isDirectory())
       files.push(...(await collectSharedFiles(root, child)));
     else if (entry.isFile()) files.push(child);
-    else throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    else throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     if (files.length > 100_000)
-      throw new Error('MANCODE_PRIVACY_SCAN_INCOMPLETE');
+      throw new Error('STARCODE_PRIVACY_SCAN_INCOMPLETE');
   }
   return files;
 }

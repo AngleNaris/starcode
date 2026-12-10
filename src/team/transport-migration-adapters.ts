@@ -166,10 +166,10 @@ export async function createTransportMigrationFileAdapters(
       normalizeTargetRemote(input.targetMode, input.targetRemote) !==
         targetRemote)
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT');
   }
   if (sourceConfig.transport.mode === targetMode) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_MODE_UNCHANGED');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_MODE_UNCHANGED');
   }
   const context: AdapterContext = {
     projectRoot,
@@ -205,7 +205,7 @@ export async function createTransportMigrationFileAdapters(
           (await new V3ContextStore(projectRoot).readProjectSnapshot())
             .fingerprint !== project.fingerprint
         )
-          throw new Error('MANCODE_PRIVACY_BASELINE_CHANGED');
+          throw new Error('STARCODE_PRIVACY_BASELINE_CHANGED');
         return barrier;
       } catch (error) {
         await barrier.release();
@@ -246,7 +246,7 @@ export class FileSystemTransportMigrationConfigAdapter
   }): Promise<unknown> {
     const next = parseProjectConfig(input.next);
     if (next.workspaceId !== this.coordinationStore.workspaceId) {
-      throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+      throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
     }
     const lockId = createUlid();
     const barrier = await acquireProjectWriteBarrier(
@@ -263,7 +263,7 @@ export class FileSystemTransportMigrationConfigAdapter
     try {
       const current = await readProjectConfigFile(this.projectRoot);
       if (current.workspaceId !== this.coordinationStore.workspaceId) {
-        throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+        throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
       }
       if (digestCanonicalJson(current) === digestCanonicalJson(next)) {
         return current;
@@ -272,7 +272,7 @@ export class FileSystemTransportMigrationConfigAdapter
         current.revision !== input.expectedRevision ||
         current.transport.epoch !== input.expectedTransportEpoch
       ) {
-        throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+        throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
       }
       assertProjectConfigTransition(current, next, 'transport_migrate');
       await writeJsonAtomic(projectConfigPath(this.projectRoot), next);
@@ -323,7 +323,7 @@ class LocalTransportMigrationSourceAdapter
         ) {
           return;
         }
-        throw new Error('MANCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
+        throw new Error('STARCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
       }
       if (current !== null) {
         assertLocalStateIdentity(
@@ -334,13 +334,13 @@ class LocalTransportMigrationSourceAdapter
           input.expectedTransportEpoch,
         );
         if (current.state !== 'active') {
-          throw new Error('MANCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
+          throw new Error('STARCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
         }
       } else if (
         input.expectedTransportEpoch !==
         this.context.sourceConfig.transport.epoch
       ) {
-        throw new Error('MANCODE_TRANSPORT_EPOCH_CONFLICT');
+        throw new Error('STARCODE_TRANSPORT_EPOCH_CONFLICT');
       }
       await writeLocalTransportAuthorityState(this.context.operationStore, {
         schemaVersion: 1,
@@ -366,7 +366,7 @@ class LocalTransportMigrationSourceAdapter
       this.context.operationStore,
     );
     if (current === null) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_NOT_FROZEN');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_NOT_FROZEN');
     }
     assertLocalStateIdentity(
       current,
@@ -379,7 +379,7 @@ class LocalTransportMigrationSourceAdapter
       current.operationId !== input.operationId ||
       (current.state !== 'frozen' && current.state !== 'tombstoned')
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_NOT_FROZEN');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_NOT_FROZEN');
     }
   }
 
@@ -396,7 +396,7 @@ class LocalTransportMigrationSourceAdapter
         this.context.sourceConfig.transport.epoch,
       );
       if (current.state === 'tombstoned') {
-        throw new Error('MANCODE_TRANSPORT_AUTHORITY_TOMBSTONED');
+        throw new Error('STARCODE_TRANSPORT_AUTHORITY_TOMBSTONED');
       }
     }
     const [actorProfiles, taskRefs, claims, handoffs, pending, branch] =
@@ -443,7 +443,7 @@ class LocalTransportMigrationSourceAdapter
         current.state !== 'frozen' ||
         current.operationId !== input.operationId
       ) {
-        throw new Error('MANCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
+        throw new Error('STARCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
       }
       await writeLocalTransportAuthorityState(this.context.operationStore, {
         ...current,
@@ -476,7 +476,7 @@ class LocalTransportMigrationSourceAdapter
         current.transportEpoch !== parsed.sourceTransportEpoch ||
         current.authorityId !== parsed.sourceAuthorityId
       ) {
-        throw new Error('MANCODE_TRANSPORT_MIGRATION_TOMBSTONE_CONFLICT');
+        throw new Error('STARCODE_TRANSPORT_MIGRATION_TOMBSTONE_CONFLICT');
       }
       await writeLocalTransportAuthorityState(this.context.operationStore, {
         ...current,
@@ -506,7 +506,7 @@ class LocalTransportMigrationSourceAdapter
       fence.aggregateDigest !== digestCanonicalJson(snapshot.aggregate) ||
       fence.codeRef.head.length === 0
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
     }
     const bundle = createGitRefTaskBundle({
       task: snapshot,
@@ -604,21 +604,21 @@ class GitRefTransportMigrationSourceAdapter
       (manifest.authorityFreeze?.operationId !== input.operationId &&
         manifest.authorityTombstone?.operationId !== input.operationId)
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_NOT_FROZEN');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_NOT_FROZEN');
     }
   }
 
   async inspect(): Promise<unknown> {
     const manifest = requireRemoteManifest((await this.store.pull()).manifest);
     if (manifest.authorityState === 'tombstoned') {
-      throw new Error('MANCODE_TRANSPORT_AUTHORITY_TOMBSTONED');
+      throw new Error('STARCODE_TRANSPORT_AUTHORITY_TOMBSTONED');
     }
     const tasks = manifest.ownershipFences.map((fence) => {
       const bundle = manifest.taskBundles.find(
         (candidate) => candidate.taskRef.taskId === fence.taskRef.taskId,
       );
       if (bundle === undefined) {
-        throw new Error('MANCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
+        throw new Error('STARCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
       }
       const metadata = bundleMetadata(bundle);
       if (
@@ -627,7 +627,7 @@ class GitRefTransportMigrationSourceAdapter
         metadata.ownershipEpoch !== fence.ownershipEpoch ||
         metadata.revision !== fence.taskRevision
       ) {
-        throw new Error('MANCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
+        throw new Error('STARCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
       }
       return {
         taskRef: fence.taskRef,
@@ -688,7 +688,7 @@ class GitRefTransportMigrationSourceAdapter
       manifest.authorityState !== 'frozen' ||
       manifest.authorityFreeze?.operationId !== input.operationId
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
     }
     await this.store.unfreezeCoordinationAuthority({
       operationId: input.operationId,
@@ -752,7 +752,7 @@ abstract class FileStagedTransportTarget
       stagedPath(this.context.operationStore, manifest.operationId),
       staged,
       parseStagedTransportAuthority,
-      'MANCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT',
+      'STARCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT',
     );
     return staged;
   }
@@ -765,7 +765,7 @@ abstract class FileStagedTransportTarget
     const stored = await readJsonOrNull(
       establishedPath(this.context.operationStore, operationId),
       parseEstablishedTransportAuthority,
-      'MANCODE_TRANSPORT_MIGRATION_ESTABLISHED_CORRUPT',
+      'STARCODE_TRANSPORT_MIGRATION_ESTABLISHED_CORRUPT',
     );
     return stored ?? this.recoverEstablished(operationId);
   }
@@ -776,7 +776,7 @@ abstract class FileStagedTransportTarget
   }): Promise<void> {
     const established = await this.readEstablished(input.operationId);
     if (established !== null) {
-      throw new Error('MANCODE_OPERATION_ABORT_UNSAFE');
+      throw new Error('STARCODE_OPERATION_ABORT_UNSAFE');
     }
     const staged = await readStagedRecord(
       this.context.operationStore,
@@ -784,7 +784,7 @@ abstract class FileStagedTransportTarget
     );
     if (staged === null) return;
     if (staged.manifestDigest !== input.manifestDigest) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT');
     }
     await unlinkIfExists(
       stagedPath(this.context.operationStore, input.operationId),
@@ -803,7 +803,7 @@ abstract class FileStagedTransportTarget
       establishedPath(this.context.operationStore, parsed.operationId),
       parsed,
       parseEstablishedTransportAuthority,
-      'MANCODE_TRANSPORT_MIGRATION_ESTABLISH_CONFLICT',
+      'STARCODE_TRANSPORT_MIGRATION_ESTABLISH_CONFLICT',
     );
     return parsed;
   }
@@ -815,7 +815,7 @@ abstract class FileStagedTransportTarget
       manifest.target.authorityId !== this.authorityId ||
       manifest.target.coordinationDomainId !== this.coordinationDomainId
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT');
     }
   }
 }
@@ -981,7 +981,7 @@ class LocalTransportMigrationTargetAdapter extends FileStagedTransportTarget {
         return this.finishLocalEstablishment(manifest);
       }
       if (marker?.state === 'active') {
-        throw new Error('MANCODE_TRANSPORT_MIGRATION_SPLIT_BRAIN');
+        throw new Error('STARCODE_TRANSPORT_MIGRATION_SPLIT_BRAIN');
       }
       await archiveLocalCoordinationCollections(
         this.context.operationStore,
@@ -1180,7 +1180,7 @@ async function materializeLocalMigrationTask(
   if (alreadyLocal) return;
   const remoteRevision = task.taskHeadFence.remoteRevision;
   if (remoteRevision === null) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
   }
   const remoteFence: GitRefOwnershipFenceV1 = {
     schemaVersion: 1,
@@ -1338,7 +1338,7 @@ async function publishMigrationActorProfiles(
       existing !== null &&
       digestCanonicalJson(existing) !== digestCanonicalJson(profile)
     ) {
-      throw new Error('MANCODE_ACTOR_PROFILE_CONFLICT');
+      throw new Error('STARCODE_ACTOR_PROFILE_CONFLICT');
     }
     await publishSharedActorProfile(projectRoot, profile);
   }
@@ -1375,7 +1375,7 @@ async function archiveLocalCoordinationCollections(
       continue;
     }
     if (sourceKind !== 'directory') {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_LOCAL_AUTHORITY_UNSAFE');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_LOCAL_AUTHORITY_UNSAFE');
     }
     await rename(directories[name], archived);
   }
@@ -1397,7 +1397,7 @@ async function listActorProfiles(projectRoot: string) {
     assertUlid(actorId, 'shared actor profile filename');
     const profile = await readSharedActorProfile(projectRoot, actorId);
     if (profile === null) {
-      throw new Error('MANCODE_CONTEXT_COLLECTION_CHANGED_DURING_READ');
+      throw new Error('STARCODE_CONTEXT_COLLECTION_CHANGED_DURING_READ');
     }
     profiles.push(profile);
   }
@@ -1405,7 +1405,7 @@ async function listActorProfiles(projectRoot: string) {
 }
 
 async function listSharedTaskRefs(projectRoot: string): Promise<TaskRef[]> {
-  const directory = path.join(projectRoot, '.mancode', 'shared', 'workflows');
+  const directory = path.join(projectRoot, '.starcode', 'shared', 'workflows');
   let entries: string[];
   try {
     entries = await readdir(directory);
@@ -1418,7 +1418,7 @@ async function listSharedTaskRefs(projectRoot: string): Promise<TaskRef[]> {
     assertUlid(taskId, 'shared workflow directory');
     const stat = await lstat(path.join(directory, taskId));
     if (!stat.isDirectory() || stat.isSymbolicLink()) {
-      throw new Error('MANCODE_CONTEXT_PATH_UNSAFE');
+      throw new Error('STARCODE_CONTEXT_PATH_UNSAFE');
     }
     refs.push({ namespace: 'shared', taskId });
   }
@@ -1431,7 +1431,7 @@ async function readTaskSnapshotOrNull(projectRoot: string, taskRef: TaskRef) {
   } catch (error) {
     if (
       error instanceof Error &&
-      (error.message === 'MANCODE_TASK_NOT_FOUND' || isNotFound(error))
+      (error.message === 'STARCODE_TASK_NOT_FOUND' || isNotFound(error))
     ) {
       return null;
     }
@@ -1444,7 +1444,7 @@ function bundleMetadata(bundle: GitRefTaskBundleV1) {
     (candidate) => candidate.kind === 'metadata',
   );
   if (artifact === undefined) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_ARTIFACT_INVALID');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_ARTIFACT_INVALID');
   }
   return parseWorkflowMetadata(artifact.content);
 }
@@ -1457,14 +1457,14 @@ function requireTaskBundle(
     (candidate) => candidate.taskRef.taskId === taskRef.taskId,
   );
   if (bundle === undefined) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
   }
   return bundle;
 }
 
 function requireOwner(value: Ulid | null): Ulid {
   if (value === null) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_TASK_SNAPSHOT_INVALID');
   }
   return value;
 }
@@ -1498,7 +1498,7 @@ async function requireStagedManifest(
     staged.manifestDigest !== digestCanonicalJson(manifest) ||
     digestCanonicalJson(staged.manifest) !== digestCanonicalJson(manifest)
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_STAGE_CONFLICT');
   }
   return staged;
 }
@@ -1511,7 +1511,7 @@ async function readStagedRecord(
   return readJsonOrNull(
     stagedPath(store, operationId),
     parseStagedTransportAuthority,
-    'MANCODE_TRANSPORT_MIGRATION_STAGE_CORRUPT',
+    'STARCODE_TRANSPORT_MIGRATION_STAGE_CORRUPT',
   );
 }
 
@@ -1534,7 +1534,7 @@ function establishedPath(store: EntityHomeStore, operationId: Ulid): string {
 }
 
 function projectConfigPath(projectRoot: string): string {
-  return path.join(projectRoot, '.mancode', 'shared', 'config.json');
+  return path.join(projectRoot, '.starcode', 'shared', 'config.json');
 }
 
 async function readProjectConfigFile(
@@ -1546,7 +1546,7 @@ async function readProjectConfigFile(
     );
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_CONTEXT_ENTITY_CORRUPT: shared/config.json');
+      throw new Error('STARCODE_CONTEXT_ENTITY_CORRUPT: shared/config.json');
     }
     throw error;
   }
@@ -1602,7 +1602,7 @@ async function readJsonOrNull<T>(
   try {
     const before = await lstat(target);
     if (!before.isFile() || before.isSymbolicLink()) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_STAGE_UNSAFE');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_STAGE_UNSAFE');
     }
     const parsed = parser(JSON.parse(await readFile(target, 'utf8')));
     const after = await lstat(target);
@@ -1612,7 +1612,7 @@ async function readJsonOrNull<T>(
       before.dev !== after.dev ||
       before.ino !== after.ino
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_STAGE_UNSAFE');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_STAGE_UNSAFE');
     }
     return parsed;
   } catch (error) {
@@ -1635,7 +1635,7 @@ function assertLocalStateIdentity(
     state.coordinationDomainId !== coordinationDomainId ||
     state.transportEpoch !== transportEpoch
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_SPLIT_BRAIN');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_SPLIT_BRAIN');
   }
 }
 
@@ -1657,14 +1657,14 @@ function assertRemoteFreezeTarget(
     freeze.successorMode !== successorMode ||
     freeze.successorEpoch !== successorEpoch
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
   }
 }
 
 function requireRemoteManifest(
   value: GitRefTeamManifestV1 | null,
 ): GitRefTeamManifestV1 {
-  if (value === null) throw new Error('MANCODE_TRANSPORT_MANIFEST_MISSING');
+  if (value === null) throw new Error('STARCODE_TRANSPORT_MANIFEST_MISSING');
   return value;
 }
 
@@ -1691,7 +1691,7 @@ function normalizeTargetRemote(
 ): string | null {
   if (mode === 'local') {
     if (remote !== undefined && remote !== null) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_REMOTE_INVALID');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_REMOTE_INVALID');
     }
     return null;
   }
@@ -1700,7 +1700,7 @@ function normalizeTargetRemote(
 
 function requireRemote(value: string | null): string {
   if (typeof value !== 'string' || !value.trim() || value.includes('\0')) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_REMOTE_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_REMOTE_INVALID');
   }
   return value;
 }
@@ -1723,7 +1723,7 @@ async function pathKind(
 async function assertPlainDirectory(target: string): Promise<void> {
   const stat = await lstat(target);
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_STAGE_UNSAFE');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_STAGE_UNSAFE');
   }
 }
 

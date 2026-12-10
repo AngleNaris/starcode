@@ -284,7 +284,7 @@ async function writeReviewLedger(
   taskId: string,
   ledger: ReviewLedger,
 ): Promise<void> {
-  const dir = path.join(projectRoot, '.mancode', 'workflows', taskId);
+  const dir = path.join(projectRoot, '.starcode', 'workflows', taskId);
   await mkdir(dir, { recursive: true });
   await writeFile(
     path.join(dir, REVIEW_FILE),
@@ -299,7 +299,7 @@ export function reviewLedgerPath(projectRoot: string, taskId: string): string {
 }
 
 function reviewPath(projectRoot: string, taskId: string): string {
-  return path.join(projectRoot, '.mancode', 'workflows', taskId, REVIEW_FILE);
+  return path.join(projectRoot, '.starcode', 'workflows', taskId, REVIEW_FILE);
 }
 
 function assertValidTaskId(taskId: string): void {
@@ -321,7 +321,7 @@ async function assertReportExists(
 ): Promise<void> {
   const reportPath = path.join(
     projectRoot,
-    '.mancode',
+    '.starcode',
     'workflows',
     taskId,
     report,

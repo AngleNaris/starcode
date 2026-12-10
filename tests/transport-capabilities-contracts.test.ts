@@ -25,7 +25,7 @@ describe('coordination capability and transport contract', () => {
         expectedRemoteRevision: 0,
         expectedOwnershipEpoch: 0,
       }),
-    ).toThrow('MANCODE_TRANSPORT_UNAVAILABLE');
+    ).toThrow('STARCODE_TRANSPORT_UNAVAILABLE');
     expect(() =>
       parseCoordinationCapabilities({
         ...local,
@@ -56,7 +56,7 @@ describe('coordination capability and transport contract', () => {
         expectedRemoteRevision: 6,
         expectedOwnershipEpoch: 3,
       }),
-    ).toThrow('MANCODE_TRANSPORT_REVISION_CONFLICT');
+    ).toThrow('STARCODE_TRANSPORT_REVISION_CONFLICT');
 
     const config = parseProjectConfig({
       schemaVersion: 1,

@@ -54,7 +54,7 @@ const outputPath = path.resolve(
 );
 const outputDirectory = path.dirname(outputPath);
 const temporaryRoot = await mkdtemp(
-  path.join(tmpdir(), 'mancode-release-check-'),
+  path.join(tmpdir(), 'starcode-release-check-'),
 );
 const checkout = path.join(temporaryRoot, 'checkout');
 const installFixture = path.join(temporaryRoot, 'install-smoke');
@@ -82,8 +82,8 @@ try {
     ['run', 'prepublishOnly'],
     checkout,
     {
-      MANCODE_CLI_BINARY: path.join(checkout, 'dist', 'cli.js'),
-      MANCODE_PROGRESS_CLI_BINARY: path.join(checkout, 'dist', 'cli.js'),
+      STARCODE_CLI_BINARY: path.join(checkout, 'dist', 'cli.js'),
+      STARCODE_PROGRESS_CLI_BINARY: path.join(checkout, 'dist', 'cli.js'),
     },
   );
   runCheck(
@@ -140,7 +140,7 @@ try {
   await mkdir(installFixture, { recursive: true });
   await writeFile(
     path.join(installFixture, 'package.json'),
-    `${JSON.stringify({ name: 'mancode-release-install-smoke', private: true })}\n`,
+    `${JSON.stringify({ name: 'starcode-release-install-smoke', private: true })}\n`,
   );
   runCheck(
     checks,
@@ -152,7 +152,7 @@ try {
   const installedCli = path.join(
     installFixture,
     'node_modules',
-    'mancode',
+    'starcode',
     'dist',
     'cli.js',
   );
@@ -183,7 +183,7 @@ try {
     ),
   );
   assert(
-    status.runtime === 'mancode-continuity' && status.ready === true,
+    status.runtime === 'starcode-continuity' && status.ready === true,
     'installed tarball did not produce a ready Continuity runtime',
   );
   runCheck(
@@ -193,7 +193,7 @@ try {
     [
       '--input-type=module',
       '--eval',
-      "const mod = await import('mancode'); if (Object.keys(mod).length === 0) process.exit(1);",
+      "const mod = await import('starcode'); if (Object.keys(mod).length === 0) process.exit(1);",
     ],
     installFixture,
   );
@@ -203,7 +203,7 @@ try {
   checks.push({ name: 'origin_main_unchanged', status: 'passed' });
 
   await mkdir(outputDirectory, { recursive: true });
-  const artifactFile = `mancode-${packageMetadata.version}-${candidate.slice(0, 12)}.tgz`;
+  const artifactFile = `starcode-${packageMetadata.version}-${candidate.slice(0, 12)}.tgz`;
   await copyFile(tarballPath, path.join(outputDirectory, artifactFile));
   const report = {
     schemaVersion: 1,

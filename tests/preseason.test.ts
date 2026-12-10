@@ -17,8 +17,8 @@ import {
   EXIT_NOT_INITIALIZED,
   EXIT_OK,
   EXIT_SCAN_FAILED,
-  manps,
-} from '../src/commands/manps.js';
+  starps,
+} from '../src/commands/starps.js';
 import { initializeV3Project } from '../src/commands/v3-init.js';
 import { runPreseasonScan } from '../src/system/preseason.js';
 
@@ -26,12 +26,17 @@ describe('preseason scan', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-preseason-'));
-    await mkdir(path.join(dir, '.mancode'), { recursive: true });
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-preseason-'));
+    await mkdir(path.join(dir, '.starcode'), { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('generates a report with actionable issues', async () => {
@@ -60,11 +65,11 @@ describe('preseason scan', () => {
       true,
     );
     const content = await readFile(report.reportPath, 'utf-8');
-    expect(content).toContain('mancode preseason report');
+    expect(content).toContain('starcode preseason report');
     expect(content).toContain('P1: Should Fix Soon');
     await expect(
-      readFile(path.join(dir, '.mancode', 'preseason-report.md'), 'utf-8'),
-    ).resolves.toContain('mancode preseason report');
+      readFile(path.join(dir, '.starcode', 'preseason-report.md'), 'utf-8'),
+    ).resolves.toContain('starcode preseason report');
     const issueDb = JSON.parse(await readFile(report.issueDbPath, 'utf-8'));
     expect(issueDb.version).toBe('1.0.0');
     expect(issueDb.latestRunId).toBeTruthy();
@@ -118,12 +123,12 @@ describe('preseason scan', () => {
 
   it('rejects unknown areas instead of silently running a full scan', async () => {
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       JSON.stringify({ currentMode: 'solo' }),
       'utf-8',
     );
 
-    const code = await manps(dir, 'securityy');
+    const code = await starps(dir, 'securityy');
 
     expect(code).toBe(EXIT_INVALID_ARG);
   });
@@ -150,23 +155,23 @@ describe('preseason scan', () => {
   });
 
   it('does not report ordinary adapter prose as stale maintenance markers', async () => {
-    await mkdir(path.join(dir, '.agents', 'skills', 'man'), {
+    await mkdir(path.join(dir, '.agents', 'skills', 'star'), {
       recursive: true,
     });
     await mkdir(path.join(dir, '.cursor', 'commands'), { recursive: true });
     await mkdir(path.join(dir, '.github', 'prompts'), { recursive: true });
     await writeFile(
-      path.join(dir, '.agents', 'skills', 'man', 'SKILL.md'),
+      path.join(dir, '.agents', 'skills', 'star', 'SKILL.md'),
       'This legacy mode is a temporary compatibility workaround.\n',
       'utf-8',
     );
     await writeFile(
-      path.join(dir, '.cursor', 'commands', 'man.md'),
+      path.join(dir, '.cursor', 'commands', 'star.md'),
       'This legacy mode is a temporary compatibility workaround.\n',
       'utf-8',
     );
     await writeFile(
-      path.join(dir, '.github', 'prompts', 'man.prompt.md'),
+      path.join(dir, '.github', 'prompts', 'star.prompt.md'),
       'This legacy mode is a temporary compatibility workaround.\n',
       'utf-8',
     );
@@ -239,6 +244,11 @@ process.stdout.write(JSON.stringify({
       'utf-8',
     );
     await chmod(depcruisePath, 0o755);
+    if (process.platform === 'win32')
+      await writeFile(
+        `${depcruisePath}.cmd`,
+        `@echo off\r\n"${process.execPath}" "${depcruisePath}" %*\r\n`,
+      );
 
     const report = await runPreseasonScan(dir, 'all');
 
@@ -315,6 +325,11 @@ process.stdout.write(JSON.stringify({
       'utf-8',
     );
     await chmod(depcruisePath, 0o755);
+    if (process.platform === 'win32')
+      await writeFile(
+        `${depcruisePath}.cmd`,
+        `@echo off\r\n"${process.execPath}" "${depcruisePath}" %*\r\n`,
+      );
 
     const report = await runPreseasonScan(dir, 'all');
 
@@ -348,6 +363,11 @@ process.exit(1);
       'utf-8',
     );
     await chmod(depcruisePath, 0o755);
+    if (process.platform === 'win32')
+      await writeFile(
+        `${depcruisePath}.cmd`,
+        `@echo off\r\n"${process.execPath}" "${depcruisePath}" %*\r\n`,
+      );
 
     const report = await runPreseasonScan(dir, 'all');
 
@@ -575,7 +595,7 @@ process.exit(1);
       'utf-8',
     );
     await mkdir(path.join(dir, 'src'), { recursive: true });
-    const outside = await mkdtemp(path.join(tmpdir(), 'mancode-outside-'));
+    const outside = await mkdtemp(path.join(tmpdir(), 'starcode-outside-'));
     try {
       await writeFile(
         path.join(outside, 'secret.ts'),
@@ -590,7 +610,12 @@ process.exit(1);
         report.issues.some((issue) => issue.file?.includes('outside')),
       ).toBe(false);
     } finally {
-      await rm(outside, { recursive: true, force: true });
+      await rm(outside, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 
@@ -602,9 +627,9 @@ process.exit(1);
       }),
       'utf-8',
     );
-    const issueDbPath = path.join(dir, '.mancode', 'preseason-issues.json');
-    const reportIndexPath = path.join(dir, '.mancode', 'preseason-report.md');
-    const reportDir = path.join(dir, '.mancode', 'preseason-reports');
+    const issueDbPath = path.join(dir, '.starcode', 'preseason-issues.json');
+    const reportIndexPath = path.join(dir, '.starcode', 'preseason-report.md');
+    const reportDir = path.join(dir, '.starcode', 'preseason-reports');
     const corrupt = '{ not json';
     await writeFile(issueDbPath, corrupt, 'utf-8');
 
@@ -614,21 +639,26 @@ process.exit(1);
     await expect(listMarkdownFiles(reportDir)).resolves.toEqual([]);
   });
 
-  it('manps command requires initialization', async () => {
+  it('starps command requires initialization', async () => {
     const uninitialized = await mkdtemp(
-      path.join(tmpdir(), 'mancode-preseason-empty-'),
+      path.join(tmpdir(), 'starcode-preseason-empty-'),
     );
     try {
-      const code = await manps(uninitialized);
+      const code = await starps(uninitialized);
       expect(code).toBe(EXIT_NOT_INITIALIZED);
     } finally {
-      await rm(uninitialized, { recursive: true, force: true });
+      await rm(uninitialized, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 
-  it('manps command runs scan for initialized projects', async () => {
+  it('starps command runs scan for initialized projects', async () => {
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       JSON.stringify({ currentMode: 'solo' }),
       'utf-8',
     );
@@ -638,16 +668,21 @@ process.exit(1);
       'utf-8',
     );
 
-    const code = await manps(dir, 'deps');
+    const code = await starps(dir, 'deps');
 
     expect(code).toBe(EXIT_OK);
     await expect(
-      readFile(path.join(dir, '.mancode', 'preseason-report.md'), 'utf-8'),
+      readFile(path.join(dir, '.starcode', 'preseason-report.md'), 'utf-8'),
     ).resolves.toContain('Area: deps');
   });
 
-  it('manps command runs through the same entry in a V3 project', async () => {
-    await rm(path.join(dir, '.mancode'), { recursive: true, force: true });
+  it('starps command runs through the same entry in a V3 project', async () => {
+    await rm(path.join(dir, '.starcode'), {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
     await initializeV3Project({ projectRoot: dir });
     await writeFile(
       path.join(dir, 'package.json'),
@@ -655,24 +690,29 @@ process.exit(1);
       'utf-8',
     );
 
-    const code = await manps(dir, 'deps');
+    const code = await starps(dir, 'deps');
 
     expect(code).toBe(EXIT_OK);
     await expect(
       readFile(
-        path.join(dir, '.mancode', 'local', 'preseason-report.md'),
+        path.join(dir, '.starcode', 'local', 'preseason-report.md'),
         'utf-8',
       ),
     ).resolves.toContain('Area: deps');
     await expect(
-      readFile(path.join(dir, '.mancode', 'preseason-report.md'), 'utf-8'),
+      readFile(path.join(dir, '.starcode', 'preseason-report.md'), 'utf-8'),
     ).rejects.toThrow();
   });
 
-  it('blocks manps writes while V3 authority requires repair', async () => {
-    await rm(path.join(dir, '.mancode'), { recursive: true, force: true });
+  it('blocks starps writes while V3 authority requires repair', async () => {
+    await rm(path.join(dir, '.starcode'), {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
     await initializeV3Project({ projectRoot: dir });
-    const schemaPath = path.join(dir, '.mancode', 'schema.json');
+    const schemaPath = path.join(dir, '.starcode', 'schema.json');
     const manifest = JSON.parse(await readFile(schemaPath, 'utf8'));
     await writeFile(
       schemaPath,
@@ -680,10 +720,10 @@ process.exit(1);
       'utf8',
     );
 
-    expect(await manps(dir, 'deps')).toBe(EXIT_SCAN_FAILED);
+    expect(await starps(dir, 'deps')).toBe(EXIT_SCAN_FAILED);
     await expect(
       readFile(
-        path.join(dir, '.mancode', 'local', 'preseason-report.md'),
+        path.join(dir, '.starcode', 'local', 'preseason-report.md'),
         'utf8',
       ),
     ).rejects.toThrow();
@@ -691,7 +731,7 @@ process.exit(1);
 
   it('records accepted remediation decisions after showing issue files', async () => {
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       JSON.stringify({ currentMode: 'solo' }),
       'utf-8',
     );
@@ -703,7 +743,7 @@ process.exit(1);
       'utf-8',
     );
 
-    const code = await manps(dir, 'deps', {
+    const code = await starps(dir, 'deps', {
       remediate: true,
       answers: ['show files', 'y'],
     });
@@ -711,7 +751,7 @@ process.exit(1);
     expect(code).toBe(EXIT_OK);
     const issueDb = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'preseason-issues.json'),
+        path.join(dir, '.starcode', 'preseason-issues.json'),
         'utf-8',
       ),
     );
@@ -728,7 +768,7 @@ process.exit(1);
 
   it('applies safe remediation for missing config files', async () => {
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       JSON.stringify({ currentMode: 'solo' }),
       'utf-8',
     );
@@ -740,7 +780,7 @@ process.exit(1);
       'utf-8',
     );
 
-    const code = await manps(dir, 'config', {
+    const code = await starps(dir, 'config', {
       remediate: true,
       answers: ['y', 'y'],
     });
@@ -754,7 +794,7 @@ process.exit(1);
     ).resolves.toContain('root = true');
     const issueDb = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'preseason-issues.json'),
+        path.join(dir, '.starcode', 'preseason-issues.json'),
         'utf-8',
       ),
     );
@@ -784,7 +824,7 @@ process.exit(1);
 
   it('applies safe remediation for missing package scripts when matching tools exist', async () => {
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       JSON.stringify({ currentMode: 'solo' }),
       'utf-8',
     );
@@ -802,7 +842,7 @@ process.exit(1);
       'utf-8',
     );
 
-    const code = await manps(dir, 'config', {
+    const code = await starps(dir, 'config', {
       remediate: true,
       answers: ['y', 'y', 'y'],
     });
@@ -819,7 +859,7 @@ process.exit(1);
 
     const issueDb = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'preseason-issues.json'),
+        path.join(dir, '.starcode', 'preseason-issues.json'),
         'utf-8',
       ),
     );
@@ -845,7 +885,7 @@ process.exit(1);
 
   it('does not add package scripts when no matching tool dependency exists', async () => {
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       JSON.stringify({ currentMode: 'solo' }),
       'utf-8',
     );
@@ -857,7 +897,7 @@ process.exit(1);
       'utf-8',
     );
 
-    const code = await manps(dir, 'config', {
+    const code = await starps(dir, 'config', {
       remediate: true,
       answers: ['y', 'y', 'y'],
     });
@@ -870,7 +910,7 @@ process.exit(1);
 
     const issueDb = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'preseason-issues.json'),
+        path.join(dir, '.starcode', 'preseason-issues.json'),
         'utf-8',
       ),
     );
@@ -890,7 +930,7 @@ process.exit(1);
 
   it('prefers framework build scripts over plain TypeScript builds', async () => {
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       JSON.stringify({ currentMode: 'solo' }),
       'utf-8',
     );
@@ -909,7 +949,7 @@ process.exit(1);
       'utf-8',
     );
 
-    const code = await manps(dir, 'config', {
+    const code = await starps(dir, 'config', {
       remediate: true,
       answers: ['y'],
     });
@@ -923,7 +963,7 @@ process.exit(1);
 
   it('records skipped remediation decisions without changing issue status', async () => {
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       JSON.stringify({ currentMode: 'solo' }),
       'utf-8',
     );
@@ -935,7 +975,7 @@ process.exit(1);
       'utf-8',
     );
 
-    const code = await manps(dir, 'deps', {
+    const code = await starps(dir, 'deps', {
       remediate: true,
       answers: ['skip'],
     });
@@ -943,7 +983,7 @@ process.exit(1);
     expect(code).toBe(EXIT_OK);
     const issueDb = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'preseason-issues.json'),
+        path.join(dir, '.starcode', 'preseason-issues.json'),
         'utf-8',
       ),
     );
@@ -959,7 +999,7 @@ process.exit(1);
 
   it('keeps json remediation output parseable', async () => {
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       JSON.stringify({ currentMode: 'solo' }),
       'utf-8',
     );
@@ -975,7 +1015,7 @@ process.exit(1);
     console.log = (...args: unknown[]) => logs.push(args.join(' '));
 
     try {
-      const code = await manps(dir, 'deps', {
+      const code = await starps(dir, 'deps', {
         json: true,
         remediate: true,
         answers: ['y'],
@@ -996,7 +1036,7 @@ process.exit(1);
 
   it('rejects remediation when scripted answers run out', async () => {
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       JSON.stringify({ currentMode: 'solo' }),
       'utf-8',
     );
@@ -1009,7 +1049,7 @@ process.exit(1);
       'utf-8',
     );
 
-    const code = await manps(dir, 'all', {
+    const code = await starps(dir, 'all', {
       remediate: true,
       answers: ['y'],
     });
@@ -1023,7 +1063,7 @@ process.exit(1);
     ).rejects.toThrow();
     const issueDb = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'preseason-issues.json'),
+        path.join(dir, '.starcode', 'preseason-issues.json'),
         'utf-8',
       ),
     );

@@ -32,7 +32,14 @@ const roots: string[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -77,7 +84,7 @@ diff and report any untested failure boundary before requesting completion.
 `;
 
 async function fixture() {
-  const root = await mkdtemp(path.join(tmpdir(), 'mancode-index-acceptance-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'starcode-index-acceptance-'));
   roots.push(root);
   for (const args of [
     ['init', '-q'],
@@ -86,7 +93,7 @@ async function fixture() {
   ])
     execFileSync('git', args, { cwd: root });
   await mkdir(path.join(root, 'docs'));
-  await writeFile(path.join(root, '.gitignore'), '.mancode/\n');
+  await writeFile(path.join(root, '.gitignore'), '.starcode/\n');
   await writeFile(path.join(root, 'app.cjs'), 'exports.run=()=>1;\n');
   execFileSync('git', ['add', '.'], { cwd: root });
   execFileSync('git', ['commit', '-qm', 'fixture'], { cwd: root });
@@ -101,7 +108,7 @@ async function fixture() {
   const created = await createV3Workflow({
     projectRoot: root,
     task: 'Persist durable retry checkpoints',
-    workflowMode: 'man',
+    workflowMode: 'star',
     delivery: false,
     sessionId,
     client: 'vitest',

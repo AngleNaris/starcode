@@ -13,7 +13,7 @@ await mkdir(base,{recursive:true});
 const project=path.join(base,'project');await mkdir(project,{recursive:true});
 const root=process.cwd(),cli=path.join(root,'dist/cli.js'),node=await realpath(process.execPath);
 assert.equal(spawnSync(node,[cli,'init','--empty','--yes','--platform','codex'],{cwd:project,stdio:'pipe'}).status,0);
-const source=path.join(root,'.mancode/local/drafts/secrets-terminal-api.mjs');
+const source=path.join(root,'.starcode/local/drafts/secrets-terminal-api.mjs');
 await build({stdin:{contents:`export {vaultContext,Vault} from './src/secrets/vault.ts';`,resolveDir:root},outfile:source,bundle:true,platform:'node',format:'esm',packages:'external'});
 const {vaultContext,Vault}=await import(source);const context=await vaultContext(project);
 const pkg=path.join(base,'executor');await mkdir(pkg,{recursive:true});
@@ -76,5 +76,5 @@ try {
  evidence.backend='macOS Keychain';evidence.multilineRoundtrip=true;
  await writeFile(path.join(base,'evidence.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
 }finally{
- try{const v=JSON.parse(await readFile(path.join(context.directory,'vault.json'),'utf8'));new Entry('mancode.secrets.v1',v.keyId).deleteCredential();await rm(context.directory,{recursive:true,force:true});}catch(error){if(error.code!=='ENOENT')throw error;}
+ try{const v=JSON.parse(await readFile(path.join(context.directory,'vault.json'),'utf8'));new Entry('starcode.secrets.v1',v.keyId).deleteCredential();await rm(context.directory,{recursive:true,force:true});}catch(error){if(error.code!=='ENOENT')throw error;}
 }

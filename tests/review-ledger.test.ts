@@ -16,11 +16,16 @@ describe('review ledger', () => {
   const taskId = '20260711-120000-review-policy';
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-review-ledger-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-review-ledger-'));
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('tracks one targeted domain and completes without blockers', async () => {
@@ -97,7 +102,7 @@ describe('review ledger', () => {
 
   async function writeReviewReport(name: string): Promise<void> {
     await writeFile(
-      path.join(dir, '.mancode', 'workflows', taskId, name),
+      path.join(dir, '.starcode', 'workflows', taskId, name),
       '# Review\n',
       'utf-8',
     );

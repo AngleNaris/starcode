@@ -177,7 +177,7 @@ describe('journaled transport migration', () => {
     ).resolves.toMatchObject({ state: 'repair_required' });
     await expect(
       recoverTransportMigration({ ...fixture.recovery, mode: 'abort' }),
-    ).rejects.toThrow('MANCODE_OPERATION_ABORT_UNSAFE');
+    ).rejects.toThrow('STARCODE_OPERATION_ABORT_UNSAFE');
 
     fixture.config.throwAfterWrite = false;
     const recovered = await recoverTransportMigration(fixture.recovery);
@@ -200,7 +200,7 @@ describe('journaled transport migration', () => {
         withOperationCrashInjectionForTesting(crashFixture, () =>
           executeTransportMigration(fixture.input),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       if (crashFixture.crashAfter === 'commit') {
         await expect(
@@ -237,7 +237,7 @@ describe('journaled transport migration', () => {
     ];
 
     await expect(previewTransportMigration(fixture.input)).rejects.toThrow(
-      'MANCODE_OPERATION_REPAIR_REQUIRED',
+      'STARCODE_OPERATION_REPAIR_REQUIRED',
     );
     expect(fixture.events).toEqual([]);
   });
@@ -247,7 +247,7 @@ describe('journaled transport migration', () => {
     fixture.input.explicitConfirmation = false;
 
     await expect(previewTransportMigration(fixture.input)).rejects.toThrow(
-      'MANCODE_EXPLICIT_CONFIRMATION_REQUIRED',
+      'STARCODE_EXPLICIT_CONFIRMATION_REQUIRED',
     );
     expect(fixture.events).toEqual([]);
     await expect(
@@ -271,7 +271,7 @@ async function migrationFixture(
   targetMode: CoordinationTransport,
 ): Promise<Fixture> {
   const root = await mkdtemp(
-    path.join(tmpdir(), 'mancode-transport-migration-'),
+    path.join(tmpdir(), 'starcode-transport-migration-'),
   );
   roots.push(root);
   const events: string[] = [];
@@ -302,7 +302,7 @@ async function migrationFixture(
   const workflow = await createV3Workflow({
     projectRoot: root,
     task: 'Migrate a stable shared coordination authority.',
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     sessionId: SESSION_ID,
     client: 'vitest',
     taskId: TASK_ID,
@@ -426,7 +426,7 @@ class MemoryConfig implements TransportMigrationConfigAdapter {
       this.current.revision !== input.expectedRevision ||
       this.current.transport.epoch !== input.expectedTransportEpoch
     ) {
-      throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+      throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
     }
     this.events.push('config-cas');
     this.current = structuredClone(input.next);
@@ -462,7 +462,7 @@ class MemorySource implements TransportMigrationSourceAdapter {
       return;
     }
     if (this.frozenBy !== null && this.frozenBy !== input.operationId) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
     }
     if (!this.frozen) this.events.push('freeze');
     this.frozen = true;
@@ -474,7 +474,7 @@ class MemorySource implements TransportMigrationSourceAdapter {
       this.tombstone?.operationId !== input.operationId &&
       (!this.frozen || this.frozenBy !== input.operationId)
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_NOT_FROZEN');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_NOT_FROZEN');
     }
   }
 
@@ -484,7 +484,7 @@ class MemorySource implements TransportMigrationSourceAdapter {
 
   async unfreeze(input: { operationId: Ulid }): Promise<void> {
     if (this.frozenBy !== null && this.frozenBy !== input.operationId) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_FREEZE_CONFLICT');
     }
     if (this.frozen) this.events.push('unfreeze');
     this.frozen = false;
@@ -498,7 +498,7 @@ class MemorySource implements TransportMigrationSourceAdapter {
       this.tombstone !== null &&
       digestCanonicalJson(this.tombstone) !== digestCanonicalJson(tombstone)
     ) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_TOMBSTONE_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_TOMBSTONE_CONFLICT');
     }
     if (this.tombstone === null) this.events.push('tombstone');
     this.tombstone = structuredClone(tombstone);

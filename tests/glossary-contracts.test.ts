@@ -24,13 +24,18 @@ describe('project glossary entity contracts', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-glossary-entity-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-glossary-entity-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('round-trips a glossary and reads a missing file as the empty revision-0 glossary', async () => {
@@ -75,7 +80,7 @@ describe('project glossary entity contracts', () => {
           entryFixture('task aggregate', []),
         ],
       }),
-    ).toThrow(/MANCODE_GLOSSARY_TERM_CONFLICT/);
+    ).toThrow(/STARCODE_GLOSSARY_TERM_CONFLICT/);
     expect(() =>
       parseProjectGlossary({
         schemaVersion: 1,
@@ -85,7 +90,7 @@ describe('project glossary entity contracts', () => {
           entryFixture('Ledger', ['TASK AGGREGATE']),
         ],
       }),
-    ).toThrow(/MANCODE_GLOSSARY_TERM_CONFLICT/);
+    ).toThrow(/STARCODE_GLOSSARY_TERM_CONFLICT/);
   });
 
   it('rejects local task references and unsafe shared text', () => {
@@ -100,7 +105,7 @@ describe('project glossary entity contracts', () => {
           },
         ],
       }),
-    ).toThrow(/MANCODE_GLOSSARY_LOCAL_TASK_FORBIDDEN/);
+    ).toThrow(/STARCODE_GLOSSARY_LOCAL_TASK_FORBIDDEN/);
     expect(() =>
       parseProjectGlossary({
         schemaVersion: 1,
@@ -112,7 +117,7 @@ describe('project glossary entity contracts', () => {
           },
         ],
       }),
-    ).toThrow(/MANCODE_PRIVACY_BLOCKED/);
+    ).toThrow(/STARCODE_PRIVACY_BLOCKED/);
   });
 });
 
@@ -120,10 +125,10 @@ describe('context glossary CLI contracts', () => {
   let root: string;
 
   beforeEach(async () => {
-    vi.stubEnv('MANCODE_SESSION_ID', undefined);
+    vi.stubEnv('STARCODE_SESSION_ID', undefined);
     root = path.join(
       tmpdir(),
-      `mancode-glossary-cli-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-glossary-cli-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await initializeV3Project({
@@ -137,7 +142,12 @@ describe('context glossary CLI contracts', () => {
 
   afterEach(async () => {
     vi.unstubAllEnvs();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('validates arguments, requires a session for mutations, and accepts revision 0 for the first add', async () => {
@@ -145,7 +155,7 @@ describe('context glossary CLI contracts', () => {
     try {
       expect(await contextGlossary(root, 'promote', { json: true })).toBe(2);
       expect(lastPayload(logs)).toMatchObject({
-        error: { code: 'MANCODE_GLOSSARY_ACTION_INVALID' },
+        error: { code: 'STARCODE_GLOSSARY_ACTION_INVALID' },
       });
 
       expect(
@@ -156,7 +166,7 @@ describe('context glossary CLI contracts', () => {
         }),
       ).toBe(2);
       expect(lastPayload(logs)).toMatchObject({
-        error: { code: 'MANCODE_GLOSSARY_TERM_REQUIRED' },
+        error: { code: 'STARCODE_GLOSSARY_TERM_REQUIRED' },
       });
 
       expect(
@@ -167,7 +177,7 @@ describe('context glossary CLI contracts', () => {
         }),
       ).toBe(2);
       expect(lastPayload(logs)).toMatchObject({
-        error: { code: 'MANCODE_GLOSSARY_EXPECTED_REVISION_REQUIRED' },
+        error: { code: 'STARCODE_GLOSSARY_EXPECTED_REVISION_REQUIRED' },
       });
 
       expect(
@@ -178,7 +188,7 @@ describe('context glossary CLI contracts', () => {
         }),
       ).toBe(2);
       expect(lastPayload(logs)).toMatchObject({
-        error: { code: 'MANCODE_GLOSSARY_DEFINITION_REQUIRED' },
+        error: { code: 'STARCODE_GLOSSARY_DEFINITION_REQUIRED' },
       });
 
       expect(
@@ -189,7 +199,7 @@ describe('context glossary CLI contracts', () => {
         }),
       ).toBe(2);
       expect(lastPayload(logs)).toMatchObject({
-        error: { code: 'MANCODE_GLOSSARY_UPDATE_EMPTY' },
+        error: { code: 'STARCODE_GLOSSARY_UPDATE_EMPTY' },
       });
 
       expect(
@@ -202,7 +212,7 @@ describe('context glossary CLI contracts', () => {
         }),
       ).toBe(3);
       expect(lastPayload(logs)).toMatchObject({
-        error: { code: 'MANCODE_SESSION_REQUIRED' },
+        error: { code: 'STARCODE_SESSION_REQUIRED' },
       });
 
       const session = await openSession(root, logs);
@@ -286,7 +296,7 @@ describe('context glossary CLI contracts', () => {
         }),
       ).toBe(3);
       expect(lastPayload(logs)).toMatchObject({
-        error: { code: 'MANCODE_GLOSSARY_REVISION_CONFLICT' },
+        error: { code: 'STARCODE_GLOSSARY_REVISION_CONFLICT' },
       });
 
       expect(
@@ -298,7 +308,7 @@ describe('context glossary CLI contracts', () => {
         }),
       ).toBe(3);
       expect(lastPayload(logs)).toMatchObject({
-        error: { code: 'MANCODE_GLOSSARY_TERM_EXISTS' },
+        error: { code: 'STARCODE_GLOSSARY_TERM_EXISTS' },
       });
 
       expect(
@@ -309,7 +319,7 @@ describe('context glossary CLI contracts', () => {
         }),
       ).toBe(3);
       expect(lastPayload(logs)).toMatchObject({
-        error: { code: 'MANCODE_GLOSSARY_TERM_NOT_FOUND' },
+        error: { code: 'STARCODE_GLOSSARY_TERM_NOT_FOUND' },
       });
 
       expect(
@@ -342,7 +352,7 @@ describe('context glossary CLI contracts', () => {
         }),
       ).toBe(3);
       expect(lastPayload(logs)).toMatchObject({
-        error: { code: 'MANCODE_PRIVACY_BLOCKED' },
+        error: { code: 'STARCODE_PRIVACY_BLOCKED' },
       });
       expect(await readProjectGlossary(root)).toEqual(emptyProjectGlossary());
     } finally {
@@ -367,10 +377,10 @@ describe('context glossary CLI contracts', () => {
         term: 'Writer A Term',
         definition: 'Committed from a stale read.',
       }),
-    ).rejects.toThrow(/MANCODE_GLOSSARY_REVISION_CONFLICT/);
+    ).rejects.toThrow(/STARCODE_GLOSSARY_REVISION_CONFLICT/);
 
     // Concurrent race: exactly one writer wins the lock+CAS; the loser gets
-    // an explicit MANCODE_* error and the winning entry is never lost.
+    // an explicit STARCODE_* error and the winning entry is never lost.
     const outcomes = await Promise.allSettled([
       addGlossaryEntry(project.projectRoot, store, 1, {
         term: 'Racer One',
@@ -390,7 +400,7 @@ describe('context glossary CLI contracts', () => {
     expect(fulfilled).toHaveLength(1);
     expect(rejected).toHaveLength(1);
     expect(String((rejected[0] as PromiseRejectedResult).reason)).toMatch(
-      /MANCODE_/,
+      /STARCODE_/,
     );
 
     const final = await readProjectGlossary(project.projectRoot);

@@ -30,7 +30,7 @@ export async function startProjectProgressPreview(
       options.port < 0 ||
       options.port > 65535)
   )
-    throw new Error('MANCODE_PROGRESS_PORT_INVALID');
+    throw new Error('STARCODE_PROGRESS_PORT_INVALID');
   const instanceId = randomUUID();
   let notificationRevision: string | number | undefined;
   let sync: Promise<void> | null = null;
@@ -208,7 +208,7 @@ export async function startProjectProgressPreview(
   });
   const address = server.address();
   if (address === null || typeof address === 'string')
-    throw new Error('MANCODE_PROGRESS_LISTEN_FAILED');
+    throw new Error('STARCODE_PROGRESS_LISTEN_FAILED');
   origin = `http://127.0.0.1:${address.port}`;
   return {
     url: origin,

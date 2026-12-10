@@ -127,7 +127,7 @@ export async function recordV3ErrorDiagnostic(
 export function localDiagnosticsPath(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'diagnostics.json',
   );
@@ -136,7 +136,7 @@ export function localDiagnosticsPath(projectRoot: string): string {
 export function localDiagnosticsConfigPath(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'diagnostics-config.json',
   );
@@ -275,7 +275,7 @@ function incrementDiagnostic(
 }
 
 function errorCode(error: unknown): string | null {
-  if (!(error instanceof Error) || !error.message.startsWith('MANCODE_')) {
+  if (!(error instanceof Error) || !error.message.startsWith('STARCODE_')) {
     return null;
   }
   return error.message.split(':', 1)[0] ?? null;
@@ -285,22 +285,22 @@ function diagnosticEventForCode(
   code: string | null,
 ): LocalDiagnosticEvent | null {
   if (
-    code === 'MANCODE_CONTEXT_READ_UNSTABLE' ||
-    code === 'MANCODE_CONTEXT_STALE'
+    code === 'STARCODE_CONTEXT_READ_UNSTABLE' ||
+    code === 'STARCODE_CONTEXT_STALE'
   ) {
     return { kind: 'context_stale' };
   }
   if (
-    code === 'MANCODE_EXPECTED_REVISION_CONFLICT' ||
-    code === 'MANCODE_REVISION_CONFLICT' ||
-    code === 'MANCODE_TRANSPORT_CAS_CONFLICT' ||
-    code === 'MANCODE_TRANSPORT_REVISION_CONFLICT'
+    code === 'STARCODE_EXPECTED_REVISION_CONFLICT' ||
+    code === 'STARCODE_REVISION_CONFLICT' ||
+    code === 'STARCODE_TRANSPORT_CAS_CONFLICT' ||
+    code === 'STARCODE_TRANSPORT_REVISION_CONFLICT'
   ) {
     return { kind: 'revision_conflict' };
   }
   if (
-    code === 'MANCODE_SPLIT_BRAIN' ||
-    code === 'MANCODE_LEGACY_BASELINE_CHANGED'
+    code === 'STARCODE_SPLIT_BRAIN' ||
+    code === 'STARCODE_LEGACY_BASELINE_CHANGED'
   ) {
     return { kind: 'migration_split_brain' };
   }
@@ -314,13 +314,13 @@ async function readJsonOrNull<T>(
   try {
     const entry = await lstat(target);
     if (!entry.isFile() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_DIAGNOSTICS_PATH_UNSAFE');
+      throw new Error('STARCODE_DIAGNOSTICS_PATH_UNSAFE');
     }
     return parser(JSON.parse(await readFile(target, 'utf8')));
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_DIAGNOSTICS_CORRUPT');
+      throw new Error('STARCODE_DIAGNOSTICS_CORRUPT');
     }
     throw error;
   }

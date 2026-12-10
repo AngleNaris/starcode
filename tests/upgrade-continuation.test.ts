@@ -13,7 +13,14 @@ import {
 const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(
-    roots.map((root) => rm(root, { recursive: true, force: true })),
+    roots.map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 describe('upgrade continuation', () => {
@@ -31,7 +38,7 @@ describe('upgrade continuation', () => {
       targetVersion: '0.6.8',
       initialVersion: '0.6.8',
       installationEntry: null,
-      client: 'mancode-cli',
+      client: 'starcode-cli',
       createdSession: true,
       phase: 'project',
     };
@@ -53,8 +60,8 @@ describe('upgrade continuation', () => {
       await mkdtemp(path.join(tmpdir(), 'upgrade-receipt-')),
     );
     roots.push(root);
-    await mkdir(path.join(root, '.mancode/local'), { recursive: true });
-    await symlink(root, path.join(root, '.mancode/local/upgrade'), 'dir');
+    await mkdir(path.join(root, '.starcode/local'), { recursive: true });
+    await symlink(root, path.join(root, '.starcode/local/upgrade'), 'dir');
     await expect(readUpgradeContinuation(root)).rejects.toThrow(
       'RECEIPT_PATH_INVALID',
     );
@@ -64,11 +71,11 @@ describe('upgrade continuation', () => {
       await mkdtemp(path.join(tmpdir(), 'upgrade-receipt-')),
     );
     roots.push(root);
-    await mkdir(path.join(root, '.mancode'));
+    await mkdir(path.join(root, '.starcode'));
     await mkdir(path.join(root, 'outside'));
     await symlink(
       path.join(root, 'outside'),
-      path.join(root, '.mancode/local'),
+      path.join(root, '.starcode/local'),
       'dir',
     );
     await expect(

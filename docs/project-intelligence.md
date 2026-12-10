@@ -1,6 +1,6 @@
 # 项目检测与健康扫描
 
-mancode 先检测项目事实，再决定可用工作流和验证方式。扫描结果是证据，不是对技术栈的猜测。
+starcode 先检测项目事实，再决定可用工作流和验证方式。扫描结果是证据，不是对技术栈的猜测。
 
 ## Project Profile
 
@@ -12,32 +12,32 @@ Project Profile 记录：
 - 是否检测到 UI 资产和浏览器自动化能力。
 - high、medium 或 low 置信度。
 
-普通 Continuity 初始化把可共享项目事实写入 `.mancode/shared/context/project.json`。项目结构变化后运行：
+普通 Continuity 初始化把可共享项目事实写入 `.starcode/shared/context/project.json`。项目结构变化后运行：
 
 ```bash
-mancode refresh-project
+starcode refresh-project
 ```
 
 检测不到的 framework 不会写入 profile。Git、manifest 或源码目录缺失时，初始化可以安全降级，但不会把 unknown 项目伪装成 Web 项目。
 
 ## 项目术语表
 
-`.mancode/shared/context/glossary.json` 保存用户确认的项目术语：每个词条含 term、definition、aliases、可选的 shared TaskRef 来源和确认时间。term 与 alias 全局大小写不敏感唯一，条目上限 200，所有文本经过共享隐私扫描。
+`.starcode/shared/context/glossary.json` 保存用户确认的项目术语：每个词条含 term、definition、aliases、可选的 shared TaskRef 来源和确认时间。term 与 alias 全局大小写不敏感唯一，条目上限 200，所有文本经过共享隐私扫描。
 
 术语表只能通过 CLI 写入，且每个词条必须先经用户确认，不做自动术语提取：
 
 ```bash
-mancode context glossary list --json
-mancode context glossary add --term "Task Aggregate" --definition "..." --expected-revision 0 --session <id>
-mancode context glossary update --term "Task Aggregate" --definition "..." --expected-revision 1 --session <id>
-mancode context glossary remove --term "Task Aggregate" --expected-revision 2 --session <id>
+starcode context glossary list --json
+starcode context glossary add --term "Task Aggregate" --definition "..." --expected-revision 0 --session <id>
+starcode context glossary update --term "Task Aggregate" --definition "..." --expected-revision 1 --session <id>
+starcode context glossary remove --term "Task Aggregate" --expected-revision 2 --session <id>
 ```
 
-`list` 是只读命令；文件不存在时读作 revision 0 的空术语表，首次 `add` 使用 `--expected-revision 0`。变更命令需要 active session，在本地锁内执行 revision CAS；并发写入时后写者收到 `MANCODE_GLOSSARY_REVISION_CONFLICT`，不会静默覆盖。
+`list` 是只读命令；文件不存在时读作 revision 0 的空术语表，首次 `add` 使用 `--expected-revision 0`。变更命令需要 active session，在本地锁内执行 revision CAS；并发写入时后写者收到 `STARCODE_GLOSSARY_REVISION_CONFLICT`，不会静默覆盖。
 
 ## 设计资产扫描
 
-只有 profile 确认存在 UI 资产时，mancode 才扫描设计信号。当前实现识别：
+只有 profile 确认存在 UI 资产时，starcode 才扫描设计信号。当前实现识别：
 
 - Tailwind 配置中的顶层颜色、字体和 dark mode。
 - CSS custom properties。
@@ -47,22 +47,22 @@ mancode context glossary remove --term "Task Aggregate" --expected-revision 2 --
 结果写入 checkout-local cache。`matchLevel=high` 表示存在可复用配置、CSS token 或组件；`low` 只表示依赖提示；`none` 表示没有可靠资产。
 
 ```bash
-mancode refresh-style
-mancode refresh-style --root apps/web
+starcode refresh-style
+starcode refresh-style --root apps/web
 ```
 
-Monorepo 的 `--root` 必须是仓库内已存在的相对路径。绝对路径、路径穿越和逃逸仓库的符号链接会被拒绝。扫描结果仍写入 `.mancode/local/cache/style-tokens.json`，其中 `scopeRoot` 标记本次扫描范围。
+Monorepo 的 `--root` 必须是仓库内已存在的相对路径。绝对路径、路径穿越和逃逸仓库的符号链接会被拒绝。扫描结果仍写入 `.starcode/local/cache/style-tokens.json`，其中 `scopeRoot` 标记本次扫描范围。
 
 扫描器不解析任意 `theme.json`、Design Tokens Community Group 文件、Figma 或运行时动态主题。Agent 可以人工读取这些资料，但必须标明它们不是自动检测结果。
 
 ## 设计策略
 
-设计策略与检测事实分离：样式扫描是 checkout-local、可重建的事实缓存；可选的人类策略保存在 `.mancode/shared/context/design-policy.json`。初始化不会自动创建策略，没有有效策略时始终安全使用 `preserve`。Legacy 项目可以读取安全上下文，但只有当前 Continuity 项目能写入共享策略。
+设计策略与检测事实分离：样式扫描是 checkout-local、可重建的事实缓存；可选的人类策略保存在 `.starcode/shared/context/design-policy.json`。初始化不会自动创建策略，没有有效策略时始终安全使用 `preserve`。Legacy 项目可以读取安全上下文，但只有当前 Continuity 项目能写入共享策略。
 
 ```bash
-mancode design status --json
-mancode design configure --expected-revision 0 --preset refine --icons lucide --emoji forbid-as-interface-icon --motion purposeful --browser-validation when-available
-mancode design context --json
+starcode design status --json
+starcode design configure --expected-revision 0 --preset refine --icons lucide --emoji forbid-as-interface-icon --motion purposeful --browser-validation when-available
+starcode design context --json
 ```
 
 `design context` 只输出代码生成的固定指导、质量门槛和经过大小/字符限制清洗的样式摘要。策略文件只接受严格枚举和独立 revision，拒绝未知字段与自由文本提示词。`experimental` 需要 `--confirm-experimental`，且任何 preset 都不能扩大任务范围、授权产品变更或隐式新增依赖。
@@ -73,25 +73,25 @@ mancode design context --json
 
 ## Preseason
 
-`mancode manps` 是确定性健康扫描，支持 `all`、`deps`、`security`、`dead-code` 和 `config`。它检查脚本、依赖重叠、TODO、测试、配置、审美、架构和基础安全信号。审美检查只在 `package.json` 确实声明两个不同图标系统时产生一个 P2；它不扫描 UI 文案中的表情，避免把合法内容误报为图标问题。
+`starcode starps` 是确定性健康扫描，支持 `all`、`deps`、`security`、`dead-code` 和 `config`。它检查脚本、依赖重叠、TODO、测试、配置、审美、架构和基础安全信号。审美检查只在 `package.json` 确实声明两个不同图标系统时产生一个 P2；它不扫描 UI 文案中的表情，避免把合法内容误报为图标问题。
 
 ```bash
-mancode manps deps
-mancode manps all --json
-mancode manps config --remediate
+starcode starps deps
+starcode starps all --json
+starcode starps config --remediate
 ```
 
-报告和问题库保存在 `.mancode/local/`。`--remediate` 仍逐项要求决定，只自动执行白名单内的低风险修复。扫描结果不授权批量改代码，也不能代替项目测试或人工安全审查。
+报告和问题库保存在 `.starcode/local/`。`--remediate` 仍逐项要求决定，只自动执行白名单内的低风险修复。扫描结果不授权批量改代码，也不能代替项目测试或人工安全审查。
 
 ## 有界上下文索引
 
 支持索引的入口先读取 `format: context-index-v1`，默认输出任务状态和引用，不附带计划、需求或决定正文。命令始终输出紧凑 JSON；不需要为普通项目查询创建身份、session 或任务。
 
 ```bash
-mancode context index --purpose orient
-mancode context index --task local:<ULID> --purpose implement --path src/context/example.ts
-mancode context search "状态恢复" --module continuity --purpose plan
-mancode context read <ref> --version <version> --purpose implement --task local:<ULID>
+starcode context index --purpose orient
+starcode context index --task local:<ULID> --purpose implement --path src/context/example.ts
+starcode context search "状态恢复" --module continuity --purpose plan
+starcode context read <ref> --version <version> --purpose implement --task local:<ULID>
 ```
 
 `ref` 与 `version` 必须来自实际索引。复用同一选择条件及已有 session/client；有界分页使用返回的 `next` 作为 `--cursor`。索引默认最多 12 条、搜索最多 20 条，整个 JSON 返回体最多 1,600 个固定 tokenizer token；正文单次最多 2,400。它们是工具输出计量，不是任意模型或整段对话的实际计费。超大的内容单元返回 `more_required`，分段读完前不能把局部文本视为完整约束。
@@ -100,11 +100,11 @@ mancode context read <ref> --version <version> --purpose implement --task local:
 
 覆盖范围为 `explicit_task_decision_and_declared_document_relations_only`：任务绑定的需求、计划、scope、账本/检查点、决定的模块和路径关联，以及 `docs/` 中显式声明的文档契约与依赖。关键词未命中不等于没有约束；未声明关系仍报告缺口，不推测完整项目知识图谱。
 
-`mancode context index --document <id>` 列出该契约及依赖的必读章节；章节读取返回 `relatedDocument` 时，用此入口展开全局条件和依赖约束。相同文档的所有章节版本绑定原文，未提交修改也会使旧版本失效。全局条件、例外和限制必须放在声明的全局章节中，不依赖目录或标题猜测。
+`starcode context index --document <id>` 列出该契约及依赖的必读章节；章节读取返回 `relatedDocument` 时，用此入口展开全局条件和依赖约束。相同文档的所有章节版本绑定原文，未提交修改也会使旧版本失效。全局条件、例外和限制必须放在声明的全局章节中，不依赖目录或标题猜测。
 
-`mancode context read-batch --file requests.json` 支持最多 8 个 `{ "ref": "...", "version": "..." }`，复用相同任务和选择参数。整个批次返回体最多 2,400 token；每项有独立状态和续读入口，顶层 `next` 延续同一批次。跨任务批读明确拒绝。
+`starcode context read-batch --file requests.json` 支持最多 8 个 `{ "ref": "...", "version": "..." }`，复用相同任务和选择参数。整个批次返回体最多 2,400 token；每项有独立状态和续读入口，顶层 `next` 延续同一批次。跨任务批读明确拒绝。
 
-本地 `.mancode/local/cache/context-index/current.json` 是可删除的投影缓存，不是事实来源。每次查询先核对工作区、任务、隐私和文档的稳定快照，再按完整版本键复用缓存；损坏或删除后重建。缓存只保留最近一次投影，避免随查询数量累积；缓存写入失败时从权威生成有界结果并报告诊断。
+本地 `.starcode/local/cache/context-index/current.json` 是可删除的投影缓存，不是事实来源。每次查询先核对工作区、任务、隐私和文档的稳定快照，再按完整版本键复用缓存；损坏或删除后重建。缓存只保留最近一次投影，避免随查询数量累积；缓存写入失败时从权威生成有界结果并报告诊断。
 
 ### 当前依据与历史
 
@@ -119,12 +119,12 @@ mancode context read <ref> --version <version> --purpose implement --task local:
 文档从下列版本化 JSON 注释开始，所有正文放在明确章节标记之后：
 
 ```markdown
-<!-- mancode:context-document
+<!-- starcode:context-document
 {"schemaVersion":1,"id":"gateway","title":"网关契约","applicability":{"modules":["gateway"],"paths":["src/gateway/**"]},"dependsOn":["storage"],"sections":[{"id":"limits","title":"全局条件和例外","global":true},{"id":"behavior","title":"请求行为","global":false}]}
 -->
-<!-- mancode:section limits -->
+<!-- starcode:section limits -->
 仅对幂等请求重试。例外：认证失败不得重试。
-<!-- mancode:section behavior -->
+<!-- starcode:section behavior -->
 具体请求行为……
 ```
 
@@ -139,10 +139,10 @@ mancode context read <ref> --version <version> --purpose implement --task local:
 既有项目显式接入一次，随后复用唯一绑定的 `项目进度.html`。重复接入不生成第二份页面，已有自定义页面不被替换。新初始化项目使用默认绑定；安装升级本身不会批量修改其它项目。
 
 ```bash
-mancode progress init --json
-mancode progress preview --port 43821 --json
-mancode progress refresh --json
-mancode progress refresh --shared --json
+starcode progress init --json
+starcode progress preview --port 43821 --json
+starcode progress refresh --json
+starcode progress refresh --shared --json
 ```
 
 `preview` 在前台运行、仅监听 loopback，Ctrl-C 结束服务；不安装常驻服务。打开期间浏览器检查轻量版本，已提交关键事件驱动数据更新；空闲检查不调用模型，也不重扫全部任务。`refresh` 是显式全量核对/修复路径，不应作为每轮 Agent 操作。离线 HTML 保留最后成功快照和生成时间，直接打开无需服务；已经打开的离线页面需要手动刷新。

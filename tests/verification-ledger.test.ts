@@ -19,14 +19,19 @@ describe('verification ledger', () => {
   const taskId = '20260713-120000-verification';
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-verification-'));
-    await mkdir(path.join(dir, '.mancode', 'workflows', taskId), {
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-verification-'));
+    await mkdir(path.join(dir, '.starcode', 'workflows', taskId), {
       recursive: true,
     });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('requires both components of a hybrid acceptance criterion', () => {

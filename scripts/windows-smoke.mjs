@@ -10,7 +10,7 @@ const repoRoot = path.resolve(
   '..',
 );
 const cliPath = path.join(repoRoot, 'dist', 'cli.js');
-const root = await mkdtemp(path.join(tmpdir(), 'mancode-windows-smoke-'));
+const root = await mkdtemp(path.join(tmpdir(), 'starcode-windows-smoke-'));
 const noToolPath = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => key.toLowerCase() !== 'path'),
 );
@@ -28,19 +28,19 @@ try {
     'en',
   ]);
   const emptySchema = await readJson(
-    path.join(emptyProject, '.mancode', 'schema.json'),
+    path.join(emptyProject, '.starcode', 'schema.json'),
   );
   assert(
     emptySchema.activationState === 'v3_active',
-    'empty multi-platform init did not activate mancode authority',
+    'empty multi-platform init did not activate starcode authority',
   );
   await readFile(path.join(emptyProject, 'AGENTS.md'), 'utf8');
   await readFile(
-    path.join(emptyProject, '.cursor', 'rules', 'mancode-continuity.mdc'),
+    path.join(emptyProject, '.cursor', 'rules', 'starcode-continuity.mdc'),
     'utf8',
   );
   await readFile(
-    path.join(emptyProject, '.agents', 'skills', 'man', 'SKILL.md'),
+    path.join(emptyProject, '.agents', 'skills', 'star', 'SKILL.md'),
     'utf8',
   );
   await writeFile(
@@ -54,11 +54,11 @@ try {
     'utf8',
   );
   assert(
-    refreshedAgents.includes('mancode'),
+    refreshedAgents.includes('starcode'),
     'refresh-project removed the static adapter bootstrap',
   );
   const refreshedFacts = await readJson(
-    path.join(emptyProject, '.mancode', 'shared', 'context', 'project.json'),
+    path.join(emptyProject, '.starcode', 'shared', 'context', 'project.json'),
   );
   assert(
     JSON.stringify(refreshedFacts).includes('React'),
@@ -104,7 +104,7 @@ try {
   const codexProject = await createProject('codex-project');
   runCli(codexProject, ['init', '--legacy', '--platform', 'codex']);
   const codexState = await readJson(
-    path.join(codexProject, '.mancode', 'state.json'),
+    path.join(codexProject, '.starcode', 'state.json'),
   );
   assert(codexState.platform === 'codex', 'Codex init did not complete');
   assert(
@@ -151,6 +151,8 @@ async function createProject(name) {
 
 function runCli(cwd, args, env = noToolPath) {
   const result = spawnSync(process.execPath, [cliPath, ...args], {
+    windowsHide: true,
+    timeout: 30000,
     cwd,
     encoding: 'utf8',
     env,
@@ -172,7 +174,7 @@ function readWindowsUiCulture() {
       '-Command',
       '[System.Globalization.CultureInfo]::CurrentUICulture.Name',
     ],
-    { encoding: 'utf8' },
+    { encoding: 'utf8', windowsHide: true, timeout: 15000 },
   );
   assert(
     result.status === 0,
@@ -184,8 +186,10 @@ function readWindowsUiCulture() {
 }
 
 function runHook(cwd, fileName, input = '') {
-  const hookPath = path.join(cwd, '.mancode', 'hooks', fileName);
+  const hookPath = path.join(cwd, '.starcode', 'hooks', fileName);
   const result = spawnSync(process.execPath, [hookPath], {
+    windowsHide: true,
+    timeout: 30000,
     cwd,
     encoding: 'utf8',
     env: noToolPath,
@@ -205,8 +209,8 @@ async function assertV3SessionEvidenceRenameUnderOpenWindowsHandle() {
   const project = await createProject('v3-open-file-rename-project');
   const spikeEnv = {
     ...noToolPath,
-    MANCODE_SPIKE_HOST_SESSION_KEY: 'windows-smoke-host-a',
-    MANCODE_SPIKE_SECOND_WINDOW_HOST_SESSION_KEY: 'windows-smoke-host-b',
+    STARCODE_SPIKE_HOST_SESSION_KEY: 'windows-smoke-host-a',
+    STARCODE_SPIKE_SECOND_WINDOW_HOST_SESSION_KEY: 'windows-smoke-host-b',
   };
   runCli(project, ['init', '--platform', 'codex'], spikeEnv);
   const spikeArgs = [
@@ -231,7 +235,7 @@ async function assertV3SessionEvidenceRenameUnderOpenWindowsHandle() {
   runCli(project, spikeArgs, spikeEnv);
   const evidenceTarget = path.join(
     project,
-    '.mancode',
+    '.starcode',
     'local',
     'evidence',
     'platform-session',
@@ -258,7 +262,7 @@ async function assertV3SessionEvidenceRenameUnderOpenWindowsHandle() {
   const workflowResult = runCli(project, [
     'workflow',
     'create',
-    'man',
+    'star',
     'Exercise a locked Windows session authority replacement.',
     '--session',
     sessionId,
@@ -268,7 +272,7 @@ async function assertV3SessionEvidenceRenameUnderOpenWindowsHandle() {
   const taskRef = JSON.parse(workflowResult.stdout).taskRef;
   const sessionTarget = path.join(
     project,
-    '.mancode',
+    '.starcode',
     'local',
     'sessions',
     `${sessionId}.json`,
@@ -299,10 +303,11 @@ async function assertReplaceAfterOpenWindowsHandle(target, replace) {
       '-NoProfile',
       '-NonInteractive',
       '-Command',
-      '$path = [Environment]::GetEnvironmentVariable("MANCODE_RENAME_TARGET"); $stream = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read); Write-Output "locked"; Start-Sleep -Milliseconds 500; $stream.Dispose()',
+      '$path = [Environment]::GetEnvironmentVariable("STARCODE_RENAME_TARGET"); $stream = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read); Write-Output "locked"; Start-Sleep -Milliseconds 500; $stream.Dispose()',
     ],
     {
-      env: { ...process.env, MANCODE_RENAME_TARGET: target },
+      env: { ...process.env, STARCODE_RENAME_TARGET: target },
+      windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );

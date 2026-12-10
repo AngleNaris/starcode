@@ -14,7 +14,7 @@
       "tokens_cl100k_base": 1832,
       "sha256": "753a265e34827a02dccd4ab78ef5af00bdbc97285d5df35a889b8b27667ccbc4"
     },
-    ".agents/skills/man/SKILL.md": {
+    ".agents/skills/star/SKILL.md": {
       "bytes": 11136,
       "lines": 52,
       "tokens_cl100k_base": 2363,
@@ -48,31 +48,31 @@
         "sha256": "96864d837f1ac8fc20f4891b3b5ca8b397b96719dbbfbbb142436caeecfeaf11"
       },
       "modes": {
-        "man": {
+        "star": {
           "bytes": 19652,
           "lines": 62,
           "tokens_cl100k_base": 4074,
           "sha256": "236aeb3b0828b866701b8b0cbbb2ee11a931745138526d3b5ec83a87fb27f9e9"
         },
-        "manba": {
+        "starba": {
           "bytes": 3333,
           "lines": 31,
           "tokens_cl100k_base": 757,
           "sha256": "6ba6a52d8fc98fe0642422a4efcd2c5cd4b3c14658ef898f1758d68d9ae9334d"
         },
-        "manteam": {
+        "starteam": {
           "bytes": 6668,
           "lines": 38,
           "tokens_cl100k_base": 1385,
           "sha256": "73a564893fc94728b9c757ea83b55fcaa3942b5a73411832e055c96d09967363"
         },
-        "manps": {
+        "starps": {
           "bytes": 1557,
           "lines": 26,
           "tokens_cl100k_base": 344,
           "sha256": "6056d615a4d3f1a5686cb3fdd30cb9e6bc8c0bf22516653089e5bf961f201e4b"
         },
-        "mansolo": {
+        "starsolo": {
           "bytes": 3849,
           "lines": 32,
           "tokens_cl100k_base": 806,
@@ -88,31 +88,31 @@
         "sha256": "2aa0c888f0d6b1a49ae804a8f2158cbc7854220c0566df11769beb38af212602"
       },
       "modes": {
-        "man": {
+        "star": {
           "bytes": 19402,
           "lines": 62,
           "tokens_cl100k_base": 4000,
           "sha256": "551a161940b9676c460b85e34aa40ef253975db27e184840a697a6fce2a7bf76"
         },
-        "manba": {
+        "starba": {
           "bytes": 3123,
           "lines": 31,
           "tokens_cl100k_base": 693,
           "sha256": "00c723d7300cab5ae14a78648ae49b9fc2103e9f59d6113b21e450173ee32ecb"
         },
-        "manteam": {
+        "starteam": {
           "bytes": 6458,
           "lines": 38,
           "tokens_cl100k_base": 1320,
           "sha256": "092bba6b0a74965aaccca67f7e165e4c7c1f459f3055b16dc9a3047e1e2da0bc"
         },
-        "manps": {
+        "starps": {
           "bytes": 1557,
           "lines": 26,
           "tokens_cl100k_base": 344,
           "sha256": "6056d615a4d3f1a5686cb3fdd30cb9e6bc8c0bf22516653089e5bf961f201e4b"
         },
-        "mansolo": {
+        "starsolo": {
           "bytes": 3647,
           "lines": 32,
           "tokens_cl100k_base": 744,

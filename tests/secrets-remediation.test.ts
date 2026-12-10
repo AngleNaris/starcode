@@ -75,7 +75,12 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.restoreAllMocks();
   key.fill(0);
-  await rm(root, { recursive: true, force: true });
+  await rm(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 });
 
 async function initialize() {

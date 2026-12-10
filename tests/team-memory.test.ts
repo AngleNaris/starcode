@@ -12,11 +12,16 @@ describe('team memory', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-team-memory-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-team-memory-'));
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('creates durable team memory files', async () => {
@@ -34,7 +39,7 @@ describe('team memory', () => {
   });
 
   it('does not overwrite existing memory files', async () => {
-    const memoryDir = path.join(dir, '.mancode', 'memory');
+    const memoryDir = path.join(dir, '.starcode', 'memory');
     await mkdir(memoryDir, { recursive: true });
     await writeFile(path.join(memoryDir, 'prd.md'), '# Custom PRD\n', 'utf-8');
 
@@ -54,7 +59,7 @@ describe('team memory', () => {
     });
 
     const decisions = await readFile(
-      path.join(dir, '.mancode', 'memory', 'decisions.md'),
+      path.join(dir, '.starcode', 'memory', 'decisions.md'),
       'utf-8',
     );
     expect(decisions).toContain('2026-06-29: Use shadcn/ui');
@@ -77,7 +82,7 @@ describe('team memory', () => {
     });
 
     const spec = await readFile(
-      path.join(dir, '.mancode', 'memory', 'spec.md'),
+      path.join(dir, '.starcode', 'memory', 'spec.md'),
       'utf-8',
     );
     expect(spec).toContain('## Active Plans');
@@ -90,7 +95,7 @@ describe('team memory', () => {
       planVersion: 2,
     });
     const completed = await readFile(
-      path.join(dir, '.mancode', 'memory', 'spec.md'),
+      path.join(dir, '.starcode', 'memory', 'spec.md'),
       'utf-8',
     );
     expect(completed).not.toContain('20260710-login');
@@ -104,7 +109,7 @@ describe('team memory', () => {
     });
 
     const spec = await readFile(
-      path.join(dir, '.mancode', 'memory', 'spec.md'),
+      path.join(dir, '.starcode', 'memory', 'spec.md'),
       'utf-8',
     );
     expect(spec).not.toContain('20260710-terminal');
@@ -123,7 +128,7 @@ describe('team memory', () => {
     );
 
     const decisions = await readFile(
-      path.join(dir, '.mancode', 'memory', 'decisions.md'),
+      path.join(dir, '.starcode', 'memory', 'decisions.md'),
       'utf-8',
     );
     for (let index = 0; index < 10; index++) {
@@ -136,7 +141,7 @@ describe('team memory', () => {
     // Simulates the fresh-repo race: another caller already created
     // decisions.md and appended an ADR. ensureTeamMemory's writeIfMissing
     // (wx flag) must skip the existing file rather than clobber it.
-    const memoryDir = path.join(dir, '.mancode', 'memory');
+    const memoryDir = path.join(dir, '.starcode', 'memory');
     await mkdir(memoryDir, { recursive: true });
     const decisionsPath = path.join(memoryDir, 'decisions.md');
     await writeFile(
@@ -172,7 +177,7 @@ describe('team memory', () => {
     );
 
     const decisions = await readFile(
-      path.join(dir, '.mancode', 'memory', 'decisions.md'),
+      path.join(dir, '.starcode', 'memory', 'decisions.md'),
       'utf-8',
     );
     for (let index = 0; index < count; index++) {

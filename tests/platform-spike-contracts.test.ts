@@ -156,7 +156,7 @@ describe('platform session identity spike contract', () => {
     expect(
       evaluatePlatformSessionCapability(spike, {
         releaseCandidate: RELEASE_CANDIDATE,
-        mancodeVersion: VERSION,
+        starcodeVersion: VERSION,
       }),
     ).toMatchObject({
       hostIdentity: 'explicit_required',
@@ -191,7 +191,7 @@ describe('platform session identity spike contract', () => {
 function evidence(releaseCandidate = RELEASE_CANDIDATE) {
   return {
     releaseCandidate,
-    mancodeVersion: VERSION,
+    starcodeVersion: VERSION,
     hostVersion: 'fixture-host-1.0.0',
     nodeVersion: process.version,
     runtimePlatform: `${process.platform}-${process.arch}`,

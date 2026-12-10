@@ -188,7 +188,7 @@ export async function privacyPreview(
     const destination = path.resolve(rootDir, options.output);
     const temporary = path.join(
       path.dirname(destination),
-      `.mancode-preview-${randomUUID()}.tmp`,
+      `.starcode-preview-${randomUUID()}.tmp`,
     );
     let handle: FileHandle | undefined;
     try {

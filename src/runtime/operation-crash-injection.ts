@@ -55,7 +55,7 @@ export async function withOperationCrashInjectionForTesting<T>(
   operation: () => Promise<T>,
 ): Promise<T> {
   if (!injection.crashAfter) {
-    throw new Error('MANCODE_TEST_CRASH_POINT_INVALID');
+    throw new Error('STARCODE_TEST_CRASH_POINT_INVALID');
   }
   return await activeInjection.run(
     { ...injection, triggered: false, deferredCrashAfter: null },
@@ -80,7 +80,7 @@ export function createOperationLockPauseForTesting(input: {
     input.pauseAfter !== 'bootstrap_lock_created' &&
     input.pauseAfter !== 'bootstrap_reclaim_held'
   ) {
-    throw new Error('MANCODE_TEST_LOCK_PAUSE_POINT_INVALID');
+    throw new Error('STARCODE_TEST_LOCK_PAUSE_POINT_INVALID');
   }
   let signalReached!: () => void;
   let rejectReached!: (reason?: unknown) => void;
@@ -108,13 +108,13 @@ export function createOperationLockPauseForTesting(input: {
       resume();
     },
     async run<T>(operation: () => Promise<T>): Promise<T> {
-      if (started) throw new Error('MANCODE_TEST_LOCK_PAUSE_ALREADY_STARTED');
+      if (started) throw new Error('STARCODE_TEST_LOCK_PAUSE_ALREADY_STARTED');
       started = true;
       return await activeLockPause.run(state, async () => {
         try {
           const result = await operation();
           if (!state.triggered) {
-            rejectReached(new Error('MANCODE_TEST_LOCK_PAUSE_NOT_REACHED'));
+            rejectReached(new Error('STARCODE_TEST_LOCK_PAUSE_NOT_REACHED'));
           }
           return result;
         } catch (error) {
@@ -159,7 +159,7 @@ export function throwIfOperationCrashInjected(
     return;
   }
   injection.triggered = true;
-  throw new Error('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+  throw new Error('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 }
 
 /** Arms a business-write crash until the caller has made its visible change. */
@@ -193,5 +193,5 @@ export function throwIfDeferredOperationCrashInjected(
     return;
   }
   injection.triggered = true;
-  throw new Error('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+  throw new Error('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 }

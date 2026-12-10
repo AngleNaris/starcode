@@ -1,23 +1,23 @@
-# mancode 一键升级与初始化更新入口方案
+# starcode 一键升级与初始化更新入口方案
 
-状态：用户于 2026-09-17 授权按推荐方案开发并使用子 agent；真实测试根目录为 `/Users/whitelonng/code/mancode测试`。尚未发布。
+状态：用户于 2026-09-17 授权按推荐方案开发并使用子 agent；真实测试根目录为 `<TEST_WORKSPACE>`。尚未发布。
 TaskRef：`local:01M2NJHER7PZMZYA74MRMAKA37`。
 
-<!-- mancode:plan-baseline:start -->
+<!-- starcode:plan-baseline:start -->
 
 ## 1. 目标与交付边界
 
-用户在项目根目录输入 `mancode upgrade`，通过与初始化一致的数字菜单，完成 CLI 包与当前项目规则、Skills 的更新。用户不需要复制 operationId、sessionId、client，也不需要先调用多个底层命令。
+用户在项目根目录输入 `starcode upgrade`，通过与初始化一致的数字菜单，完成 CLI 包与当前项目规则、Skills 的更新。用户不需要复制 operationId、sessionId、client，也不需要先调用多个底层命令。
 
 首版完整交付两个入口：独立 `upgrade`，以及已初始化项目运行 `init` 时的更新选项。更新完成必须分别说明 CLI 和项目入口的真实结果。
 
 已明确的产品要求：
 
-- 提供顶层 `mancode upgrade`，终端交互采用现有数字选择风格。
+- 提供顶层 `starcode upgrade`，终端交互采用现有数字选择风格。
 - 可以一起更新 CLI 与当前项目入口，也可以仅更新其中一项。
 - 保留当前项目已有任务、批准计划、策略和托管区外内容。
 - 内部复用现有升级事务，隐藏操作 ID；失败后给用户可直接执行的下一步。
-- 不把重新初始化、清空 `.mancode` 或重新创建任务当成更新方式。
+- 不把重新初始化、清空 `.starcode` 或重新创建任务当成更新方式。
 
 已接受的首版范围：自动包更新先覆盖 npm 全局安装和普通项目 npm 本地依赖；其他安装方式准确识别并给原包管理器指引，仍允许使用已安装 CLI 更新项目入口。pnpm、Yarn、Bun 的自动包更新及 npm workspaces 在后续单独补齐，不能冒充支持。
 
@@ -38,7 +38,7 @@ TaskRef：`local:01M2NJHER7PZMZYA74MRMAKA37`。
 ### 3.1 默认命令
 
 ```text
-$ mancode upgrade
+$ starcode upgrade
 
 当前项目：example
 当前 CLI：0.6.x（npm 全局安装）
@@ -67,7 +67,7 @@ $ mancode upgrade
   安装位置：<解析并验证后的实际位置>
   项目：<实际项目根目录>
   平台：Codex、Claude Code
-  文件：AGENTS.md 的 mancode 托管区、CLAUDE.md 的托管区、相关 Skills
+  文件：AGENTS.md 的 starcode 托管区、CLAUDE.md 的托管区、相关 Skills
 
 继续更新？[y/N]
 ```
@@ -88,7 +88,7 @@ CLI 本来已是目标版本时跳过包安装，仍检查项目入口。全部�
 
 ### 3.4 初始化中的更新入口
 
-已初始化项目交互运行 `mancode init` 时显示：
+已初始化项目交互运行 `starcode init` 时显示：
 
 ```text
 当前项目已经初始化。
@@ -105,13 +105,13 @@ CLI 本来已是目标版本时跳过包安装，仍检查项目入口。全部�
 
 | 命令 | 行为 |
 |---|---|
-| `mancode upgrade` | 交互菜单；非 TTY 且未给出执行范围时返回可操作提示 |
-| `mancode upgrade --project-only` | 当前 CLI 更新当前项目已登记入口；无需查询 registry |
-| `mancode upgrade --cli-only` | 只更新选定安装位置的 CLI；不修改任何项目入口 |
-| `mancode upgrade --yes` | 非交互执行 CLI＋当前项目更新，前提是安装位置、身份等可无歧义确定 |
-| `mancode upgrade --project-only --yes` | 脚本化项目更新 |
-| `mancode upgrade --to X.Y.Z` | 固定一个准确发布版本；与 `--project-only` 冲突；不用会与版本查询混淆的 `--version` |
-| `mancode upgrade --check --json` | 检查版本、安装方式、项目状态、可执行性；无项目写入、身份创建或 adapter staging |
+| `starcode upgrade` | 交互菜单；非 TTY 且未给出执行范围时返回可操作提示 |
+| `starcode upgrade --project-only` | 当前 CLI 更新当前项目已登记入口；无需查询 registry |
+| `starcode upgrade --cli-only` | 只更新选定安装位置的 CLI；不修改任何项目入口 |
+| `starcode upgrade --yes` | 非交互执行 CLI＋当前项目更新，前提是安装位置、身份等可无歧义确定 |
+| `starcode upgrade --project-only --yes` | 脚本化项目更新 |
+| `starcode upgrade --to X.Y.Z` | 固定一个准确发布版本；与 `--project-only` 冲突；不用会与版本查询混淆的 `--version` |
+| `starcode upgrade --check --json` | 检查版本、安装方式、项目状态、可执行性；无项目写入、身份创建或 adapter staging |
 
 补充参数限于 `--lang`、`--json`、既有 `--session/--client` 兼容以及无身份的非交互显式 `--name`。首版不增加 `--all`，避免与旧“全部支持平台”语义混淆。`--cli-only` 与 `--project-only` 互斥；JSON 模式不发交互提示，无执行授权时不隐式更新。
 
@@ -123,16 +123,16 @@ JSON 输出包括 `schemaVersion`、总体状态、CLI 前后版本与安装位�
 
 ### 5.1 安装位置是真正的更新对象
 
-从当前执行文件的 realpath、包名与版本、npm root/prefix、项目依赖声明共同判断，不能只看 `which mancode`。如果同一项目存在本地与全局两份 CLI，显示差异并要求选择实际使用的目标；非交互无法唯一判断则阻止安装。
+从当前执行文件的 realpath、包名与版本、npm root/prefix、项目依赖声明共同判断，不能只看 `which starcode`。如果同一项目存在本地与全局两份 CLI，显示差异并要求选择实际使用的目标；非交互无法唯一判断则阻止安装。
 
 | 安装情况 | 推荐首版处理 |
 |---|---|
 | npm 全局正常安装 | 更新已验证的对应 prefix；不写项目依赖 |
 | 普通项目 npm 本地依赖 | 保持 dependencies/devDependencies/optionalDependencies 归属及既有版本声明风格；更新对应 lockfile |
 | pnpm / Yarn / Bun / npm workspace | 识别并给原管理器指引；不偷偷改用 npm，不另造 lockfile |
-| npm link、file/git 依赖、mancode 源码 checkout | 不用 registry 包覆盖开发源码；项目入口更新仍可用 |
+| npm link、file/git 依赖、starcode 源码 checkout | 不用 registry 包覆盖开发源码；项目入口更新仍可用 |
 | npx 临时目录／无法识别的包装器 | 不把临时缓存当作持久安装目标；告知如何建立或更新持久安装 |
-| 没有 `.mancode` | 可显式只更新 CLI；不自动初始化当前目录 |
+| 没有 `.starcode` | 可显式只更新 CLI；不自动初始化当前目录 |
 | legacy 或非 active 的 Continuity 布局 | 项目更新报告迁移／恢复指引，保留原文件，不自动迁移 |
 
 ### 5.2 版本解析
@@ -170,7 +170,7 @@ npm 的 registry 查询、全局 prefix 安装和本地依赖／lockfile 行为�
 
 因此新 CLI 的续接必须使用已验证的绝对路径。执行 npm 安装的助手从安装目录外运行，更新期间不再动态加载即将被覆盖的旧包。Windows 下 npm 启动方式、入口 shim 和文件占用在 P0 用实际进程测试决定；不能用拼接 shell 字符串掩盖路径问题。
 
-候选包准备采用 npm 管理的隔离临时安装，包名固定为 mancode、版本为已冻结准确版本。候选下载只在选择升级后发生；确认前允许写候选缓存和既有 staging，但不改持久 CLI、业务依赖或正式入口。取消清理本次临时内容，不删除原有恢复材料。
+候选包准备采用 npm 管理的隔离临时安装，包名固定为 starcode、版本为已冻结准确版本。候选下载只在选择升级后发生；确认前允许写候选缓存和既有 staging，但不改持久 CLI、业务依赖或正式入口。取消清理本次临时内容，不删除原有恢复材料。
 
 临时安装与依赖生命周期脚本策略必须在 P0 验证：优先禁止脚本，证明候选 CLI 可用后继续；目标包若要求额外脚本，停止该路径并展示影响，不能静默开放项目任意脚本。普通项目本地安装也必须显式约束该策略，并测试既有依赖不会因脚本未执行而被错误宣称完整就绪。
 
@@ -184,7 +184,7 @@ npm 的 registry 查询、全局 prefix 安装和本地依赖／lockfile 行为�
 
 ### 6.4 身份和 session 的简化
 
-已有显式有效 session 则复用，并验证 client、actor、项目绑定，不关闭用户原会话。没有有效显式 session 时，使用现有本地 actor 创建仅供此次升级使用的 `mancode-cli` session；不绑定或创建 workflow，不写隐藏全局“当前 session”。
+已有显式有效 session 则复用，并验证 client、actor、项目绑定，不关闭用户原会话。没有有效显式 session 时，使用现有本地 actor 创建仅供此次升级使用的 `starcode-cli` session；不绑定或创建 workflow，不写隐藏全局“当前 session”。
 
 若没有本地 actor，交互收集一次显示名；脚本调用需提供 `--name`，不得用固定虚构用户悄悄创建身份。身份和 session 只在执行已确认的项目更新、且有实际变更时创建；检查或取消不创建。
 
@@ -194,7 +194,7 @@ npm 的 registry 查询、全局 prefix 安装和本地依赖／lockfile 行为�
 
 项目写入仍使用既有事务锁。包更新额外按规范化安装位置串行，项目升级编排按 checkout 串行，锁顺序固定。不能把“存在 in_progress 任务”等同于正在执行写操作，也不能只靠 PID 扫描承诺所有宿主已经退出。
 
-包安装和项目事务是两个阶段，不能声称整体原子回滚。新版 CLI 已安装但项目更新失败时，明确报告部分成功，并给 `mancode upgrade --project-only` 或菜单中的“继续上次更新”。既有 adapter operation 未完成时，内部使用原 repair 协议；没有明确属于本次升级的 operation 时只展示原有修复入口，不修复无关任务。
+包安装和项目事务是两个阶段，不能声称整体原子回滚。新版 CLI 已安装但项目更新失败时，明确报告部分成功，并给 `starcode upgrade --project-only` 或菜单中的“继续上次更新”。既有 adapter operation 未完成时，内部使用原 repair 协议；没有明确属于本次升级的 operation 时只展示原有修复入口，不修复无关任务。
 
 npm 安装期间被取消或强杀，结果记为未知；重新检查实际安装位置、版本和可执行性后再决定重试，不自动重放有副作用的安装命令，不自动降级 CLI 或用备份覆盖用户后续编辑。
 
@@ -243,7 +243,7 @@ npm 安装期间被取消或强杀，结果记为未知；重新检查实际安�
 | `docs/cli-upgrade-plan.md`、`.gitignore` | 方案与真实交付记录，以及方案单文件版本化白名单 |
 | `tsup.config.ts` | 如独立助手需要，增加打包入口 |
 
-模块：commands、system、runtime、installers、tests、docs。不得直接修改 `.mancode` 权威、手改已安装 Skills 或扩展到业务模块重构。架构设计以本文和现有架构文档为准；实施前检查本地 `架构/` 的适用资料，缺失仅阻止受影响的决定。
+模块：commands、system、runtime、installers、tests、docs。不得直接修改 `.starcode` 权威、手改已安装 Skills 或扩展到业务模块重构。架构设计以本文和现有架构文档为准；实施前检查本地 `架构/` 的适用资料，缺失仅阻止受影响的决定。
 
 ## 9. 分阶段实施与验收
 
@@ -282,9 +282,9 @@ P1、P2 是同一功能的内部实施顺序；只有 P1 完成时不得把整�
 
 ## 11. 发布与老用户首次进入
 
-旧版二进制没有 `upgrade`，因此不能靠向已经发布的 0.6.8 补命令解决首次进入。包含此功能的新版本发布后，老用户只需先用原包管理器更新 CLI 一次，再运行 `mancode upgrade` 更新项目。此后升级统一从新入口进入。
+旧版二进制没有 `upgrade`，因此不能靠向已经发布的 0.6.8 补命令解决首次进入。包含此功能的新版本发布后，老用户只需先用原包管理器更新 CLI 一次，再运行 `starcode upgrade` 更新项目。此后升级统一从新入口进入。
 
-文档中的 npm 全局安装首次操作为 `npm install -g mancode@latest`；本地安装使用原依赖归属的安装方式。不能对所有旧项目一律推荐全局安装。新功能版本号以真正发布结果为准，不在计划里声称已经可用。
+文档中的 npm 全局安装首次操作为 `npm install -g starcode@latest`；本地安装使用原依赖归属的安装方式。不能对所有旧项目一律推荐全局安装。新功能版本号以真正发布结果为准，不在计划里声称已经可用。
 
 新版本向后调用能力必须显式检测：如果目标包不支持所需续接／预览协议，应在持久安装前停止完整升级，给出清楚的兼容指引，不能安装后才发现无法继续。候选与正式包必须来自同一冻结版本及 registry 完整性绑定。
 
@@ -296,9 +296,9 @@ P1、P2 是同一功能的内部实施顺序；只有 P1 完成时不得把整�
 
 用户已授权代码实施及指定目录的真实测试；不授权发布或操作者全局安装更新。真实测试使用测试根下此次新建的独立目录，保留所有历史测试材料。
 
-<!-- mancode:plan-baseline:end -->
+<!-- starcode:plan-baseline:end -->
 
-<!-- mancode:delivery-record:start -->
+<!-- starcode:delivery-record:start -->
 Task: local:01M2NJHER7PZMZYA74MRMAKA37
 Plan version: 2
 Review: blocked
@@ -331,8 +331,8 @@ Next: 代码已合入 main/develop，多平台实际升级已通过；补 Window
 - AC-9: met — Direct SemVer dependency freezes exact registry version/integrity, checks engines and scripts, rejects downgrades; project-only checks never invoke registry dependencies.
 - AC-10: met — Preview freshness, path symlinks and redirected receipt ancestors, candidate integrity, original session ownership, custom content and original task policy boundaries reviewed and regression tested.
 - AC-11: met — R-9 resolved: both local-only and verified persistent-install project-phase version drift discard only unused stale preview and require new confirmation. Actual three-version npm case returns interruption130, stale-preview4, unconfirmed2, then completed0. Four-state contracts retain installing/repair_required journal evidence. Existing before/after-install and adapter repair/crash cases remain passing.
-- AC-12: unverified — R-10 resolved: real POSIX SIGINT after receipt save returns130 without writing managed content or starting a journal; same receipt resumes successfully. SIGINT fixture no longer injects a throw. Actual npm cancellation/timeout closes connections and stops writes in final full check; lock/error contracts pass. 2026-09-20：当前 Windows 实际 npm 取消/超时 22/22 已通过（https://github.com/whitelonng/mancode/actions/runs/35450296118）；tests/upgrade-e2e.test.ts:39-42 的 win32 仍用异常注入，不是控制台 Ctrl-C。该环境行为保留未验证。
-- AC-13: met — 2026-09-20 核对 main/develop 提交 6b838bc。已逐项读取 GitHub 实际 job/step 与日志：https://github.com/whitelonng/mancode/actions/runs/35450296128 的 Ubuntu Node 22/24 均运行真实 upgrade-e2e 10/10；https://github.com/whitelonng/mancode/actions/runs/35450296118 的 CMD、PowerShell、Git Bash 各 10/10，真实 npm cancellation/timeout 22/22。复用既有 macOS arm64 Node25.9.0 真实 npm/PTY 证据；78d7e8b 到当前提交的 upgrade 编排、安装、续接、适配器事务及 upgrade-e2e 内容未变。CLI/init 的后续变更仅退役网关并注册 Secrets。AC-13 的多平台路径及实际 npm 续接已有证据。Windows 控制台真实 Ctrl-C 尚未观察，测试里的 Windows 异常注入不能证明该行为，保留为 AC-12 缺口。本次是读取既有执行证据，未重新运行这些测试。
+- AC-12: unverified — R-10 resolved: real POSIX SIGINT after receipt save returns130 without writing managed content or starting a journal; same receipt resumes successfully. SIGINT fixture no longer injects a throw. Actual npm cancellation/timeout closes connections and stops writes in final full check; lock/error contracts pass. 2026-09-20：当前 Windows 实际 npm 取消/超时 22/22 已通过（https://github.com/whitelonng/starcode/actions/runs/35450296118）；tests/upgrade-e2e.test.ts:39-42 的 win32 仍用异常注入，不是控制台 Ctrl-C。该环境行为保留未验证。
+- AC-13: met — 2026-09-20 核对 main/develop 提交 6b838bc。已逐项读取 GitHub 实际 job/step 与日志：https://github.com/whitelonng/starcode/actions/runs/35450296128 的 Ubuntu Node 22/24 均运行真实 upgrade-e2e 10/10；https://github.com/whitelonng/starcode/actions/runs/35450296118 的 CMD、PowerShell、Git Bash 各 10/10，真实 npm cancellation/timeout 22/22。复用既有 macOS arm64 Node25.9.0 真实 npm/PTY 证据；78d7e8b 到当前提交的 upgrade 编排、安装、续接、适配器事务及 upgrade-e2e 内容未变。CLI/init 的后续变更仅退役网关并注册 Secrets。AC-13 的多平台路径及实际 npm 续接已有证据。Windows 控制台真实 Ctrl-C 尚未观察，测试里的 Windows 异常注入不能证明该行为，保留为 AC-12 缺口。本次是读取既有执行证据，未重新运行这些测试。
 - AC-14: met — R-11 resolved: installation metadata is reread from the verified installed entry and returned declaration now matches actual manifest. Component and actual local npm E2E assert it. Final PTY/help and bilingual docs readback match the public contract; 历史当时尚未发布；现在代码已合入主线且含 0.6.9 准备提交，本次未核验 npm registry 发布产物。
 - AC-1: automated=pending(surface=unspecified); manual=pending(surface=unspecified); No evidence yet.
 - AC-2: automated=pending(surface=unspecified); manual=n/a; No evidence yet.
@@ -346,6 +346,6 @@ Next: 代码已合入 main/develop，多平台实际升级已通过；补 Window
 - AC-10: automated=pending(surface=unspecified); manual=n/a; No evidence yet.
 - AC-11: automated=pending(surface=unspecified); manual=n/a; No evidence yet.
 - AC-12: automated=pending(surface=unspecified); manual=n/a; No evidence yet.
-- AC-13: automated=n/a; manual=passed(surface=manual_observation); 2026-09-20 核对 main/develop 提交 6b838bc。已逐项读取 GitHub 实际 job/step 与日志：https://github.com/whitelonng/mancode/actions/runs/35450296128 的 Ubuntu Node 22/24 均运行真实 upgrade-e2e 10/10；https://github.com/whitelonng/mancode/actions/runs/35450296118 的 CMD、PowerShell、Git Bash 各 10/10，真实 npm cancellation/timeout 22/22。复用既有 macOS arm64 Node25.9.0 真实 npm/PTY 证据；78d7e8b 到当前提交的 upgrade 编排、安装、续接、适配器事务及 upgrade-e2e 内容未变。CLI/init 的后续变更仅退役网关并注册 Secrets。AC-13 的多平台路径及实际 npm 续接已有证据。Windows 控制台真实 Ctrl-C 尚未观察，测试里的 Windows 异常注入不能证明该行为，保留为 AC-12 缺口。本次是读取既有执行证据，未重新运行这些测试。
+- AC-13: automated=n/a; manual=passed(surface=manual_observation); 2026-09-20 核对 main/develop 提交 6b838bc。已逐项读取 GitHub 实际 job/step 与日志：https://github.com/whitelonng/starcode/actions/runs/35450296128 的 Ubuntu Node 22/24 均运行真实 upgrade-e2e 10/10；https://github.com/whitelonng/starcode/actions/runs/35450296118 的 CMD、PowerShell、Git Bash 各 10/10，真实 npm cancellation/timeout 22/22。复用既有 macOS arm64 Node25.9.0 真实 npm/PTY 证据；78d7e8b 到当前提交的 upgrade 编排、安装、续接、适配器事务及 upgrade-e2e 内容未变。CLI/init 的后续变更仅退役网关并注册 Secrets。AC-13 的多平台路径及实际 npm 续接已有证据。Windows 控制台真实 Ctrl-C 尚未观察，测试里的 Windows 异常注入不能证明该行为，保留为 AC-12 缺口。本次是读取既有执行证据，未重新运行这些测试。
 - AC-14: automated=pending(surface=unspecified); manual=pending(surface=unspecified); No evidence yet.
-<!-- mancode:delivery-record:end -->
+<!-- starcode:delivery-record:end -->

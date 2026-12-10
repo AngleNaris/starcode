@@ -33,13 +33,18 @@ describe('project Policy 2 upgrade', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-project-policy-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-project-policy-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('dry-runs without writes, commits V1 to V2, and preserves old workflow provenance', async () => {
@@ -47,7 +52,7 @@ describe('project Policy 2 upgrade', () => {
     const oldWorkflow = await createV3Workflow({
       projectRoot: root,
       task: 'Preserve the Policy 1 workflow.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(10),
@@ -55,7 +60,7 @@ describe('project Policy 2 upgrade', () => {
       now: NOW,
     });
     expect(oldWorkflow.metadata.governance.policyVersions.planning).toBe(1);
-    const schemaPath = path.join(root, '.mancode', 'schema.json');
+    const schemaPath = path.join(root, '.starcode', 'schema.json');
     const oldMetadataPath = path.join(
       taskRootPath(root, oldWorkflow.taskRef),
       'metadata.json',
@@ -106,7 +111,7 @@ describe('project Policy 2 upgrade', () => {
     const newWorkflow = await createV3Workflow({
       projectRoot: root,
       task: 'Use the upgraded planning policy.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(14),
@@ -118,17 +123,19 @@ describe('project Policy 2 upgrade', () => {
       review: 1,
       verification: 1,
     });
-    const standaloneManba = await createV3Workflow({
+    const standaloneStarba = await createV3Workflow({
       projectRoot: root,
       task: 'Keep diagnosis on its established planning policy.',
-      workflowMode: 'manba',
+      workflowMode: 'starba',
       sessionId,
       client: 'vitest',
       taskId: id(16),
       operationId: id(17),
       now: new Date(NOW.getTime() + 2_000),
     });
-    expect(standaloneManba.metadata.governance.policyVersions.planning).toBe(1);
+    expect(standaloneStarba.metadata.governance.policyVersions.planning).toBe(
+      1,
+    );
     const oldMetadata = parseWorkflowMetadata(
       JSON.parse(await readFile(oldMetadataPath, 'utf8')),
     );
@@ -162,7 +169,7 @@ describe('project Policy 2 upgrade', () => {
             now: NOW,
           }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       const recovered = await executeOperationRecovery({
         projectRoot: caseRoot,
@@ -172,7 +179,7 @@ describe('project Policy 2 upgrade', () => {
         now: NOW,
       });
       const manifest = JSON.parse(
-        await readFile(path.join(caseRoot, '.mancode', 'schema.json'), 'utf8'),
+        await readFile(path.join(caseRoot, '.starcode', 'schema.json'), 'utf8'),
       ) as { manifestVersion: number };
       if (fixture.expectedRecovery === 'safe_abort') {
         expect(recovered.journal.state).toBe('aborted');
@@ -189,7 +196,7 @@ describe('project Policy 2 upgrade', () => {
     const existing = await createV3Workflow({
       projectRoot: root,
       task: 'Keep an existing Policy 1 workflow stable during repair.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(50),
@@ -219,7 +226,7 @@ describe('project Policy 2 upgrade', () => {
             now: NOW,
           }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
     await expect(
       listUnfinishedOperationRecoveries(root),
     ).resolves.toMatchObject([
@@ -232,7 +239,9 @@ describe('project Policy 2 upgrade', () => {
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
         state: 'unavailable',
         ready: false,
-        blockers: expect.arrayContaining(['MANCODE_OPERATION_REPAIR_REQUIRED']),
+        blockers: expect.arrayContaining([
+          'STARCODE_OPERATION_REPAIR_REQUIRED',
+        ]),
       });
     } finally {
       logs.mockRestore();
@@ -242,14 +251,14 @@ describe('project Policy 2 upgrade', () => {
       createV3Workflow({
         projectRoot: root,
         task: 'Do not create authority while project repair is required.',
-        workflowMode: 'man',
+        workflowMode: 'star',
         sessionId,
         client: 'vitest',
         taskId: id(53),
         operationId: id(54),
         now: new Date(NOW.getTime() + 1_000),
       }),
-    ).rejects.toThrow('MANCODE_OPERATION_REPAIR_REQUIRED');
+    ).rejects.toThrow('STARCODE_OPERATION_REPAIR_REQUIRED');
     await expect(
       updateV3Workflow({
         projectRoot: root,
@@ -261,7 +270,7 @@ describe('project Policy 2 upgrade', () => {
         operationId: id(55),
         now: new Date(NOW.getTime() + 1_000),
       }),
-    ).rejects.toThrow('MANCODE_OPERATION_REPAIR_REQUIRED');
+    ).rejects.toThrow('STARCODE_OPERATION_REPAIR_REQUIRED');
 
     await expect(
       upgradeProjectPolicy({
@@ -286,7 +295,7 @@ describe('project Policy 2 upgrade', () => {
         projectUpgrade(root, { policy: '1', json: true }),
       ).resolves.toBe(2);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_POLICY_VERSION_UNSUPPORTED' },
+        error: { code: 'STARCODE_POLICY_VERSION_UNSUPPORTED' },
       });
 
       await expect(
@@ -297,7 +306,7 @@ describe('project Policy 2 upgrade', () => {
         }),
       ).resolves.toBe(3);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_PROJECT_UPGRADE_FAILED' },
+        error: { code: 'STARCODE_PROJECT_UPGRADE_FAILED' },
       });
     } finally {
       logs.mockRestore();
@@ -354,7 +363,7 @@ async function bootstrap(
     schemaEpoch: id(offset + 3),
     now: NOW,
   });
-  const schemaPath = path.join(projectRoot, '.mancode', 'schema.json');
+  const schemaPath = path.join(projectRoot, '.starcode', 'schema.json');
   const historical = JSON.parse(await readFile(schemaPath, 'utf8')) as Record<
     string,
     unknown

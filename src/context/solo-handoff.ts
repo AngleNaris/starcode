@@ -24,13 +24,13 @@ import {
 import { prepareExecutionCompletion } from './execution-completion.js';
 import { type Ulid, assertUlid, createUlid } from './ids.js';
 import {
-  assertManDeliveryReady,
-  captureManSubject,
-} from './man-delivery-runtime.js';
-import {
   assertRequirementsScopeConsistent,
   requirementsAreReady,
 } from './requirements-ledger.js';
+import {
+  assertStarDeliveryReady,
+  captureStarSubject,
+} from './star-delivery-runtime.js';
 import { type TaskRef, parseTaskRefValue } from './task-ref.js';
 import {
   type WorkflowMetadataV3,
@@ -66,7 +66,7 @@ export interface V3SoloHandoffResult {
 }
 
 /**
- * Makes a local single-owner man plan an explicitly assigned solo execution.
+ * Makes a local single-owner star plan an explicitly assigned solo execution.
  * The workflow assignment is durable authority; the session pointer is only a
  * compensable local projection and never controls completion eligibility.
  */
@@ -191,7 +191,7 @@ export async function completeV3SoloHandoff(
   let journal: OperationJournalV1 | null = null;
   try {
     assertSoloCompletionEligible(context);
-    await assertManDeliveryReady(input.projectRoot, context.task);
+    await assertStarDeliveryReady(input.projectRoot, context.task);
     const timestamp = context.now.toISOString();
     const completionGateMetadata = completedSoloAssignmentMetadata(
       context.task.metadata,
@@ -211,7 +211,7 @@ export async function completeV3SoloHandoff(
         executionContext:
           context.task.verification.schemaVersion === 2
             ? {
-                currentSubject: await captureManSubject(
+                currentSubject: await captureStarSubject(
                   input.projectRoot,
                   context.task,
                 ),
@@ -346,7 +346,7 @@ function createSoloJournal(
 function assertLocalTaskRef(taskRef: TaskRef): TaskRef {
   const parsed = parseTaskRefValue(taskRef);
   if (parsed.namespace !== 'local') {
-    throw new Error('MANCODE_SOLO_HANDOFF_LOCAL_ONLY');
+    throw new Error('STARCODE_SOLO_HANDOFF_LOCAL_ONLY');
   }
   return parsed;
 }
@@ -356,7 +356,7 @@ function assertSoloStartEligible(
 ): void {
   const { metadata, requirements, plan } = context.task;
   if (
-    metadata.workflowMode !== 'man' ||
+    metadata.workflowMode !== 'star' ||
     metadata.coordination !== 'single' ||
     metadata.status !== 'in_progress' ||
     metadata.currentStep !== 4 ||
@@ -369,7 +369,7 @@ function assertSoloStartEligible(
     metadata.governance.requirementsStatus !== 'ready' ||
     metadata.governance.requirementsDigest !== requirements.contentDigest
   ) {
-    throw new Error('MANCODE_SOLO_HANDOFF_NOT_ELIGIBLE');
+    throw new Error('STARCODE_SOLO_HANDOFF_NOT_ELIGIBLE');
   }
   assertRequirementsScopeConsistent(requirements);
   assertExecutableImplementationScope(metadata.implementationScope);
@@ -380,7 +380,7 @@ function assertSoloCompletionEligible(
 ): void {
   const { metadata } = context.task;
   if (
-    metadata.workflowMode !== 'man' ||
+    metadata.workflowMode !== 'star' ||
     metadata.coordination !== 'single' ||
     metadata.status !== 'planned' ||
     metadata.governance.planDecision !== 'solo_handoff' ||
@@ -388,7 +388,7 @@ function assertSoloCompletionEligible(
     metadata.soloExecution.assignedSessionId !== context.session.sessionId ||
     metadata.ownerActorId !== context.session.actorId
   ) {
-    throw new Error('MANCODE_SOLO_HANDOFF_NOT_ACTIVE');
+    throw new Error('STARCODE_SOLO_HANDOFF_NOT_ACTIVE');
   }
 }
 
@@ -428,7 +428,7 @@ function completedSoloMetadata(
 ): WorkflowMetadataV3 {
   const soloExecution = previous.soloExecution;
   if (soloExecution === null || soloExecution.state !== 'active') {
-    throw new Error('MANCODE_SOLO_HANDOFF_NOT_ACTIVE');
+    throw new Error('STARCODE_SOLO_HANDOFF_NOT_ACTIVE');
   }
   const next = parseWorkflowMetadata({
     ...previous,
@@ -455,7 +455,7 @@ export function completedSoloAssignmentMetadata(
 ): WorkflowMetadataV3 {
   const soloExecution = previous.soloExecution;
   if (soloExecution === null || soloExecution.state !== 'active') {
-    throw new Error('MANCODE_SOLO_HANDOFF_NOT_ACTIVE');
+    throw new Error('STARCODE_SOLO_HANDOFF_NOT_ACTIVE');
   }
   return parseWorkflowMetadata({
     ...previous,

@@ -226,7 +226,7 @@ export async function openV3TaskOperation(
       ),
     ]);
     if (session === null || session.status !== 'active') {
-      throw new Error('MANCODE_SESSION_NOT_FOUND');
+      throw new Error('STARCODE_SESSION_NOT_FOUND');
     }
     assertCompatibilityGate({
       manifest: project.manifest,
@@ -262,18 +262,18 @@ export async function openV3TaskOperation(
       CURRENT_WRITER_CAPABILITIES,
     );
     if (task.aggregate === null || task.metadata.transitionState !== 'stable') {
-      throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+      throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
     }
     if (coordination.pendingOperations.length > 0) {
-      throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+      throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
     }
     if (task.metadata.revision !== input.expectedTaskRevision) {
-      throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+      throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
     }
     await assertTaskParentIsWritable(store, task);
     if (taskRef.namespace === 'shared') {
       if (coordination.taskHeadFence === null || codeHead === null) {
-        throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+        throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
       }
       if (input.allowTaskHeadFenceMismatch !== true) {
         try {
@@ -372,16 +372,16 @@ async function assertTaskParentIsWritable(
   if (task.metadata.parent === null) return;
   try {
     const parent = await store.readParentSnapshot(task.metadata);
-    if (parent === null) throw new Error('MANCODE_PARENT_UNAVAILABLE');
+    if (parent === null) throw new Error('STARCODE_PARENT_UNAVAILABLE');
     assertParentWorkflowRelation(task.metadata, parent.metadata);
     if (parent.staleReasons.length > 0) {
-      throw new Error('MANCODE_PARENT_STALE');
+      throw new Error('STARCODE_PARENT_STALE');
     }
   } catch (error) {
-    if (error instanceof Error && error.message === 'MANCODE_PARENT_STALE') {
+    if (error instanceof Error && error.message === 'STARCODE_PARENT_STALE') {
       throw error;
     }
-    throw new Error('MANCODE_PARENT_UNAVAILABLE');
+    throw new Error('STARCODE_PARENT_UNAVAILABLE');
   }
 }
 
@@ -477,7 +477,7 @@ export async function createTaskOperationJournal(
     assertOperationRecoveryPayloadCoversJournal(journal, recovery);
     const privacy = await readPrivacyPolicySnapshot(context.projectRoot);
     if ((privacy?.digest ?? null) !== (context.project.privacy?.digest ?? null))
-      throw new Error('MANCODE_PRIVACY_POLICY_CHANGED');
+      throw new Error('STARCODE_PRIVACY_POLICY_CHANGED');
     assertPrivacyRecoveryActionsAllowed(privacy, recovery.actions);
     await writeOperationRecoveryPayload(context.homeStore, recovery);
   }
@@ -637,7 +637,7 @@ export async function writeTaskArchive(
     !sameTaskRef(action.taskRef, context.taskRef) ||
     action.archiveId !== context.operationId
   ) {
-    throw new Error('MANCODE_REFRAME_ARCHIVE_OPERATION_MISMATCH');
+    throw new Error('STARCODE_REFRAME_ARCHIVE_OPERATION_MISMATCH');
   }
   await writeTaskArchiveAtRoot(
     context.task.location.taskRoot,
@@ -661,7 +661,7 @@ export async function writeTaskArchiveAtRoot(
     await assertSharedTaskWriteAtRoot(taskRoot, 'plan.md', action.planContent);
   assertUlid(operationId, 'task archive operationId');
   if (action.archiveId !== operationId) {
-    throw new Error('MANCODE_REFRAME_ARCHIVE_OPERATION_MISMATCH');
+    throw new Error('STARCODE_REFRAME_ARCHIVE_OPERATION_MISMATCH');
   }
   await assertSafeTaskDirectory(taskRoot);
   const archiveRoot = await ensureSafeTaskChildDirectory(taskRoot, 'archives');
@@ -694,7 +694,7 @@ export async function writeTaskArchiveAtRoot(
     if (isAlreadyExists(error) || isDirectoryNotEmpty(error)) {
       const existing = await readTaskArchiveDigestAtRoot(taskRoot, action);
       if (existing === taskArchiveDigest(action)) return;
-      throw new Error('MANCODE_REFRAME_ARCHIVE_CONFLICT');
+      throw new Error('STARCODE_REFRAME_ARCHIVE_CONFLICT');
     }
     throw error;
   }
@@ -709,7 +709,7 @@ export async function readTaskArchiveDigestAtRoot(
   try {
     const rootEntry = await lstat(archiveRoot);
     if (!rootEntry.isDirectory() || rootEntry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   } catch (error) {
     if (isNotFound(error)) return null;
@@ -719,7 +719,7 @@ export async function readTaskArchiveDigestAtRoot(
   try {
     const targetEntry = await lstat(target);
     if (!targetEntry.isDirectory() || targetEntry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   } catch (error) {
     if (isNotFound(error)) return null;
@@ -735,7 +735,7 @@ export async function readTaskArchiveDigestAtRoot(
     names.length !== expectedNames.length ||
     names.some((name, index) => name !== expectedNames[index])
   ) {
-    throw new Error('MANCODE_REFRAME_ARCHIVE_CONFLICT');
+    throw new Error('STARCODE_REFRAME_ARCHIVE_CONFLICT');
   }
   const archiveContent = await readImmutableArchiveFile(
     path.join(target, 'archive.json'),
@@ -752,7 +752,7 @@ export async function readTaskArchiveDigestAtRoot(
     requirementsContent !== action.requirementsContent ||
     planContent !== action.planContent
   ) {
-    throw new Error('MANCODE_REFRAME_ARCHIVE_CONFLICT');
+    throw new Error('STARCODE_REFRAME_ARCHIVE_CONFLICT');
   }
   return taskArchiveDigest(action);
 }
@@ -768,7 +768,7 @@ export async function readTaskAuthorityFileAtRoot(
   try {
     const before = await lstat(target);
     if (!before.isFile() || before.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     const content = await readFile(target, 'utf8');
     const after = await lstat(target);
@@ -778,7 +778,7 @@ export async function readTaskAuthorityFileAtRoot(
       before.dev !== after.dev ||
       before.ino !== after.ino
     ) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     return content;
   } catch (error) {
@@ -795,7 +795,7 @@ export async function writeTaskAuthorityFileAtRoot(
   content: string,
 ): Promise<void> {
   if (!TASK_AUTHORITY_FILES.has(fileName) || content.includes('\0')) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   assertUlid(operationId, 'task authority operationId');
   await assertSharedTaskWriteAtRoot(taskRoot, fileName, content);
@@ -814,7 +814,7 @@ export async function writeTaskAuthorityFileAtRoot(
   }
   const written = await lstat(target);
   if (!written.isFile() || written.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
 }
 
@@ -832,7 +832,7 @@ export async function writeTaskCheckpoint(
     !sameTaskRef(checkpoint.taskRef, context.taskRef) ||
     checkpoint.operationId !== context.operationId
   ) {
-    throw new Error('MANCODE_CHECKPOINT_OPERATION_MISMATCH');
+    throw new Error('STARCODE_CHECKPOINT_OPERATION_MISMATCH');
   }
   return writeTaskCheckpointAtRoot(context.task.location.taskRoot, checkpoint);
 }
@@ -856,7 +856,7 @@ export async function writeTaskCheckpointAtRoot(
     await writeFile(target, serialized, { encoding: 'utf8', flag: 'wx' });
     const written = await lstat(target);
     if (!written.isFile() || written.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     return checkpoint;
   } catch (error) {
@@ -865,7 +865,7 @@ export async function writeTaskCheckpointAtRoot(
     if (checkpointDigest(existing) === checkpointDigest(checkpoint)) {
       return existing;
     }
-    throw new Error('MANCODE_CHECKPOINT_ID_CONFLICT');
+    throw new Error('STARCODE_CHECKPOINT_ID_CONFLICT');
   }
 }
 
@@ -880,7 +880,7 @@ export async function assertTaskCheckpointIdAvailableAtRoot(
   try {
     const entry = await lstat(directory);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   } catch (error) {
     if (isNotFound(error)) return;
@@ -889,13 +889,13 @@ export async function assertTaskCheckpointIdAvailableAtRoot(
   try {
     const entry = await lstat(path.join(directory, `${checkpointId}.json`));
     if (!entry.isFile() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   } catch (error) {
     if (isNotFound(error)) return;
     throw error;
   }
-  throw new Error('MANCODE_CHECKPOINT_ID_CONFLICT');
+  throw new Error('STARCODE_CHECKPOINT_ID_CONFLICT');
 }
 
 /** Reads a fixed checkpoint path without permitting a linked task subtree. */
@@ -909,7 +909,7 @@ export async function readTaskCheckpointAtRoot(
   try {
     const entry = await lstat(directory);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   } catch (error) {
     if (isNotFound(error)) return null;
@@ -920,13 +920,13 @@ export async function readTaskCheckpointAtRoot(
       path.join(directory, `${checkpointId}.json`),
     );
     if (checkpoint.checkpointId !== checkpointId) {
-      throw new Error('MANCODE_CHECKPOINT_CORRUPT');
+      throw new Error('STARCODE_CHECKPOINT_CORRUPT');
     }
     return checkpoint;
   } catch (error) {
     if (
       error instanceof Error &&
-      error.message === 'MANCODE_CHECKPOINT_ID_CONFLICT'
+      error.message === 'STARCODE_CHECKPOINT_ID_CONFLICT'
     ) {
       return null;
     }
@@ -956,12 +956,12 @@ function completeOperationStep(
   stepId: string,
 ): OperationStep[] {
   const index = steps.findIndex((step) => step.id === stepId);
-  if (index < 0) throw new Error('MANCODE_OPERATION_STEP_INVALID');
+  if (index < 0) throw new Error('STARCODE_OPERATION_STEP_INVALID');
   if (steps[index]?.state === 'completed') {
-    throw new Error('MANCODE_OPERATION_STEP_ALREADY_COMPLETED');
+    throw new Error('STARCODE_OPERATION_STEP_ALREADY_COMPLETED');
   }
   if (steps.slice(0, index).some((step) => step.state !== 'completed')) {
-    throw new Error('MANCODE_OPERATION_STEP_ORDER_INVALID');
+    throw new Error('STARCODE_OPERATION_STEP_ORDER_INVALID');
   }
   return steps.map((step, currentIndex) =>
     currentIndex === index ? { ...step, state: 'completed' as const } : step,
@@ -995,7 +995,7 @@ function assertTaskAuthorityFileName(
   value: string,
 ): asserts value is TaskAuthorityFileName {
   if (!TASK_AUTHORITY_FILES.has(value)) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
 }
 
@@ -1005,7 +1005,7 @@ function uniqueEntityLocks(keys: string[]): string[] {
   const unique = new Set<string>();
   for (const key of keys) {
     if (!/^[a-z][a-z0-9_-]*:[^\0/\\]+$/.test(key) || key.includes('..')) {
-      throw new Error('MANCODE_ENTITY_LOCK_INVALID');
+      throw new Error('STARCODE_ENTITY_LOCK_INVALID');
     }
     unique.add(key);
   }
@@ -1017,7 +1017,7 @@ function uniqueEntityLocks(keys: string[]): string[] {
 async function assertSafeTaskDirectory(taskRoot: string): Promise<void> {
   const entry = await lstat(taskRoot);
   if (!entry.isDirectory() || entry.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
 }
 
@@ -1033,7 +1033,7 @@ async function ensureSafeTaskChildDirectory(
   }
   const entry = await lstat(directory);
   if (!entry.isDirectory() || entry.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   return directory;
 }
@@ -1041,7 +1041,7 @@ async function ensureSafeTaskChildDirectory(
 async function readImmutableArchiveFile(target: string): Promise<string> {
   const before = await lstat(target);
   if (!before.isFile() || before.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const content = await readFile(target, 'utf8');
   const after = await lstat(target);
@@ -1051,7 +1051,7 @@ async function readImmutableArchiveFile(target: string): Promise<string> {
     before.dev !== after.dev ||
     before.ino !== after.ino
   ) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   return content;
 }
@@ -1060,7 +1060,7 @@ async function removeSafeArchiveStaging(staging: string): Promise<void> {
   try {
     const entry = await lstat(staging);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     await rm(staging, { recursive: true });
   } catch (error) {
@@ -1073,11 +1073,11 @@ async function readImmutableCheckpoint(target: string): Promise<CheckpointV1> {
   try {
     before = await lstat(target);
   } catch (error) {
-    if (isNotFound(error)) throw new Error('MANCODE_CHECKPOINT_ID_CONFLICT');
+    if (isNotFound(error)) throw new Error('STARCODE_CHECKPOINT_ID_CONFLICT');
     throw error;
   }
   if (!before.isFile() || before.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   try {
     const checkpoint = parseCheckpoint(
@@ -1090,12 +1090,12 @@ async function readImmutableCheckpoint(target: string): Promise<CheckpointV1> {
       before.dev !== after.dev ||
       before.ino !== after.ino
     ) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     return checkpoint;
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_CHECKPOINT_CORRUPT');
+      throw new Error('STARCODE_CHECKPOINT_CORRUPT');
     }
     throw error;
   }

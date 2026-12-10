@@ -21,7 +21,7 @@ describe('read-only complete-review inventory', () => {
   let root: string;
   const git = (args: string[]) => execFile('git', args, { cwd: root });
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), 'mancode-review-subject-'));
+    root = await mkdtemp(path.join(tmpdir(), 'starcode-review-subject-'));
     await git(['init', '-b', 'main']);
     await git(['config', 'user.name', 'Review Test']);
     await git(['config', 'user.email', 'review@example.test']);
@@ -33,7 +33,12 @@ describe('read-only complete-review inventory', () => {
     await git(['commit', '-m', 'baseline']);
   });
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('collects committed, staged, unstaged and untracked changes including rename and deletion', async () => {
@@ -78,7 +83,7 @@ describe('read-only complete-review inventory', () => {
     expect(subject.reviewStatus).toBe('not_reviewed');
     expect(JSON.stringify(subject)).not.toContain('secret');
     expect(await readFile(path.join(root, '.git/index'))).toEqual(indexBefore);
-    await expect(access(path.join(root, '.mancode'))).rejects.toThrow();
+    await expect(access(path.join(root, '.starcode'))).rejects.toThrow();
   });
 
   it('keeps paths literal and captures the repository even when invoked in a subdirectory', async () => {
@@ -185,17 +190,17 @@ describe('read-only complete-review inventory', () => {
 
   it('fails closed for missing Git, invalid base and option-like base arguments', async () => {
     await expect(inspectReviewSubject(root, '')).rejects.toMatchObject({
-      code: 'MANCODE_REVIEW_BASE_REQUIRED',
+      code: 'STARCODE_REVIEW_BASE_REQUIRED',
     });
     await expect(
       inspectReviewSubject(root, 'missing-ref'),
-    ).rejects.toMatchObject({ code: 'MANCODE_REVIEW_BASE_INVALID' });
+    ).rejects.toMatchObject({ code: 'STARCODE_REVIEW_BASE_INVALID' });
     await expect(inspectReviewSubject(root, '--all')).rejects.toMatchObject({
-      code: 'MANCODE_REVIEW_BASE_INVALID',
+      code: 'STARCODE_REVIEW_BASE_INVALID',
     });
     await rm(path.join(root, '.git'), { recursive: true });
     await expect(inspectReviewSubject(root, 'HEAD')).rejects.toMatchObject({
-      code: 'MANCODE_REVIEW_GIT_REQUIRED',
+      code: 'STARCODE_REVIEW_GIT_REQUIRED',
     });
   });
 
@@ -208,7 +213,7 @@ describe('read-only complete-review inventory', () => {
     await git(['commit', '-am', 'main']);
     await expect(git(['merge', 'other'])).rejects.toThrow();
     await expect(inspectReviewSubject(root, 'HEAD')).rejects.toMatchObject({
-      code: 'MANCODE_REVIEW_UNMERGED',
+      code: 'STARCODE_REVIEW_UNMERGED',
     });
   });
 

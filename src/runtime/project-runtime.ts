@@ -27,7 +27,7 @@ import {
 const execFile = promisify(execFileCallback);
 const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/;
 
-/** A durable, local-only identity for the checkout hosting this .mancode root. */
+/** A durable, local-only identity for the checkout hosting this .starcode root. */
 export interface RuntimeCheckoutRecordV1 {
   schemaVersion: 1;
   workspaceId: Ulid;
@@ -62,7 +62,7 @@ interface GitCheckoutInfo {
 
 /**
  * Registers exactly the runtime identities that V3 needs for local locks and
- * common-dir coordination. It creates only .mancode/local data and common-dir
+ * common-dir coordination. It creates only .starcode/local data and common-dir
  * binding records; it does not create a workflow or touch legacy authority.
  */
 export async function ensureProjectRuntimeContext(
@@ -125,12 +125,12 @@ export async function readProjectRuntimeContext(
   const config = await readProjectConfig(root);
   const checkout = await readRuntimeCheckoutRecord(root);
   if (checkout === null || checkout.workspaceId !== config.workspaceId) {
-    throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+    throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   }
   const git = await inspectGitCheckout(root);
   if (git === null) {
     if (checkout.repositoryBindingId !== null) {
-      throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+      throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
     }
     return runtimeContext(
       root,
@@ -141,20 +141,21 @@ export async function readProjectRuntimeContext(
     );
   }
   if (checkout.repositoryBindingId === null) {
-    throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+    throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   }
   const repository = await readRepositoryRuntimeBinding(git.commonDir);
   if (
     repository === null ||
     repository.repositoryBindingId !== checkout.repositoryBindingId
   ) {
-    throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+    throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   }
   const workspace = await readWorkspaceBinding(
     git.commonDir,
     config.workspaceId,
   );
-  if (workspace === null) throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+  if (workspace === null)
+    throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   assertWorkspaceBindingMatchesConfig(workspace, config);
   assertCheckoutBindingMatchesWorkspace(
     await requireCheckoutBinding(root),
@@ -190,7 +191,7 @@ export async function readCheckoutBranch(
 export function runtimeCheckoutRecordPath(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'runtime',
     'checkout.json',
@@ -200,7 +201,7 @@ export function runtimeCheckoutRecordPath(projectRoot: string): string {
 export function runtimeCheckoutBindingPath(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'runtime',
     'checkout-binding.json',
@@ -208,7 +209,7 @@ export function runtimeCheckoutBindingPath(projectRoot: string): string {
 }
 
 export function repositoryRuntimeBindingPath(gitCommonDir: string): string {
-  return path.join(path.resolve(gitCommonDir), 'mancode', 'repository.json');
+  return path.join(path.resolve(gitCommonDir), 'starcode', 'repository.json');
 }
 
 export function workspaceRuntimeBindingPath(
@@ -218,7 +219,7 @@ export function workspaceRuntimeBindingPath(
   assertUlid(workspaceId, 'workspace runtime binding workspaceId');
   return path.join(
     path.resolve(gitCommonDir),
-    'mancode',
+    'starcode',
     'workspaces',
     workspaceId,
     'binding.json',
@@ -302,16 +303,16 @@ async function readProjectConfig(
     return parseProjectConfig(
       JSON.parse(
         await readFile(
-          path.join(projectRoot, '.mancode', 'shared', 'config.json'),
+          path.join(projectRoot, '.starcode', 'shared', 'config.json'),
           'utf8',
         ),
       ),
     );
   } catch (error) {
     if (isNotFound(error))
-      throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+      throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_CONTEXT_ENTITY_CORRUPT: shared/config.json');
+      throw new Error('STARCODE_CONTEXT_ENTITY_CORRUPT: shared/config.json');
     }
     throw error;
   }
@@ -353,7 +354,7 @@ async function ensureRepositoryRuntimeBinding(
   const commonDirHash = digestPath(gitCommonDir);
   if (existing !== null) {
     if (existing.commonDirHash !== commonDirHash) {
-      throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+      throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
     }
     return existing;
   }
@@ -368,7 +369,7 @@ async function ensureRepositoryRuntimeBinding(
     candidate,
     parseRepositoryRuntimeBinding,
     (stored, intended) => stored.commonDirHash === intended.commonDirHash,
-    'MANCODE_WORKSPACE_BINDING_MISMATCH',
+    'STARCODE_WORKSPACE_BINDING_MISMATCH',
   );
 }
 
@@ -414,7 +415,7 @@ async function ensureWorkspaceBinding(
         return false;
       }
     },
-    'MANCODE_WORKSPACE_BINDING_MISMATCH',
+    'STARCODE_WORKSPACE_BINDING_MISMATCH',
   );
 }
 
@@ -433,7 +434,7 @@ async function ensureRuntimeCheckoutRecord(
       existing.workspaceId !== input.workspaceId ||
       existing.repositoryBindingId !== input.repositoryBindingId
     ) {
-      throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+      throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
     }
     const updated = { ...existing, lastSeenAt: input.now };
     await writeAtomic(target, updated);
@@ -454,7 +455,7 @@ async function ensureRuntimeCheckoutRecord(
     (stored, intended) =>
       stored.workspaceId === intended.workspaceId &&
       stored.repositoryBindingId === intended.repositoryBindingId,
-    'MANCODE_WORKSPACE_BINDING_MISMATCH',
+    'STARCODE_WORKSPACE_BINDING_MISMATCH',
   );
 }
 
@@ -466,7 +467,7 @@ async function ensureCheckoutBinding(
   now: string,
 ): Promise<CheckoutBindingV1> {
   if (checkout.repositoryBindingId === null) {
-    throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+    throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   }
   const candidate = parseCheckoutBinding({
     schemaVersion: 1,
@@ -487,7 +488,7 @@ async function ensureCheckoutBinding(
       existing.worktreeGitDirHash !== candidate.worktreeGitDirHash ||
       existing.projectRealpathHash !== candidate.projectRealpathHash
     ) {
-      throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+      throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
     }
     const updated = { ...existing, lastSeenAt: now };
     await writeAtomic(target, updated);
@@ -501,7 +502,7 @@ async function ensureCheckoutBinding(
       stored.checkoutId === intended.checkoutId &&
       stored.worktreeGitDirHash === intended.worktreeGitDirHash &&
       stored.projectRealpathHash === intended.projectRealpathHash,
-    'MANCODE_WORKSPACE_BINDING_MISMATCH',
+    'STARCODE_WORKSPACE_BINDING_MISMATCH',
   );
 }
 
@@ -518,7 +519,7 @@ async function requireCheckoutBinding(
   projectRoot: string,
 ): Promise<CheckoutBindingV1> {
   const binding = await readCheckoutBinding(projectRoot);
-  if (binding === null) throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+  if (binding === null) throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   return binding;
 }
 
@@ -593,7 +594,7 @@ async function runGit(cwd: string, args: string[]): Promise<string | null> {
 
 function resolveGitPath(projectRoot: string, value: string): string {
   if (!value || value.includes('\0')) {
-    throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+    throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   }
   return path.isAbsolute(value)
     ? path.resolve(value)
@@ -610,7 +611,7 @@ function relativeProjectPath(
     relative.startsWith(`..${path.sep}`) ||
     path.isAbsolute(relative)
   ) {
-    throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+    throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   }
   return relative === '.' || relative === ''
     ? '.'
@@ -662,7 +663,7 @@ async function readJsonOrNull<T>(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_WORKSPACE_BINDING_CORRUPT');
+      throw new Error('STARCODE_WORKSPACE_BINDING_CORRUPT');
     }
     throw error;
   }

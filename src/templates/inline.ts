@@ -9,8 +9,8 @@ import {
 } from '../context/design-guidance.js';
 
 export const SESSION_START_HOOK = String.raw`#!/usr/bin/env node
-// .mancode/hooks/session-start.mjs
-// mancode SessionStart hook - cross-platform project context
+// .starcode/hooks/session-start.mjs
+// starcode SessionStart hook - cross-platform project context
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,27 +19,27 @@ const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..',
 );
-const state = readJson(path.join(projectRoot, '.mancode', 'state.json'));
+const state = readJson(path.join(projectRoot, '.starcode', 'state.json'));
 const profile =
-  readJson(path.join(projectRoot, '.mancode', 'project-profile.json')) || {};
+  readJson(path.join(projectRoot, '.starcode', 'project-profile.json')) || {};
 
 if (!state) {
-  console.log('ℹ️ mancode 未初始化。运行 mancode init 开始。');
+  console.log('ℹ️ starcode 未初始化。运行 starcode init 开始。');
   process.exit(0);
 }
 
 const storedMode = text(state.currentMode) || 'solo';
-const mode = storedMode === 'mamba' ? 'manba' : storedMode;
+const mode = storedMode === 'mamba' ? 'starba' : storedMode;
 const techStack = sanitize(state.techStack);
 const uiLibrary = sanitize(state.uiLibrary);
 const output = [
-  'mancode_mode: ' + mode,
+  'starcode_mode: ' + mode,
   'project_type: ' + techStack,
   'ui_library: ' + uiLibrary,
   '',
-  '## mancode · ' + mode + ' mode',
+  '## starcode · ' + mode + ' mode',
   '',
-  '你正在使用 mancode ' + mode + ' 模式。',
+  '你正在使用 starcode ' + mode + ' 模式。',
   '',
   '### 核心原则',
   '1. **优先复用项目已有代码**',
@@ -76,8 +76,8 @@ if (state.teamModeAutoDetected === true && mode === 'solo') {
     '检测到团队项目（contributors: ' +
       (Number.isFinite(state.contributors) ? state.contributors : 2) +
       '）。',
-    '- 涉及多人协作、交接、PR、共享模块时，优先使用 /manteam <task>。',
-    '- 只做个人小改动时，可以继续 solo；需要退出流程用 /mansolo。',
+    '- 涉及多人协作、交接、PR、共享模块时，优先使用 /starteam <task>。',
+    '- 只做个人小改动时，可以继续 solo；需要退出流程用 /starsolo。',
   );
 }
 
@@ -92,7 +92,7 @@ if (
     'Task: ' + sanitize(state.activeSoloPlan.taskId),
     'Plan version: ' + sanitize(state.activeSoloPlan.planVersion || 1),
     '- 收到继续实施指令时，先读对应 workflow 的 requirements.md 和 plan.md。',
-    '- 按已确认范围轻量开发，不重新进入 /man，不运行独立 reviewer。',
+    '- 按已确认范围轻量开发，不重新进入 /star，不运行独立 reviewer。',
   );
 }
 
@@ -116,8 +116,8 @@ function sanitize(value) {
 `;
 
 export const USER_PROMPT_SUBMIT_HOOK = String.raw`#!/usr/bin/env node
-// .mancode/hooks/user-prompt-submit.mjs
-// mancode UserPromptSubmit hook - cross-platform prompt and style context
+// .starcode/hooks/user-prompt-submit.mjs
+// starcode UserPromptSubmit hook - cross-platform prompt and style context
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -126,9 +126,9 @@ const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..',
 );
-const mancodeDir = path.join(projectRoot, '.mancode');
-const state = readJson(path.join(mancodeDir, 'state.json')) || {};
-const profile = readJson(path.join(mancodeDir, 'project-profile.json')) || {};
+const starcodeDir = path.join(projectRoot, '.starcode');
+const state = readJson(path.join(starcodeDir, 'state.json')) || {};
+const profile = readJson(path.join(starcodeDir, 'project-profile.json')) || {};
 const mode = typeof state.currentMode === 'string' ? state.currentMode : '';
 const output = [];
 const interfaceEmojiIconGuidance = ${JSON.stringify(INTERFACE_EMOJI_ICON_GUIDANCE)};
@@ -169,9 +169,9 @@ const hasActiveSoloPlan =
 
 if (hasActiveSoloPlan) {
   output.push(
-    '## mancode 已确认计划',
+    '## starcode 已确认计划',
     '',
-    '当前 solo 计划：.mancode/workflows/' +
+    '当前 solo 计划：.starcode/workflows/' +
       sanitize(state.activeSoloPlan.taskId) +
       '/plan.md（v' +
       sanitize(state.activeSoloPlan.planVersion || 1) +
@@ -187,10 +187,10 @@ if (
   !(hasActiveSoloPlan && approvedPlanExecutionPattern.test(userPrompt))
 ) {
   output.push(
-    '## mancode 自动路由',
+    '## starcode 自动路由',
     '',
     '这个请求是规划/调研类任务。不要直接进入 solo 实施。',
-    "必须先调用 Skill tool，skill='man'，把用户原始请求作为 task，执行 Scout 调研、澄清和 Plan Coach plan。",
+    "必须先调用 Skill tool，skill='star'，把用户原始请求作为 task，执行 Scout 调研、澄清和 Plan Coach plan。",
     '用户只要计划时，在 Step 4 选择“只要计划”；不要切到另一个命令。',
     '',
   );
@@ -206,7 +206,7 @@ const isUiPrompt =
 
 if (isUiPrompt) {
   output.push(
-    '## mancode UI design baseline',
+    '## starcode UI design baseline',
     '',
     interfaceEmojiIconGuidance,
     visualDirectionSelectionGuidance,
@@ -217,7 +217,7 @@ if (isUiPrompt) {
 if (profile.uiAssets === 'detected' && isUiPrompt) {
   appendAestheticSummary(
     output,
-    readJson(path.join(mancodeDir, 'aesthetics', 'style-tokens.json')),
+    readJson(path.join(starcodeDir, 'aesthetics', 'style-tokens.json')),
   );
 }
 
@@ -252,7 +252,7 @@ function appendAestheticSummary(lines, tokens) {
   appendValue(lines, 'Fonts (前 4)', fonts.join(', '));
   appendValue(lines, 'Components (前 8)', components.join(', '));
   appendValue(lines, 'CSS variables (前 8)', cssVariables.join(', '));
-  lines.push('完整 token: .mancode/aesthetics/style-tokens.json', '');
+  lines.push('完整 token: .starcode/aesthetics/style-tokens.json', '');
 }
 
 function safeEntries(value, limit) {
@@ -291,9 +291,9 @@ function sanitize(value) {
 }
 `;
 
-export const SOLO_SKILL = `# mancode · solo mode
+export const SOLO_SKILL = `# starcode · solo mode
 
-你正在使用 mancode solo 模式。
+你正在使用 starcode solo 模式。
 
 ## 核心原则
 
@@ -307,7 +307,7 @@ export const SOLO_SKILL = `# mancode · solo mode
 6. 只有以上都不行，才写最小实现
 
 ### 2. 项目一致性
-- 先读 \`.mancode/project-profile.json\`，不假定项目类型、语言、UI 或浏览器能力。
+- 先读 \`.starcode/project-profile.json\`，不假定项目类型、语言、UI 或浏览器能力。
 - 只有 profile 确认 UI 资产且任务涉及 UI 时，才使用已有设计 token；复用组件，不重新造。
 - 所有项目都匹配已有命名、错误处理、测试与交付规范。
 
@@ -321,21 +321,21 @@ export const SOLO_SKILL = `# mancode · solo mode
 
 ### 读取项目上下文
 每次任务前：
-1. 读取 \`.mancode/state.json\`（了解项目状态）
-2. 读取 \`.mancode/project-profile.json\`（了解检测到的源码目录、能力和验证方式）
+1. 读取 \`.starcode/state.json\`（了解项目状态）
+2. 读取 \`.starcode/project-profile.json\`（了解检测到的源码目录、能力和验证方式）
 3. 搜索相似实现（"这个项目里有没有？"）
 4. 检查可复用资源
 
-### 执行已确认的 /man 计划
-当 \`.mancode/state.json\` 的 \`activeSoloPlan\` 非空且用户要求继续该计划时：
+### 执行已确认的 /star 计划
+当 \`.starcode/state.json\` 的 \`activeSoloPlan\` 非空且用户要求继续该计划时：
 1. 读取对应 workflow 的 \`requirements.md\` 和 \`plan.md\`，确认 taskId 与 planVersion。
 2. 开工前回执目标、技术方案、包含范围、排除范围、验证方式和残余假设。
-3. 只按计划轻量实施；不重新规划、不调用 Film Reviewer、不创建新的 /man workflow。
+3. 只按计划轻量实施；不重新规划、不调用 Film Reviewer、不创建新的 /star workflow。
 4. 发现会改变架构、范围或验收的缺口时按下方 realignment 契约停止，不自行扩大计划。
-5. 完成最窄有效验证和一次受限 diff 自检后，运行 \`mancode workflow handoff <taskId> --complete\`；由 CLI 原子清理 \`activeSoloPlan\`、把 workflow 标记 completed 并移出 Active Plans，保留计划文件。
+5. 完成最窄有效验证和一次受限 diff 自检后，运行 \`starcode workflow handoff <taskId> --complete\`；由 CLI 原子清理 \`activeSoloPlan\`、把 workflow 标记 completed 并移出 Active Plans，保留计划文件。
 
-### 何时建议升级到 /man
-以下任一情况出现时，停止当前动作并建议 \`/man\`，说明具体原因：
+### 何时建议升级到 /star
+以下任一情况出现时，停止当前动作并建议 \`/star\`，说明具体原因：
 1. 平台入口或流程不一致
 2. semantic owner 不清
 3. source of truth 或唯一 writer 不清
@@ -343,14 +343,14 @@ export const SOLO_SKILL = `# mancode · solo mode
 5. scope、架构、成本或验收出现跨文件/跨模块变化
 6. 需要历史兼容、迁移、跨平台或团队协调证据
 
-这只是建议；用户未明确发起新的 \`/man\` workflow 时，不自动改变 mode、current step、policy 或 authority。
+这只是建议；用户未明确发起新的 \`/star\` workflow 时，不自动改变 mode、current step、policy 或 authority。
 
 ### 停止并重新对齐
 执行已有 requirements/plan 时，如果新证据推翻已确认的目标、owner、source of truth 或验收，平台入口会产生不同语义，发现 stale adapter、不兼容 writer、未完成 operation、active child、open handoff、active solo assignment，或变化已超出当前 scope，只返回：
 
 \`\`\`text
 NEEDS_REALIGNMENT
-reason: MANCODE_REFRAME_REQUIRED
+reason: STARCODE_REFRAME_REQUIRED
 trigger: <具体事实>
 \`\`\`
 

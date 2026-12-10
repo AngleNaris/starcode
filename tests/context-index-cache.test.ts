@@ -12,11 +12,16 @@ import type { ContextIndexSnapshot } from '../src/context/context-index.js';
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0))
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
 });
 describe('disposable context index cache', () => {
   it('binds visibility, checkout and candidate versions through the verified key', async () => {
-    const root = await mkdtemp(path.join(tmpdir(), 'mancode-context-cache-'));
+    const root = await mkdtemp(path.join(tmpdir(), 'starcode-context-cache-'));
     roots.push(root);
     const key = digestCanonicalJson({
       checkout: 'a',
@@ -56,7 +61,7 @@ describe('disposable context index cache', () => {
     ).toBeNull();
     const file = path.join(
       root,
-      '.mancode/local/cache/context-index/current.json',
+      '.starcode/local/cache/context-index/current.json',
     );
     await writeFile(file, 'broken');
     expect(await readContextIndexCache(root, key)).toBeNull();

@@ -58,7 +58,7 @@ export const SUPPORTED_WORKFLOW_POLICY_VERSIONS = {
 } as const;
 
 export class WorkflowPolicyVersionUnsupportedError extends Error {
-  readonly code = 'MANCODE_POLICY_VERSION_UNSUPPORTED' as const;
+  readonly code = 'STARCODE_POLICY_VERSION_UNSUPPORTED' as const;
 
   constructor(
     readonly component: WorkflowPolicyComponent,
@@ -67,7 +67,7 @@ export class WorkflowPolicyVersionUnsupportedError extends Error {
     readonly requiredWriter: string,
   ) {
     super(
-      `MANCODE_POLICY_VERSION_UNSUPPORTED: component=${component} observed=${String(observedVersion)} supported=${supportedVersions.join(',')} requiredWriter=${requiredWriter}`,
+      `STARCODE_POLICY_VERSION_UNSUPPORTED: component=${component} observed=${String(observedVersion)} supported=${supportedVersions.join(',')} requiredWriter=${requiredWriter}`,
     );
     this.name = 'WorkflowPolicyVersionUnsupportedError';
   }
@@ -151,7 +151,7 @@ export function assertExecutableImplementationScope(
   scope: WorkflowMetadataV3['implementationScope'],
 ): void {
   if (!implementationScopeIsExecutable(scope)) {
-    throw new Error('MANCODE_IMPLEMENTATION_SCOPE_REQUIRED');
+    throw new Error('STARCODE_IMPLEMENTATION_SCOPE_REQUIRED');
   }
 }
 
@@ -374,7 +374,7 @@ export function assertWorkflowMetadataTransition(
     previous.governance.policyVersions.verification !==
     next.governance.policyVersions.verification
   ) {
-    throw new Error('MANCODE_VERIFICATION_POLICY_IMMUTABLE');
+    throw new Error('STARCODE_VERIFICATION_POLICY_IMMUTABLE');
   }
   if (next.revision !== previous.revision + 1) {
     throw new Error(
@@ -387,7 +387,7 @@ export function assertWorkflowMetadataTransition(
     previous.governance.policyVersions.planning !==
       next.governance.policyVersions.planning
   ) {
-    throw new Error('MANCODE_MAN_DELIVERY_POLICY_IMMUTABLE');
+    throw new Error('STARCODE_STAR_DELIVERY_POLICY_IMMUTABLE');
   }
   if (
     previous.workflowMode !== next.workflowMode ||
@@ -425,17 +425,17 @@ export function assertParentWorkflowRelation(
   ) {
     throw new Error('parent metadata does not match the child parent snapshot');
   }
-  if (child.workflowMode !== 'manba') {
-    throw new Error('only manba workflows may have a parent');
+  if (child.workflowMode !== 'starba') {
+    throw new Error('only starba workflows may have a parent');
   }
   if (
-    (child.visibility === 'local' && parent.workflowMode !== 'man') ||
+    (child.visibility === 'local' && parent.workflowMode !== 'star') ||
     (child.visibility === 'shared' &&
       child.coordination === 'single' &&
-      parent.workflowMode !== 'man') ||
+      parent.workflowMode !== 'star') ||
     (child.visibility === 'shared' &&
       child.coordination === 'team' &&
-      parent.workflowMode !== 'manteam')
+      parent.workflowMode !== 'starteam')
   ) {
     throw new Error(
       'parent workflow mode does not satisfy the child inheritance contract',
@@ -455,7 +455,7 @@ function parseTransitionState(value: unknown): WorkflowTransitionState {
 
 function parseCurrentStep(value: unknown, mode: unknown): number {
   const workflowMode = parseWorkflowMode(mode);
-  const maxStep = workflowMode === 'manba' ? 5 : 9;
+  const maxStep = workflowMode === 'starba' ? 5 : 9;
   if (
     typeof value !== 'number' ||
     !Number.isSafeInteger(value) ||
@@ -755,32 +755,32 @@ function parseLegacyCompatibility(
 function assertWorkflowMetadataShape(metadata: WorkflowMetadataV3): void {
   if (
     metadata.governance.policyVersions.planning === 3 &&
-    metadata.workflowMode !== 'man'
+    metadata.workflowMode !== 'star'
   ) {
-    throw new Error('MANCODE_MAN_DELIVERY_MODE_REQUIRED');
+    throw new Error('STARCODE_STAR_DELIVERY_MODE_REQUIRED');
   }
-  if (metadata.workflowMode === 'man') {
+  if (metadata.workflowMode === 'star') {
     if (metadata.coordination !== 'single' || metadata.parent !== null) {
       throw new Error(
-        'man metadata requires single coordination and no parent',
+        'star metadata requires single coordination and no parent',
       );
     }
-  } else if (metadata.workflowMode === 'manteam') {
+  } else if (metadata.workflowMode === 'starteam') {
     if (
       metadata.visibility !== 'shared' ||
       metadata.coordination !== 'team' ||
       metadata.parent !== null
     ) {
       throw new Error(
-        'manteam metadata requires shared team coordination and no parent',
+        'starteam metadata requires shared team coordination and no parent',
       );
     }
   } else if (metadata.visibility === 'local') {
     if (metadata.coordination !== 'single') {
-      throw new Error('local manba metadata requires single coordination');
+      throw new Error('local starba metadata requires single coordination');
     }
   } else if (metadata.parent === null) {
-    throw new Error('shared manba metadata requires a parent snapshot');
+    throw new Error('shared starba metadata requires a parent snapshot');
   }
   if (metadata.parent !== null) {
     if (
@@ -809,22 +809,22 @@ function assertWorkflowMetadataShape(metadata: WorkflowMetadataV3): void {
       'workflow metadata blockingReason is only valid for blocked workflows',
     );
   }
-  if (metadata.workflowMode !== 'manba' && metadata.outcome !== null) {
-    throw new Error('only manba metadata may carry an outcome');
+  if (metadata.workflowMode !== 'starba' && metadata.outcome !== null) {
+    throw new Error('only starba metadata may carry an outcome');
   }
   if (
-    metadata.workflowMode === 'manba' &&
+    metadata.workflowMode === 'starba' &&
     metadata.status !== 'completed' &&
     metadata.outcome !== null
   ) {
-    throw new Error('manba outcomes are only valid for completed workflows');
+    throw new Error('starba outcomes are only valid for completed workflows');
   }
   if (
-    metadata.workflowMode === 'manba' &&
+    metadata.workflowMode === 'starba' &&
     metadata.status === 'completed' &&
     metadata.outcome === null
   ) {
-    throw new Error('completed manba metadata requires an outcome');
+    throw new Error('completed starba metadata requires an outcome');
   }
   if (metadata.status === 'superseded' && metadata.successorTaskRef === null) {
     throw new Error('superseded workflow metadata requires successorTaskRef');
@@ -853,11 +853,11 @@ function assertWorkflowMetadataShape(metadata: WorkflowMetadataV3): void {
   }
   if (
     metadata.soloExecution !== null &&
-    (metadata.workflowMode !== 'man' ||
+    (metadata.workflowMode !== 'star' ||
       metadata.coordination !== 'single' ||
       metadata.governance.planDecision !== 'solo_handoff')
   ) {
-    throw new Error('soloExecution requires man + single + solo_handoff');
+    throw new Error('soloExecution requires star + single + solo_handoff');
   }
   if (metadata.legacyCompatibility === null) {
     if (
@@ -973,10 +973,10 @@ function parseTimestampOrNull(value: unknown, label: string): string | null {
   return value === null ? null : parseTimestamp(value, label);
 }
 
-/** A governed assignment keeps its original Man plan and stage authority. */
+/** A governed assignment keeps its original Star plan and stage authority. */
 export function isActiveSoloHandoff(metadata: WorkflowMetadataV3): boolean {
   return (
-    metadata.workflowMode === 'man' &&
+    metadata.workflowMode === 'star' &&
     metadata.coordination === 'single' &&
     metadata.status === 'planned' &&
     metadata.governance.planDecision === 'solo_handoff' &&
@@ -995,6 +995,6 @@ export function assertSoloHandoffSession(
     metadata.soloExecution?.assignedSessionId !== session.sessionId ||
     metadata.ownerActorId !== session.actorId
   ) {
-    throw new Error('MANCODE_SOLO_HANDOFF_NOT_ACTIVE');
+    throw new Error('STARCODE_SOLO_HANDOFF_NOT_ACTIVE');
   }
 }

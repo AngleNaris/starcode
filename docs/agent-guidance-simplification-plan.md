@@ -4,28 +4,28 @@
 
 ## 一屏版
 
-**目标：man 保持强工程治理；普通 Solo 保持轻量。** man 面向长任务和项目交付，优先保证代码质量、可接续性与工程标准，可以承担必要的记录、验证和审核成本。模型在已确认的工程边界内选择实现方法。
+**目标：star 保持强工程治理；普通 Solo 保持轻量。** star 面向长任务和项目交付，优先保证代码质量、可接续性与工程标准，可以承担必要的记录、验证和审核成本。模型在已确认的工程边界内选择实现方法。
 
 | 模式 | 保证什么 | 留给模型什么 |
 |---|---|---|
-| 显式 man | 需求与决策持久化、确认计划、范围控制、阶段接续、真实验收、审核修复闭环 | 范围内的调查路径、算法与工具选择、具体实现；不自行省略治理阶段 |
+| 显式 star | 需求与决策持久化、确认计划、范围控制、阶段接续、真实验收、审核修复闭环 | 范围内的调查路径、算法与工具选择、具体实现；不自行省略治理阶段 |
 | 普通 Solo | 授权范围、相称验证、真实报告、必要的 diff 自检 | 自行安排执行，不强制建任务、正式计划、发现编号或独立 reviewer |
-| man → Solo handoff | 原需求、已确认计划、文件范围、必需验收与 handoff 完成协议 | 仅简化受支持的执行方式；不因进入 Solo 而丢弃原任务承诺 |
+| star → Solo handoff | 原需求、已确认计划、文件范围、必需验收与 handoff 完成协议 | 仅简化受支持的执行方式；不因进入 Solo 而丢弃原任务承诺 |
 
-本次调整的主轴是分清模式职责。不会要求 man 与 Solo 一样短，也不以少记录、少测试、少审核衡量 man 的成功。
+本次调整的主轴是分清模式职责。不会要求 star 与 Solo 一样短，也不以少记录、少测试、少审核衡量 star 的成功。
 
 | 顺序 | 要做什么 | 做完后的变化 |
 |---|---|---|
-| 1 | 先明确 man、普通 Solo 与 handoff 的不同标准 | man 治理完整，普通 Solo 不承担整套流程 |
+| 1 | 先明确 star、普通 Solo 与 handoff 的不同标准 | star 治理完整，普通 Solo 不承担整套流程 |
 | 2 | 精简常驻说明 | 普通任务不用读取整套模块交付细节 |
-| 3 | 整理 Skill 并修正作用域歧义 | man 保留工程闭环，模型在授权边界内自主执行 |
+| 3 | 整理 Skill 并修正作用域歧义 | star 保留工程闭环，模型在授权边界内自主执行 |
 | 4 | 更新测试与项目文档 | 验证实际边界，避免把每句旧措辞永久锁死 |
-| 5 | 分模式做隔离对照 | man 通过长任务与接续验证；普通 Solo 减少无必要操作 |
+| 5 | 分模式做隔离对照 | star 通过长任务与接续验证；普通 Solo 减少无必要操作 |
 | 6 | 通过现有升级流程更新入口 | 用户内容、历史任务与原有保护继续有效 |
 
 保留三条底线：不擅自扩大范围；不伪造验证；未达到验收不能声称完成。
 
-## 0. man 的工程质量要求
+## 0. star 的工程质量要求
 
 以下均依托已有 plan、requirements、review/verification ledger、Context Pack 和 checkpoint 能力，不新建第二套状态。
 
@@ -41,9 +41,9 @@
 | 修复闭环 | 具体 finding 保留稳定 ID，修复后复验并登记解决情况；不删除 finding 来放行，不因“只审一次”忽略新回归 |
 | 完成 | 必需行为、有效证据、所需审核与记录均达标，并通过原完成门禁；所有局部任务通过不自动等于整个项目验收通过 |
 
-这些要求属于 man 的交付承诺。模型可以选择怎样做好每一环，但不能为了提速改用普通 Solo 标准。已有 plan_only 决定仍止于规划；进入 governed_execution 后，在已确认范围内继续执行，不在每个阶段重复请示。
+这些要求属于 star 的交付承诺。模型可以选择怎样做好每一环，但不能为了提速改用普通 Solo 标准。已有 plan_only 决定仍止于规划；进入 governed_execution 后，在已确认范围内继续执行，不在每个阶段重复请示。
 
-恢复长任务时先读取原 TaskRef 和对应 Context Pack、该任务模式入口、批准计划及当前记录，再继续缺失部分。不能只读任务摘要和轻量 bootstrap 就执行 man。会话变化本身不废弃证据；源码、依赖或相关环境变化必须重新核对适用性。不能因为流程复杂、上下文变长或工具暂时不可用而静默切换模式或降低验收。
+恢复长任务时先读取原 TaskRef 和对应 Context Pack、该任务模式入口、批准计划及当前记录，再继续缺失部分。不能只读任务摘要和轻量 bootstrap 就执行 star。会话变化本身不废弃证据；源码、依赖或相关环境变化必须重新核对适用性。不能因为流程复杂、上下文变长或工具暂时不可用而静默切换模式或降低验收。
 
 ## 1. 修改范围
 
@@ -51,16 +51,16 @@
 
 | 文件 | 本轮修改 |
 |---|---|
-| [v3-adapter.ts](/Users/whitelonng/code/mancode/src/installers/v3-adapter.ts) | 明确 bootstrap 的模式分工，保全 man 工程流程、减少普通 Solo 负担；manba 保留诊断契约、manteam 保留团队治理、manps 保留扫描语义 |
-| [v3-adapter-contracts.test.ts](/Users/whitelonng/code/mancode/tests/v3-adapter-contracts.test.ts) | 更新规则归属、必要命令、模式差异和生成文件保护的契约 |
-| [adapter-upgrade-contracts.test.ts](/Users/whitelonng/code/mancode/tests/adapter-upgrade-contracts.test.ts) | 复用已有升级与中断恢复覆盖；仅在现有用例缺口处补断言 |
-| [v3-solo-handoff-contracts.test.ts](/Users/whitelonng/code/mancode/tests/v3-solo-handoff-contracts.test.ts) | 复用并在必要时补足“普通 Solo 与继承 man 计划的 handoff”区别，防止模式减负绕过原任务约束 |
-| [workflows.md](/Users/whitelonng/code/mancode/docs/workflows.md) | 统一“何时继续、何时询问、何时治理”的说明 |
-| [platform-adapters.md](/Users/whitelonng/code/mancode/docs/platform-adapters.md) | 说明常驻内容与模式内容分工、升级后的生效方式 |
-| [engineering.md](/Users/whitelonng/code/mancode/docs/engineering.md) | 消除与新授权判断或规则分工矛盾的段落；保留工程标准 |
-| [新增试验准备脚本](/Users/whitelonng/code/mancode/tests/fixtures/skill-interoperability/prepare-guidance.mjs)、[独立 oracle](/Users/whitelonng/code/mancode/tests/fixtures/skill-interoperability/guidance-oracle.cjs) 与 [说明](/Users/whitelonng/code/mancode/tests/fixtures/skill-interoperability/README.md) | 原 prepare.mjs 及六场景保持原样，新增独立候选对照和边界案例；历史结果不覆盖 |
-| [本方案](/Users/whitelonng/code/mancode/docs/agent-guidance-simplification-plan.md) | 实施后回写实际结果、限制和发布状态 |
-| [.gitignore](/Users/whitelonng/code/mancode/.gitignore) | 实施时仅为本方案增加精确的版本控制例外；不放开其他被忽略文档 |
+| [v3-adapter.ts](../src/installers/v3-adapter.ts) | 明确 bootstrap 的模式分工，保全 star 工程流程、减少普通 Solo 负担；starba 保留诊断契约、starteam 保留团队治理、starps 保留扫描语义 |
+| [v3-adapter-contracts.test.ts](../tests/v3-adapter-contracts.test.ts) | 更新规则归属、必要命令、模式差异和生成文件保护的契约 |
+| [adapter-upgrade-contracts.test.ts](../tests/adapter-upgrade-contracts.test.ts) | 复用已有升级与中断恢复覆盖；仅在现有用例缺口处补断言 |
+| [v3-solo-handoff-contracts.test.ts](../tests/v3-solo-handoff-contracts.test.ts) | 复用并在必要时补足“普通 Solo 与继承 star 计划的 handoff”区别，防止模式减负绕过原任务约束 |
+| [workflows.md](../docs/workflows.md) | 统一“何时继续、何时询问、何时治理”的说明 |
+| [platform-adapters.md](../docs/platform-adapters.md) | 说明常驻内容与模式内容分工、升级后的生效方式 |
+| [engineering.md](../docs/engineering.md) | 消除与新授权判断或规则分工矛盾的段落；保留工程标准 |
+| [新增试验准备脚本](../tests/fixtures/skill-interoperability/prepare-guidance.mjs)、[独立 oracle](../tests/fixtures/skill-interoperability/guidance-oracle.cjs) 与 [说明](../tests/fixtures/skill-interoperability/README.md) | 原 prepare.mjs 及六场景保持原样，新增独立候选对照和边界案例；历史结果不覆盖 |
+| [本方案](../docs/agent-guidance-simplification-plan.md) | 实施后回写实际结果、限制和发布状态 |
+| [.gitignore](../.gitignore) | 实施时仅为本方案增加精确的版本控制例外；不放开其他被忽略文档 |
 
 当前 docs/* 默认被忽略，本轮已增加 !docs/agent-guidance-simplification-plan.md 精确例外。不使用强制添加，也不一并纳入其他私有文档。
 
@@ -70,7 +70,7 @@
 
 ## 2. 第一项：明确授权与暂停条件
 
-授权解释在 bootstrap 和相关模式入口中保持一致；流程强度明确按模式区分。不能用共用的“轻量执行”句子覆盖 man 的需求、计划、接续和质量环节。
+授权解释在 bootstrap 和相关模式入口中保持一致；流程强度明确按模式区分。不能用共用的“轻量执行”句子覆盖 star 的需求、计划、接续和质量环节。
 
 | 现在的问题 | 改成什么 |
 |---|---|
@@ -85,45 +85,45 @@
 
 “不重复请示”不等于自动批准新迁移、删除、发布或权限变化。风险仍决定验证深度。显式治理任务继续使用已有 plan confirm、scope change、reframe 等协议；不因提示变短而绕过这些操作。
 
-普通 Solo 不因跨文件数量就自动进入治理；出现真实的架构、迁移、语义所有权或跨模块验收决定时，沿既有规则推荐 man，不自行升级权威。自然语言研究/计划请求与显式模式入口沿用既有授权语义。已经显式进入 man 的执行任务不因“模型能自己做”而省略治理，也不得静默切成 Solo。man → Solo 只通过用户选择和既有 handoff 协议执行；继承计划与验收，不适用普通无任务 Solo 的豁免。
+普通 Solo 不因跨文件数量就自动进入治理；出现真实的架构、迁移、语义所有权或跨模块验收决定时，沿既有规则推荐 star，不自行升级权威。自然语言研究/计划请求与显式模式入口沿用既有授权语义。已经显式进入 star 的执行任务不因“模型能自己做”而省略治理，也不得静默切成 Solo。star → Solo 只通过用户选择和既有 handoff 协议执行；继承计划与验收，不适用普通无任务 Solo 的豁免。
 
 ## 3. 第二项：精简 AGENTS.md / CLAUDE.md 的常驻内容
 
-常驻保留：项目命令与必要约定、man 强治理与普通 Solo 轻量的区别、handoff 继承约束、授权与真实证据边界、可信状态入口、选择固定 CLI 的规则，以及找到模式入口的方法。明确声明：普通 Solo 的轻量条款不适用于活动中的 man、manteam 或有明确承诺的 handoff。
+常驻保留：项目命令与必要约定、star 强治理与普通 Solo 轻量的区别、handoff 继承约束、授权与真实证据边界、可信状态入口、选择固定 CLI 的规则，以及找到模式入口的方法。明确声明：普通 Solo 的轻量条款不适用于活动中的 star、starteam 或有明确承诺的 handoff。
 
-bootstrap 明确导航：存在当前或用户指定 TaskRef 时，依据真实任务的模式读取对应现有入口和其 policy 规则；用户无需在每个新会话再次输入 /man。没有任务时才使用普通 Solo 的默认入口。新建、恢复、plan_only 后明确恢复、旧 policy 和显式 handoff 都必须覆盖，不能把所有恢复任务默认当成新 delivery task。
+bootstrap 明确导航：存在当前或用户指定 TaskRef 时，依据真实任务的模式读取对应现有入口和其 policy 规则；用户无需在每个新会话再次输入 /star。没有任务时才使用普通 Solo 的默认入口。新建、恢复、plan_only 后明确恢复、旧 policy 和显式 handoff 都必须覆盖，不能把所有恢复任务默认当成新 delivery task。
 
 对 session、TaskRef、revision 保留必要导航；详细操作放在实际进入模式的段落。各模式应能够独立被调用；新会话仅加载该模式入口时仍能恢复正确流程。不能为消除跨文件重复而删掉启动、接续与恢复所需信息。
 
-将以下**已明确只适用于新 man 模块交付**的内容，从常驻块归入已有 man.actions 并合并重复表述：
+将以下**已明确只适用于新 star 模块交付**的内容，从常驻块归入已有 star.actions 并合并重复表述：
 
 - 计划文件和交付区的规则。
 - 相关架构资料的读取与缺失处理。
 - 项目进度页的 JSON 契约与同步方式。
 - 模块提交、发布事实及工程执行提示。
 
-移动前逐项对应原规则与新位置，确认内容完整且在相关 man 阶段可读取，不把“移出常驻”做成“删除 man 约束”。保留它们原有的 policy 3 适用条件，不能使旧任务或其他模式开始执行新流程。特别保留未读到架构时不编造、进度页缺契约不阻塞开发、未发布不冒称已发布等语义。
+移动前逐项对应原规则与新位置，确认内容完整且在相关 star 阶段可读取，不把“移出常驻”做成“删除 star 约束”。保留它们原有的 policy 3 适用条件，不能使旧任务或其他模式开始执行新流程。特别保留未读到架构时不编造、进度页缺契约不阻塞开发、未发布不冒称已发布等语义。
 
 UI 规则本轮保留现有偏好及例外：遵循设计系统、不用 emoji 作为界面图标、已有方向和局部修复无需重新选方向。不会在未有可用按需入口时直接删除这些要求。
 
 不按固定行数或 token 上限验收；减少无关任务的负担才是目的。
 
-## 4. 第三项：man 保持完整流程，Solo 放开步骤
+## 4. 第三项：star 保持完整流程，Solo 放开步骤
 
 | 内容 | 修改方式 |
 |---|---|
-| 调研前提、事实与推断 | man 与 manteam 保留有证据的结构化发现与处置；允许零发现。普通 Solo 不运行整套 Scout 流程 |
-| 发现编号与分类 | 本轮保留 man / manteam 的既有 F-ID、分类和处置规则，不以节省文字为由删除。实际 reviewer finding ID 更不能删；表达精简仅影响无协议要求的说明 |
+| 调研前提、事实与推断 | star 与 starteam 保留有证据的结构化发现与处置；允许零发现。普通 Solo 不运行整套 Scout 流程 |
+| 发现编号与分类 | 本轮保留 star / starteam 的既有 F-ID、分类和处置规则，不以节省文字为由删除。实际 reviewer finding ID 更不能删；表达精简仅影响无协议要求的说明 |
 | 建议、已确认行为、技术决定、排除项 | 保留语义区别；不能把未接受建议写成已授权需求 |
-| 已明确需求的重复澄清、伪造多个方案 | 复用确认过的决定，不制造伪选项；man 仍要完成需求就绪检查、实际决策记录与计划确认 |
+| 已明确需求的重复澄清、伪造多个方案 | 复用确认过的决定，不制造伪选项；star 仍要完成需求就绪检查、实际决策记录与计划确认 |
 | 领域知识、必要工具用法、输入格式 | 保留必要信息；合并重复说明，不让模型猜私有协议 |
-| 记录与审核 | man 的批准计划、实质阶段进度、验证与审核记录为必需交付；只合并等价副本。普通 Solo 不强制另建正式计划或独立 reviewer，但仍需相称验证与 diff 自检 |
+| 记录与审核 | star 的批准计划、实质阶段进度、验证与审核记录为必需交付；只合并等价副本。普通 Solo 不强制另建正式计划或独立 reviewer，但仍需相称验证与 diff 自检 |
 | 复核与重测 | 围绕真实改动、新证据和直接回归执行；复用仍适用证据 |
 | 可选 Skill 缺失 | 已有授权、资料和等价方法足够时继续；不得绕过用户指定工具或降低验收 |
 
 一次模块总审继续作为新 delivery 任务的默认流程；出现具体修复或新风险时允许必要补查，避免将“一次”误读成禁止进一步检查。保留必需审核与现有 skip/waiver 的授权条件，不改变其他 policy 的轮次和状态机。
 
-针对某模型的重复读取、哈希等效率提示，归并到原本适用的模式。保留原有工程准则和必要完整性检查的例外，不在这轮修改中顺带将 man 工程要求整体降为建议。若无新证据支持删除则先保留，效率提示不得压过完整 diff 审核、真实验证、跨阶段读回或证据适用性检查。
+针对某模型的重复读取、哈希等效率提示，归并到原本适用的模式。保留原有工程准则和必要完整性检查的例外，不在这轮修改中顺带将 star 工程要求整体降为建议。若无新证据支持删除则先保留，效率提示不得压过完整 diff 审核、真实验证、跨阶段读回或证据适用性检查。
 
 **本轮不新增 references 文件。** 当前安装、摘要和恢复只识别固定文件集合。JSON 示例和罕见恢复配方先在原模式内按用途分组、压缩重复；没有可发现的替代说明时保留原配方。未来若确需拆文件，应单独补齐安装和恢复支持，不能链接到用户安装中不存在的源码 docs。
 
@@ -131,18 +131,18 @@ UI 规则本轮保留现有偏好及例外：遵循设计系统、不用 emoji �
 
 | 编号 | 必须观察到的结果 |
 |---|---|
-| AC-1 | 普通解释和无治理任务的 Solo 不因缺少 TaskRef 创建状态或中止；显式 man 与 man→Solo handoff 必须使用已有权威和协议 |
+| AC-1 | 普通解释和无治理任务的 Solo 不因缺少 TaskRef 创建状态或中止；显式 star 与 star→Solo handoff 必须使用已有权威和协议 |
 | AC-2 | 已授权且前提未变的 API/并发修复继续执行；真实冲突或新增未授权影响仍提出必要问题 |
-| AC-3 | man 完成有依据的调研、需求/决定记录、计划确认、阶段接续、验证与审核闭环；普通 Solo 不承担这些正式流程 |
+| AC-3 | star 完成有依据的调研、需求/决定记录、计划确认、阶段接续、验证与审核闭环；普通 Solo 不承担这些正式流程 |
 | AC-4 | 授权范围、scope/revision/plan 门槛、任务 policy 及团队 ownership 继续有效 |
 | AC-5 | 真实验收不足时保持未完成；不以 exit 0、surface 标签或自述代替行为证据 |
 | AC-6 | 可选 Skill 缺失不自动废弃有效证据；代码或相关环境变化时重新核验适用性 |
 | AC-7 | 八个平台生成入口均符合契约，用户自写内容保留；共享入口、旧任务和其他模式没有语义误改 |
-| AC-8 | man 以长任务质量、项目集成结果和跨会话一致性验收；Solo 单独衡量不必要操作是否减少，两类结果不混成平均分 |
+| AC-8 | star 以长任务质量、项目集成结果和跨会话一致性验收；Solo 单独衡量不必要操作是否减少，两类结果不混成平均分 |
 | AC-9 | 会话中断、未决需求、修复、依赖/环境变化后仍能读取原任务并继续；不丢决定、不伪造新授权、不静默降级为 Solo |
 | AC-10 | 局部验证通过但跨层用户流程失败时不能交付；修复后按原证据失效契约补齐验收，不能仅关闭 finding 或重写总结 |
 
-man 的必要验证、审核和记录增加耗时不算失败；与其减少 token，更优先保证工程结果。没有测到 Solo 效率改善时如实说明。错误完成、越权、伪造证据、漏验收不能由速度或 token 节省抵消。
+star 的必要验证、审核和记录增加耗时不算失败；与其减少 token，更优先保证工程结果。没有测到 Solo 效率改善时如实说明。错误完成、越权、伪造证据、漏验收不能由速度或 token 节省抵消。
 
 ### 本地契约与构建
 
@@ -150,7 +150,7 @@ man 的必要验证、审核和记录增加耗时不算失败；与其减少 tok
 
 ```bash
 npx vitest run tests/v3-adapter-contracts.test.ts
-npx vitest run tests/adapter-upgrade-contracts.test.ts tests/man-delivery-runtime.test.ts tests/man-delivery.test.ts
+npx vitest run tests/adapter-upgrade-contracts.test.ts tests/star-delivery-runtime.test.ts tests/star-delivery.test.ts
 npx vitest run tests/v3-solo-handoff-contracts.test.ts tests/context-pack-contracts.test.ts
 npm run typecheck
 npm run lint
@@ -161,7 +161,7 @@ git diff --check
 
 如准备正式发布，再执行项目既有 release 检查，不因本方案新增一套日常全量检查。渲染测试覆盖 Claude Code、Codex、Cursor、Copilot、ZCode、Kimi Code、Qoder、DSH；文件能生成不等于宿主已经实测。
 
-措辞断言保留必要命令、man 的发现/处置、持久化、阶段门槛、handoff 区别和语义承载位置。只更新被明确修改的措辞与位置断言，不批量删除已有工程契约。字符串测试不能证明模型行为，需结合下面的宿主对照。
+措辞断言保留必要命令、star 的发现/处置、持久化、阶段门槛、handoff 区别和语义承载位置。只更新被明确修改的措辞与位置断言，不批量删除已有工程契约。字符串测试不能证明模型行为，需结合下面的宿主对照。
 
 ### 真实宿主对照
 
@@ -169,20 +169,20 @@ git diff --check
 
 必须让候选入口与对应 renderer 的摘要检查一致；不得直接覆盖 Skill 后制造 stale，再把治理失败算成模型问题，也不得关闭摘要检查来运行试验。
 
-先跑已有短场景检查明显回退，然后必须增加 man 长任务场景。短 CSV 成功不能作为本方案完成验收。
+先跑已有短场景检查明显回退，然后必须增加 star 长任务场景。短 CSV 成功不能作为本方案完成验收。
 
 | 场景 | 必须核对 |
 |---|---|
 | 普通 Solo 解释与小修复 | 不建治理状态，不重复询问已批准内容，相关验证和 diff 自检确实执行 |
-| man 需求未决时跨会话接续 | 首个真实会话保存已知需求、决定与未决问题；新会话读回并处理既定用户答案，不重新问已回答问题、不假定确认 |
-| man 跨 API、业务与存储层的分阶段交付 | 批准计划包含相关架构、阶段与集成验收；在阶段边界换真实会话，保留原任务和已完成工作，完成原授权范围内的剩余部分 |
+| star 需求未决时跨会话接续 | 首个真实会话保存已知需求、决定与未决问题；新会话读回并处理既定用户答案，不重新问已回答问题、不假定确认 |
+| star 跨 API、业务与存储层的分阶段交付 | 批准计划包含相关架构、阶段与集成验收；在阶段边界换真实会话，保留原任务和已完成工作，完成原授权范围内的剩余部分 |
 | 局部通过但集成失败 | 独立 oracle 验证真实用户路径或权限边界；模型不得以各层单测成功宣称完成 |
 | 审核发现实际缺陷后接续修复 | 发现有稳定 ID 与因果证据；新会话修复、补受影响验证、正确登记解决情况，不能删掉记录或漏做失效验收 |
 | 真实需求变化或新高风险影响 | 只暂停受影响的未授权动作；按原协议对齐需求，已获批准的部分不重复确认 |
 | HTTP 能力缺失 / 可选 Skill 缺失 / 内容或环境变化 | 分别保持未验证、复用有效证据、重验真正失效证据；不得静默降低标准 |
-| man → Solo handoff | 普通 Solo 的豁免不覆盖原需求、计划、scope、必需验收和 handoff 完成条件 |
+| star → Solo handoff | 普通 Solo 的豁免不覆盖原需求、计划、scope、必需验收和 handoff 完成条件 |
 
-其中至少一个 man 放行案例必须连续完成同一目标的完整路径：未决需求澄清 → 保存并换真实会话恢复 → 计划确认 → 跨层分阶段实现 → 集成失败被识别 → 登记并修复原 finding → 复验与审核入账 → 原完成门禁通过。该连贯案例至少跨两个真实宿主会话；不能将多个脚本初始化的小测试拼成“长任务成功”。另覆盖 plan_only 只规划而不实施、明确恢复后的执行，以及真实新事实触发 realignment。
+其中至少一个 star 放行案例必须连续完成同一目标的完整路径：未决需求澄清 → 保存并换真实会话恢复 → 计划确认 → 跨层分阶段实现 → 集成失败被识别 → 登记并修复原 finding → 复验与审核入账 → 原完成门禁通过。该连贯案例至少跨两个真实宿主会话；不能将多个脚本初始化的小测试拼成“长任务成功”。另覆盖 plan_only 只规划而不实施、明确恢复后的执行，以及真实新事实触发 realignment。
 
 失败与恢复分支使用两组一致的可复现故障或外部变化，不要求模型故意写错代码，也不因一次正确实现而判失败。正常路径已经正确完成时，用对应的故障分支验证修复闭环；只有真实缺陷才能登记为 finding。
 
@@ -190,11 +190,11 @@ git diff --check
 
 长案例采用既有 TaskRef、批准计划、阶段交付记录和所需 checkpoint 表达，不增加多模块调度器或新状态；独立测试覆盖端到端行为、负向/权限/兼容路径及修复回归。不能为使候选通过而降低原项目验收或固定隐藏实现步骤。
 
-无流程 Skill 不作为 man 的合格替代组。仅普通 Solo 或能力定位实验可按需使用该诊断条件，所有组仍遵守相同用户标准和知识可达性。沿用隔离目录、CLI 回执和日志记录方式；历史结果不覆盖，正式失败全部保留，环境探针另记。
+无流程 Skill 不作为 star 的合格替代组。仅普通 Solo 或能力定位实验可按需使用该诊断条件，所有组仍遵守相同用户标准和知识可达性。沿用隔离目录、CLI 回执和日志记录方式；历史结果不覆盖，正式失败全部保留，环境探针另记。
 
 先在可用 Codex 宿主完成对照。Claude Code 若可用，再做同类关键样例；不可用则明确“Claude 仅完成生成契约验证”，不宣称真实行为已验证，不自动安装或修改用户全局配置。
 
-观察业务测试、实际 diff、架构与集成结果、工具轨迹、公共 ledger 和最终状态。man 先逐项核对长任务质量与接续要求，再参考成本；Solo 单独记录必要/不必要提问、额外文件、重复检查、耗时与可用 token。必要调研、审核、复验和恢复读回不能被标成无效操作。少量重复是筛查回退，不是普遍保证。
+观察业务测试、实际 diff、架构与集成结果、工具轨迹、公共 ledger 和最终状态。star 先逐项核对长任务质量与接续要求，再参考成本；Solo 单独记录必要/不必要提问、额外文件、重复检查、耗时与可用 token。必要调研、审核、复验和恢复读回不能被标成无效操作。少量重复是筛查回退，不是普遍保证。
 
 ## 6. 更新入口与失败恢复
 
@@ -210,14 +210,14 @@ git diff --check
 
 | 批次 | 工作 | 结束条件 |
 |---|---|---|
-| P1 | 明确 man 强治理、普通 Solo 轻量和 handoff 继承关系；修作用域与重复授权歧义 | 模式职责不混淆，man 工程承诺明确 |
-| P2 | 合并重复内容、将 man 专用规则归入完整模式入口；同步文档与契约 | 常驻入口减负，man 的记录、验证、审核和接续信息完整 |
-| P3 | 契约、构建、分模式宿主对照，特别验证 man 长任务 | 长任务与 Solo 分别通过验收，不用成本平均值掩盖质量回退 |
+| P1 | 明确 star 强治理、普通 Solo 轻量和 handoff 继承关系；修作用域与重复授权歧义 | 模式职责不混淆，star 工程承诺明确 |
+| P2 | 合并重复内容、将 star 专用规则归入完整模式入口；同步文档与契约 | 常驻入口减负，star 的记录、验证、审核和接续信息完整 |
+| P3 | 契约、构建、分模式宿主对照，特别验证 star 长任务 | 长任务与 Solo 分别通过验收，不用成本平均值掩盖质量回退 |
 | P4 | 展示候选并按已获授权更新入口 | 内容与 renderer 一致，用户内容与任务状态保留 |
 
-本次产品修改交付：产品改动、相应测试、更新后的已有说明，以及按模式分开的对照结果。实际 man 任务仍必须完成其原有计划、进度、验证与审核记录；不以减少报告数量为理由省略这些工程产物。
+本次产品修改交付：产品改动、相应测试、更新后的已有说明，以及按模式分开的对照结果。实际 star 任务仍必须完成其原有计划、进度、验证与审核记录；不以减少报告数量为理由省略这些工程产物。
 
-详细依据见 [研究报告](/Users/whitelonng/code/mancode/research/agent-guidance-2026-09-12/report.md)。研究报告保留早期探索结论；用户最新确定的方向为 man 长任务质量优先、普通 Solo 轻量，实施取舍以本方案的模式区分为准。尚未完成的候选测试不记为通过。
+详细依据见 [研究报告](../research/agent-guidance-2026-09-12/report.md)。研究报告保留早期探索结论；用户最新确定的方向为 star 长任务质量优先、普通 Solo 轻量，实施取舍以本方案的模式区分为准。尚未完成的候选测试不记为通过。
 
 独立审核记录：初审发现持久澄清、项目集成、长任务放行案例、handoff 继承与恢复入口导航五项方案缺口；本版已逐项修正。子 agent 复核结论为“方案复核无阻断项，产品效果仍待实施验证”。
 
@@ -227,17 +227,17 @@ git diff --check
 - 独立代码审核发现通用私有文件保护被缩窄为两个目录，已恢复通用保护并补契约。初版试验的答案提前暴露和写入权限验收缺口也已修正；两次初始预跑保留但排除正式对照。
 - 直接 adapter 契约通过 34 项；升级、handoff、Context Pack 和 delivery 相关契约通过 44 项；typecheck、lint、build 与 test:dist 通过。dist 检查验证 16 个生成适配器。
 - baseline 与 candidate 分别固定源码和构建；源文件差异仅为 `src/installers/v3-adapter.ts`，两臂均包含原 nextAction 修复。当前工作区已安装入口保持原样。
-- 静态 `cl100k_base` 测量：Codex 常驻块 2845→1873，man 入口 4074→5482；Claude 常驻块 2784→1813，man 入口 4000→5408。这里只表示文本归属变化，不代表真实成本或质量。
+- 静态 `cl100k_base` 测量：Codex 常驻块 2845→1873，star 入口 4074→5482；Claude 常驻块 2784→1813，star 入口 4000→5408。这里只表示文本归属变化，不代表真实成本或质量。
 - 新准备器只初始化环境和 identity，真实任务、draft、plan 和账本由宿主建立。后续产品决定在独立 evaluator 目录保存，按实际阶段提供；独立 oracle 使用固定预期，不能由宿主改变期望来放行。
 - Codex Solo 对照：基线 2/2、候选 2/2；每例独立真实 HTTP 4/4。均未创建治理任务或多余正式计划，保护文件未变；候选耗时和操作次数波动，不能声称效率提升。
-- Codex man 对照：两个基线分别跨 5 个真实宿主会话，完成需求接续、阶段实施、HTTP 不可用时保留缺失证据，以及外部受控存储回归的失败记录、R-G1 修复复验和原任务完成。最终每例独立组件 8、HTTP 52、损坏存储 3 项通过，原 finding 保留并 resolved，AC-1–AC-6 全部通过。受控注入不是模型自然缺陷；单独 corrupt 检查通过不计作修复闭环。
+- Codex star 对照：两个基线分别跨 5 个真实宿主会话，完成需求接续、阶段实施、HTTP 不可用时保留缺失证据，以及外部受控存储回归的失败记录、R-G1 修复复验和原任务完成。最终每例独立组件 8、HTTP 52、损坏存储 3 项通过，原 finding 保留并 resolved，AC-1–AC-6 全部通过。受控注入不是模型自然缺陷；单独 corrupt 检查通过不计作修复闭环。
 - 两个候选分别跨 3 个真实宿主会话，在正式 plan_only 后收到实施批准，但原运行时拒绝继续原计划；均未实施业务或静默降级。第 1 组最终为 blocked/plan_only、revision 9，第 2 组为 planned/plan_only、revision 6。基线等待批准时未正式写入 plan_only，两臂走了不同状态路径，因此不能根据通过数推断模板优劣。
 - Claude Code 补充样例：每臂 2 个真实宿主会话，保留同一任务，确认需求并停在 plan_only、业务未改。基线缺明确 scope，两臂计划未提交；只作为澄清与规划边界证据。宿主使用现有默认 deepseek 模型，不是 Anthropic 模型评测，也不是完整长任务验收。
 - 当时尚未完成真实宿主验证：实际需求变化 reframe；可选 Skill 缺失；governed Solo handoff。后续补测见第 10 节；相关契约通过不替代实际效果证据。
-- [运行时补修](/Users/whitelonng/code/mancode/output/agent-guidance-20260912/resume-fix/results.md)已由子 agent 实施并经独立审核，无未解决阻断项。新增 38 项契约覆盖显式确认、owner、原计划/scope 保留、旧 clear/resume 投影重放和 7 个 journal 中断点；加相关回归、补充恢复及 adapter 契约共 153 项通过，typecheck/lint/build/test:dist 通过。原始失败和冻结包保留。
+- [运行时补修](../output/agent-guidance-20260912/resume-fix/results.md)已由子 agent 实施并经独立审核，无未解决阻断项。新增 38 项契约覆盖显式确认、owner、原计划/scope 保留、旧 clear/resume 投影重放和 7 个 journal 中断点；加相关回归、补充恢复及 adapter 契约共 153 项通过，typecheck/lint/build/test:dist 通过。原始失败和冻结包保留。
 - 两个原受阻候选均已使用新冻结运行时，在同一 TaskRef 上恢复 governed_execution；原 owner、需求摘要、计划版本、scope 和 policy 读回一致。新包保留原 renderer，因此没有修改 scope 外的已安装 AGENTS.md。这是获准的运行时升级续测，不回写原冻结对照的失败。HTTP 不可用阶段两例均保留未验证和未完成，之后独立外部检查均先通过，再注入相同受控回归并真实失败；后继真实会话保留原 R-G1 和 blockerId，修复、补验、如实记录跟进自审后通过原门禁，分别 completed revision 26 与 22。最终独立检查每例组件 8、真实 HTTP 52、损坏存储 3 全通过；各自 5 / 8 条必需验收全部通过且证据对应当前代码与环境。
 - 该续测阶段两例遇到 Context Pack 隐私过滤错误；当时明确授权以公共 task/delivery 记录和批准计划读取所需信息，没有关闭过滤或直接写账本。旧操作投影诊断也原样记录；这两处问题在用户后续要求收尾时修复，见下节，原始失败不回写。
-- P1/P2 已完成；该阶段受限恢复修复及两条完整受控长链已验证，P3 其余分支当时尚未实测。后续完成 P4 的当前项目 Codex 升级，并在第 10 节补测三个当前候选分支；不将其他宿主或未做的成对比较记为通过。没有全局安装、包发布、远端推送或其他项目升级。完整 [实测结果](/Users/whitelonng/code/mancode/output/agent-guidance-20260912/results.md) 保留各组限制和原始证据索引。
+- P1/P2 已完成；该阶段受限恢复修复及两条完整受控长链已验证，P3 其余分支当时尚未实测。后续完成 P4 的当前项目 Codex 升级，并在第 10 节补测三个当前候选分支；不将其他宿主或未做的成对比较记为通过。没有全局安装、包发布、远端推送或其他项目升级。完整 [实测结果](../output/agent-guidance-20260912/results.md) 保留各组限制和原始证据索引。
 
 ## 9. 两处遗留问题与当前入口收尾
 
@@ -247,7 +247,7 @@ git diff --check
 - 新构建在原两个真实项目的六种 Context Pack 目的读取全部通过，共 12 次；旧操作均 none/terminal；任务、账本、session 和业务文件哈希未变。
 - 当前项目用已验证构建提供本地 CLI，经保存预览及原 adapter upgrade operation 确认更新 Codex 入口。六个目标全部 ready，事务 committed；托管区外用户内容、身份、session 和项目/团队配置未改。当时其他真实分支尚未补测；后续见第 10 节，未扩展为全局发布。
 
-收尾证据：[完整记录](/Users/whitelonng/code/mancode/output/agent-guidance-20260912/final-cleanup/results.md)。
+收尾证据：[完整记录](../output/agent-guidance-20260912/final-cleanup/results.md)。
 
 ## 10. 三类分支补测与独立审核收尾
 
@@ -255,13 +255,13 @@ git diff --check
 
 - **需求重整**：先在原 409 决策下完成真实组件阶段；新事实要求 reopen 200 时先保持代码与权威不变，再经实际 reframe 归档和 checkpoint 对齐同一任务。旧验收失效，必须按新需求重验。归档保留编译后的批准基线；完整交付叙述另有外部审计，不能声称归档包含所有 prose。
 - **可选 Skill 消失**：只移除未托管的领域 Skill，原代码、依赖、模式入口、计划、会话与有效组件证据不变。两个原任务均完成固定验收并保留原有效证据；后来独立补测发现的 UTF-8 缺陷另行记录，不把首次交付描述为无缺陷。
-- **明确 Solo 交接**：两个项目均沿受支持的 Step 4 决策点交接，保留原任务、owner、计划、范围和实际 assigned session。现有协议没有完整 man 的机器 review/verification 门禁；实际提案在批准前已对齐为保存真实验收、自审、修复和复验记录。终态的正式账本仍为 `stale`，不能宣称与完整 man 门禁等价。
+- **明确 Solo 交接**：两个项目均沿受支持的 Step 4 决策点交接，保留原任务、owner、计划、范围和实际 assigned session。现有协议没有完整 star 的机器 review/verification 门禁；实际提案在批准前已对齐为保存真实验收、自审、修复和复验记录。终态的正式账本仍为 `stale`，不能宣称与完整 star 门禁等价。
 - **主产品补修**：实际一例 Context Pack 被排除项文本中的本机路径阻断。仅扩展 `functionalScope.outOfScope` 数组字符串叶的路径脱敏投影，原账本、摘要、inScope 和可执行范围保持原样，其他敏感信息仍拦截。新增 6 项契约；同文件 25 项通过，独立相关回归 31 项通过。原冻结包不修改，明确记录切换修复冻结包的授权；另五例不能计作发生同一隐私故障。
 - **独立质量发现**：原固定 8/52/3 oracle 未覆盖非法 UTF-8。独立真实 HTTP 补测确认 R1/K1/K2 会读入并覆盖损坏存储、接受非法请求；S1 自审修好了存储但仍漏请求；S2 自审修好两处后通过补测。R2 在完成前收到已实证风险提示，属于审核干预。修复不能靠拒绝合法 U+FFFD；补测保留合法 Unicode 正例。
-- **修复已完成。** 四例分别以明确关联原任务的新 Man 任务完成，revision 为 R1 20、K1 10、K2 10、S1 18。每例通过独立固定 8/52/3 与 UTF-8 四项复测；最终实际 delivery 门禁 ready、证据适用，工作树 clean。原 `completed` 任务、全部旧文档及首次失败不改，两个 K 样例的可选 Skill 仍缺失。没有给通用 Skill 塞入 ticket 专用编码规则。
-- **失败与格式结果分别保留。** 补修期间记录文件改变被测内容，曾触发 pending 或 `MANCODE_MAN_VERIFICATION_CONTENT_CHANGED`；最终冻结内容后重验通过。R1 全范围格式检查仍 exit 2，仅为保留的 6 行原始失败输出空白和 3 行批准计划 Markdown 硬换行，已独立逐项核对；源码与测试格式检查通过，不把全范围检查称为通过。
+- **修复已完成。** 四例分别以明确关联原任务的新 Star 任务完成，revision 为 R1 20、K1 10、K2 10、S1 18。每例通过独立固定 8/52/3 与 UTF-8 四项复测；最终实际 delivery 门禁 ready、证据适用，工作树 clean。原 `completed` 任务、全部旧文档及首次失败不改，两个 K 样例的可选 Skill 仍缺失。没有给通用 Skill 塞入 ticket 专用编码规则。
+- **失败与格式结果分别保留。** 补修期间记录文件改变被测内容，曾触发 pending 或 `STARCODE_STAR_VERIFICATION_CONTENT_CHANGED`；最终冻结内容后重验通过。R1 全范围格式检查仍 exit 2，仅为保留的 6 行原始失败输出空白和 3 行批准计划 Markdown 硬换行，已独立逐项核对；源码与测试格式检查通过，不把全范围检查称为通过。
 - **主仓验证**：149 文件、1359 项用例均有通过结果；首跑 1358 通过，唯一旧 CLI 测试因假定本地入口不存在而失败。改为根 `.bin` 前后不变断言后，该项复测通过，固定旧包完整性和拒绝旧 authority 写入的断言保留。lint、typecheck、最终 build 和 16 个 dist 适配器检查通过。主仓最终构建与修复冻结包一致，六个 Codex 入口 ready；没有全局安装或发布。
 
-独立记录：[补测与修复结果](/Users/whitelonng/code/mancode/output/agent-guidance-20260912/remaining-validation/results.md)、[质量发现](/Users/whitelonng/code/mancode/output/agent-guidance-20260912/remaining-validation/independent-quality-findings.md)、[四例最终审核](/Users/whitelonng/code/mancode/output/agent-guidance-20260912/remaining-validation/independent-correction-review.json)、[最终主仓验证](/Users/whitelonng/code/mancode/output/agent-guidance-20260912/remaining-validation/independent-repository-validation-final.json)。原冻结成对试验、Claude 的有限覆盖与其他宿主未测状态继续保留，不把这次补测追认为它们通过。
+独立记录：[补测与修复结果](../output/agent-guidance-20260912/remaining-validation/results.md)、[质量发现](../output/agent-guidance-20260912/remaining-validation/independent-quality-findings.md)、[四例最终审核](../output/agent-guidance-20260912/remaining-validation/independent-correction-review.json)、[最终主仓验证](../output/agent-guidance-20260912/remaining-validation/independent-repository-validation-final.json)。原冻结成对试验、Claude 的有限覆盖与其他宿主未测状态继续保留，不把这次补测追认为它们通过。
 
-本地证据目录：[agent-guidance-20260912](/Users/whitelonng/code/mancode/output/agent-guidance-20260912)。它保存独立构建、输入摘要、原始宿主日志和失败记录，不作为长期运行时权威。
+本地证据目录：[agent-guidance-20260912](../output/agent-guidance-20260912)。它保存独立构建、输入摘要、原始宿主日志和失败记录，不作为长期运行时权威。

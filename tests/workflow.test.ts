@@ -16,12 +16,17 @@ describe('workflow helpers', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-workflow-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-workflow-'));
   });
 
   afterEach(async () => {
     vi.useRealTimers();
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   describe('generateTaskId', () => {
@@ -50,11 +55,11 @@ describe('workflow helpers', () => {
 
   describe('createWorkflow', () => {
     it('creates directory and metadata.json with initial state', async () => {
-      const meta = await createWorkflow(dir, 'add oauth', 'man');
+      const meta = await createWorkflow(dir, 'add oauth', 'star');
 
       expect(meta.taskId).toBeTruthy();
       expect(meta.task).toBe('add oauth');
-      expect(meta.mode).toBe('man');
+      expect(meta.mode).toBe('star');
       expect(meta.planVersion).toBe(1);
       expect(meta.currentStep).toBe(1);
       expect(meta.skippedSteps).toEqual([]);
@@ -62,7 +67,7 @@ describe('workflow helpers', () => {
 
       const metaPath = path.join(
         dir,
-        '.mancode',
+        '.starcode',
         'workflows',
         meta.taskId,
         'metadata.json',
@@ -76,8 +81,8 @@ describe('workflow helpers', () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date('2026-06-28T14:30:00.000Z'));
 
-      const first = await createWorkflow(dir, 'same task', 'man');
-      const second = await createWorkflow(dir, 'same task', 'man');
+      const first = await createWorkflow(dir, 'same task', 'star');
+      const second = await createWorkflow(dir, 'same task', 'star');
 
       expect(first.taskId).toMatch(/-same-task$/);
       expect(second.taskId).toBe(`${first.taskId}-2`);
@@ -88,14 +93,14 @@ describe('workflow helpers', () => {
 
   describe('readWorkflow', () => {
     it('rejects task ids that could escape the workflow directory', async () => {
-      const outsideDir = path.join(dir, '.mancode', 'outside');
+      const outsideDir = path.join(dir, '.starcode', 'outside');
       await mkdir(outsideDir, { recursive: true });
       await writeFile(
         path.join(outsideDir, 'metadata.json'),
         JSON.stringify(
           {
             task: 'outside',
-            mode: 'man',
+            mode: 'star',
             currentStep: 1,
             skippedSteps: [],
             startedAt: '2026-01-01T00:00:00.000Z',
@@ -117,22 +122,22 @@ describe('workflow helpers', () => {
     });
 
     it('returns metadata when workflow exists', async () => {
-      const created = await createWorkflow(dir, 'fix bug', 'man');
+      const created = await createWorkflow(dir, 'fix bug', 'star');
       const result = await readWorkflow(dir, created.taskId);
       expect(result?.taskId).toBe(created.taskId);
       expect(result?.task).toBe('fix bug');
-      expect(result?.mode).toBe('man');
+      expect(result?.mode).toBe('star');
     });
 
-    it('supports manteam workflow metadata', async () => {
-      const created = await createWorkflow(dir, 'coordinate login', 'manteam');
+    it('supports starteam workflow metadata', async () => {
+      const created = await createWorkflow(dir, 'coordinate login', 'starteam');
       const result = await readWorkflow(dir, created.taskId);
-      expect(result?.mode).toBe('manteam');
+      expect(result?.mode).toBe('starteam');
       expect(result?.planVersion).toBe(1);
     });
 
-    it('creates mamba children only for man workflows', async () => {
-      const parent = await createWorkflow(dir, 'implement login', 'man');
+    it('creates mamba children only for star workflows', async () => {
+      const parent = await createWorkflow(dir, 'implement login', 'star');
       await updateWorkflow(dir, parent.taskId, { currentStep: 6 });
       const child = await createWorkflow(dir, 'diagnose login', 'mamba', {
         parentTaskId: parent.taskId,
@@ -140,14 +145,14 @@ describe('workflow helpers', () => {
 
       expect(child.parentTaskId).toBe(parent.taskId);
       await expect(
-        createWorkflow(dir, 'invalid child', 'man', {
+        createWorkflow(dir, 'invalid child', 'star', {
           parentTaskId: parent.taskId,
         }),
-      ).rejects.toThrow(/only manba/);
+      ).rejects.toThrow(/only starba/);
     });
 
     it('rejects a mamba child unless its parent is active at step 6', async () => {
-      const parent = await createWorkflow(dir, 'implement login', 'man');
+      const parent = await createWorkflow(dir, 'implement login', 'star');
 
       await expect(
         createWorkflow(dir, 'too early', 'mamba', {
@@ -171,7 +176,7 @@ describe('workflow helpers', () => {
       // 模拟一个坏的 metadata
       const workflowDir = path.join(
         dir,
-        '.mancode',
+        '.starcode',
         'workflows',
         'broken-task',
       );
@@ -189,7 +194,7 @@ describe('workflow helpers', () => {
       const created = await createWorkflow(dir, 'invalid shape', 'mamba');
       const metadataPath = path.join(
         dir,
-        '.mancode',
+        '.starcode',
         'workflows',
         created.taskId,
         'metadata.json',
@@ -206,13 +211,13 @@ describe('workflow helpers', () => {
 
   describe('updateWorkflow', () => {
     it('rejects invalid task ids before reading or writing metadata', async () => {
-      const outsideDir = path.join(dir, '.mancode', 'outside');
+      const outsideDir = path.join(dir, '.starcode', 'outside');
       await mkdir(outsideDir, { recursive: true });
       const metadataPath = path.join(outsideDir, 'metadata.json');
       const metadata = JSON.stringify(
         {
           task: 'outside',
-          mode: 'man',
+          mode: 'star',
           currentStep: 1,
           skippedSteps: [],
           startedAt: '2026-01-01T00:00:00.000Z',
@@ -231,7 +236,7 @@ describe('workflow helpers', () => {
     });
 
     it('merges patch and refreshes updatedAt', async () => {
-      const created = await createWorkflow(dir, 'task a', 'man');
+      const created = await createWorkflow(dir, 'task a', 'star');
       const originalUpdatedAt = created.updatedAt;
 
       // 等待一毫秒保证 timestamp 不同
@@ -294,7 +299,7 @@ describe('workflow helpers', () => {
     });
 
     it('does not finish a parent with an active mamba child', async () => {
-      const parent = await createWorkflow(dir, 'implement login', 'man');
+      const parent = await createWorkflow(dir, 'implement login', 'star');
       await updateWorkflow(dir, parent.taskId, { currentStep: 6 });
       await createWorkflow(dir, 'diagnose login', 'mamba', {
         parentTaskId: parent.taskId,
@@ -305,18 +310,18 @@ describe('workflow helpers', () => {
           currentStep: 9,
           status: 'completed',
         }),
-      ).rejects.toThrow(/active manba child/);
+      ).rejects.toThrow(/active starba child/);
     });
 
     it('rejects lifecycle states before their required workflow step', async () => {
-      const man = await createWorkflow(dir, 'early finish', 'man');
+      const star = await createWorkflow(dir, 'early finish', 'star');
       const mamba = await createWorkflow(dir, 'early diagnosis', 'mamba');
 
       await expect(
-        updateWorkflow(dir, man.taskId, { status: 'planned' }),
+        updateWorkflow(dir, star.taskId, { status: 'planned' }),
       ).rejects.toThrow(/step 4/);
       await expect(
-        updateWorkflow(dir, man.taskId, {
+        updateWorkflow(dir, star.taskId, {
           status: 'completed',
           currentStep: 8,
         }),
@@ -331,20 +336,20 @@ describe('workflow helpers', () => {
     });
 
     it('rejects malformed skipped steps and non-sequential plan versions', async () => {
-      const man = await createWorkflow(dir, 'validate metadata patch', 'man');
+      const star = await createWorkflow(dir, 'validate metadata patch', 'star');
 
       await expect(
-        updateWorkflow(dir, man.taskId, {
+        updateWorkflow(dir, star.taskId, {
           skippedSteps: [1] as unknown as string[],
         }),
       ).rejects.toThrow(/skipped steps/);
       await expect(
-        updateWorkflow(dir, man.taskId, { planVersion: 3 }),
+        updateWorkflow(dir, star.taskId, { planVersion: 3 }),
       ).rejects.toThrow(/increase exactly once/);
     });
 
     it('propagates a blocked child to its parent and removes Active Plans', async () => {
-      const parent = await createWorkflow(dir, 'implement login', 'man');
+      const parent = await createWorkflow(dir, 'implement login', 'star');
       await updateWorkflow(dir, parent.taskId, { currentStep: 6 });
       const child = await createWorkflow(dir, 'diagnose login', 'mamba', {
         parentTaskId: parent.taskId,
@@ -360,14 +365,14 @@ describe('workflow helpers', () => {
         blockingReason: expect.stringContaining(child.taskId),
       });
       const spec = await readFile(
-        path.join(dir, '.mancode', 'memory', 'spec.md'),
+        path.join(dir, '.starcode', 'memory', 'spec.md'),
         'utf-8',
       );
       expect(spec).not.toContain(parent.taskId);
     });
 
     it('allows an explicitly resolved child to resume its blocked parent', async () => {
-      const parent = await createWorkflow(dir, 'implement recovery', 'man');
+      const parent = await createWorkflow(dir, 'implement recovery', 'star');
       await updateWorkflow(dir, parent.taskId, { currentStep: 6 });
       const child = await createWorkflow(dir, 'diagnose recovery', 'mamba', {
         parentTaskId: parent.taskId,
@@ -395,7 +400,7 @@ describe('workflow helpers', () => {
     });
 
     it('propagates a manual-test-required child outcome to its parent', async () => {
-      const parent = await createWorkflow(dir, 'implement checkout', 'man');
+      const parent = await createWorkflow(dir, 'implement checkout', 'star');
       await updateWorkflow(dir, parent.taskId, { currentStep: 6 });
       const child = await createWorkflow(dir, 'verify checkout', 'mamba', {
         parentTaskId: parent.taskId,
@@ -430,9 +435,9 @@ describe('workflow helpers', () => {
       // 创建 3 个 workflow，时间从早到晚
       const a = await createWorkflow(dir, 'task a', 'mamba');
       await new Promise((resolve) => setTimeout(resolve, 10));
-      const b = await createWorkflow(dir, 'task b', 'man');
+      const b = await createWorkflow(dir, 'task b', 'star');
       await new Promise((resolve) => setTimeout(resolve, 10));
-      const c = await createWorkflow(dir, 'task c', 'man');
+      const c = await createWorkflow(dir, 'task c', 'star');
 
       const result = await listWorkflows(dir);
       expect(result).toHaveLength(3);
@@ -444,7 +449,7 @@ describe('workflow helpers', () => {
 
   describe('deleteWorkflow', () => {
     it('rejects invalid task ids instead of deleting outside directories', async () => {
-      const outsideDir = path.join(dir, '.mancode', 'outside');
+      const outsideDir = path.join(dir, '.starcode', 'outside');
       await mkdir(outsideDir, { recursive: true });
       await writeFile(path.join(outsideDir, 'metadata.json'), '{}', 'utf-8');
 

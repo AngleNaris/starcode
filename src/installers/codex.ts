@@ -1,9 +1,9 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { installMancodeCore, readTextIfExists } from './common.js';
+import { installStarcodeCore, readTextIfExists } from './common.js';
 import {
-  DEFAULT_MANCODE_END_MARKER,
-  DEFAULT_MANCODE_START_MARKER,
+  DEFAULT_STARCODE_END_MARKER,
+  DEFAULT_STARCODE_START_MARKER,
   replaceManagedBlock,
 } from './managed-block.js';
 import { installCodexSkills } from './mode-skills.js';
@@ -14,7 +14,7 @@ export async function installCodex(
   projectRoot: string,
   options: InstallAdapterOptions,
 ): Promise<void> {
-  await installMancodeCore(projectRoot);
+  await installStarcodeCore(projectRoot);
 
   const agentsPath = path.join(projectRoot, 'AGENTS.md');
   const existing = await readTextIfExists(agentsPath);
@@ -34,13 +34,13 @@ export async function installCodex(
   });
 
   const block = [
-    DEFAULT_MANCODE_START_MARKER,
-    '<!-- Managed by mancode. Do not edit this block manually. -->',
+    DEFAULT_STARCODE_START_MARKER,
+    '<!-- Managed by starcode. Do not edit this block manually. -->',
     '',
-    '# mancode Configuration',
+    '# starcode Configuration',
     '',
     sharedContent.trim(),
-    DEFAULT_MANCODE_END_MARKER,
+    DEFAULT_STARCODE_END_MARKER,
   ].join('\n');
 
   await writeFile(agentsPath, replaceManagedBlock(existing, block), 'utf-8');

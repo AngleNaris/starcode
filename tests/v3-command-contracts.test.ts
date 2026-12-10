@@ -49,7 +49,7 @@ describe('V3 CLI command contracts', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-command-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-command-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await initializeV3Project({
@@ -62,7 +62,12 @@ describe('V3 CLI command contracts', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('offers anonymous bounded project indexes without creating an actor or session', async () => {
@@ -85,7 +90,7 @@ describe('V3 CLI command contracts', () => {
   });
 
   it('keeps anonymous index, search and read behind the existing reader compatibility gate', async () => {
-    const manifestPath = path.join(root, '.mancode/schema.json');
+    const manifestPath = path.join(root, '.starcode/schema.json');
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
     await writeFile(
       manifestPath,
@@ -116,7 +121,7 @@ describe('V3 CLI command contracts', () => {
         ).toBe(3);
         expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
           status: 'unavailable',
-          code: 'MANCODE_READER_VERSION_TOO_OLD',
+          code: 'STARCODE_READER_VERSION_TOO_OLD',
         });
       }
       await writeFile(
@@ -136,23 +141,23 @@ describe('V3 CLI command contracts', () => {
       code: 'EACCES',
     });
     const corrupt = new Error(
-      'MANCODE_CONTEXT_ENTITY_CORRUPT: secret/path.json',
+      'STARCODE_CONTEXT_ENTITY_CORRUPT: secret/path.json',
     );
     const missing = new Error(
-      'MANCODE_CONTEXT_ENTITY_UNAVAILABLE: secret/path.json',
+      'STARCODE_CONTEXT_ENTITY_UNAVAILABLE: secret/path.json',
     );
     expect(contextIndexErrorCode(permission, true)).toBe(
-      'MANCODE_CONTEXT_PERMISSION_DENIED',
+      'STARCODE_CONTEXT_PERMISSION_DENIED',
     );
     expect(contextIndexErrorCode(corrupt, true)).toBe(
-      'MANCODE_CONTEXT_CORRUPT',
+      'STARCODE_CONTEXT_CORRUPT',
     );
     expect(contextIndexErrorCode(missing, true)).toBe(
-      'MANCODE_CONTEXT_NOT_FOUND',
+      'STARCODE_CONTEXT_NOT_FOUND',
     );
     for (const error of [permission, corrupt, missing])
       expect(contextIndexErrorCode(error, false)).toBe(
-        'MANCODE_CONTEXT_INDEX_UNAVAILABLE',
+        'STARCODE_CONTEXT_INDEX_UNAVAILABLE',
       );
   });
 
@@ -164,7 +169,7 @@ describe('V3 CLI command contracts', () => {
         await contextSessionNew(root, { client: 'fixture', json: true }),
       ).toBe(3);
       expect(logs.mock.calls.flat().join(' ')).toContain(
-        'MANCODE_LOCAL_ACTOR_REQUIRED',
+        'STARCODE_LOCAL_ACTOR_REQUIRED',
       );
 
       expect(
@@ -178,9 +183,9 @@ describe('V3 CLI command contracts', () => {
       ).toBe(0);
       const payload = JSON.parse(String(logs.mock.calls.at(-1)?.[0])) as {
         session: { sessionId: string };
-        environment: { MANCODE_SESSION_ID: string };
+        environment: { STARCODE_SESSION_ID: string };
       };
-      expect(payload.environment.MANCODE_SESSION_ID).toBe(
+      expect(payload.environment.STARCODE_SESSION_ID).toBe(
         payload.session.sessionId,
       );
       expect(await readSession(root, payload.session.sessionId)).toMatchObject({
@@ -213,7 +218,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(3);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_SESSION_NOT_FOUND' },
+        error: { code: 'STARCODE_SESSION_NOT_FOUND' },
       });
 
       expect(
@@ -223,7 +228,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(2);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_SESSION_INVALID' },
+        error: { code: 'STARCODE_SESSION_INVALID' },
       });
     } finally {
       errors.mockRestore();
@@ -234,9 +239,9 @@ describe('V3 CLI command contracts', () => {
   it('requires an operator-attested child-command result instead of inferring propagation', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.stubEnv('MANCODE_SPIKE_HOST_SESSION_KEY', 'codex-window-a-private-key');
+    vi.stubEnv('STARCODE_SPIKE_HOST_SESSION_KEY', 'codex-window-a-private-key');
     vi.stubEnv(
-      'MANCODE_SPIKE_SECOND_WINDOW_HOST_SESSION_KEY',
+      'STARCODE_SPIKE_SECOND_WINDOW_HOST_SESSION_KEY',
       'codex-window-b-private-key',
     );
     try {
@@ -252,7 +257,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(3);
       expect(logs.mock.calls.flat().join(' ')).toContain(
-        'MANCODE_PLATFORM_SPIKE_COMMAND_PROPAGATION_REQUIRED',
+        'STARCODE_PLATFORM_SPIKE_COMMAND_PROPAGATION_REQUIRED',
       );
     } finally {
       vi.unstubAllEnvs();
@@ -264,9 +269,9 @@ describe('V3 CLI command contracts', () => {
   it('records host-session evidence without persisting host keys and only then resolves a host session', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.stubEnv('MANCODE_SPIKE_HOST_SESSION_KEY', 'codex-window-a-private-key');
+    vi.stubEnv('STARCODE_SPIKE_HOST_SESSION_KEY', 'codex-window-a-private-key');
     vi.stubEnv(
-      'MANCODE_SPIKE_SECOND_WINDOW_HOST_SESSION_KEY',
+      'STARCODE_SPIKE_SECOND_WINDOW_HOST_SESSION_KEY',
       'codex-window-b-private-key',
     );
     try {
@@ -288,7 +293,7 @@ describe('V3 CLI command contracts', () => {
       const persisted = await readFile(
         path.join(
           root,
-          '.mancode',
+          '.starcode',
           'local',
           'evidence',
           'platform-session',
@@ -299,7 +304,7 @@ describe('V3 CLI command contracts', () => {
       expect(persisted).not.toContain('private-key');
 
       await teamIdentityCreate(root, { name: 'Fixture User', json: true });
-      vi.stubEnv('MANCODE_HOST_SESSION_KEY', 'codex-window-a-private-key');
+      vi.stubEnv('STARCODE_HOST_SESSION_KEY', 'codex-window-a-private-key');
       const session = await resolveV3CommandSession(
         await readV3CommandProject(root),
         { client: 'codex' },
@@ -329,8 +334,8 @@ describe('V3 CLI command contracts', () => {
       const second = JSON.parse(String(logs.mock.calls.at(-1)?.[0])) as {
         session: { sessionId: string };
       };
-      vi.stubEnv('MANCODE_SPIKE_SESSION_ID', first.session.sessionId);
-      vi.stubEnv('MANCODE_SPIKE_SECOND_SESSION_ID', second.session.sessionId);
+      vi.stubEnv('STARCODE_SPIKE_SESSION_ID', first.session.sessionId);
+      vi.stubEnv('STARCODE_SPIKE_SECOND_SESSION_ID', second.session.sessionId);
 
       expect(
         await contextSessionSpike(root, {
@@ -362,8 +367,8 @@ describe('V3 CLI command contracts', () => {
     const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await teamIdentityCreate(root, { name: 'Fixture User', json: true });
-      vi.stubEnv('MANCODE_SPIKE_SESSION_ID', id(40));
-      vi.stubEnv('MANCODE_SPIKE_SECOND_SESSION_ID', id(41));
+      vi.stubEnv('STARCODE_SPIKE_SESSION_ID', id(40));
+      vi.stubEnv('STARCODE_SPIKE_SECOND_SESSION_ID', id(41));
       expect(
         await contextSessionSpike(root, {
           platform: 'codex',
@@ -377,7 +382,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(3);
       expect(logs.mock.calls.flat().join(' ')).toContain(
-        'MANCODE_PLATFORM_SPIKE_SESSION_NOT_FOUND',
+        'STARCODE_PLATFORM_SPIKE_SESSION_NOT_FOUND',
       );
 
       await contextSessionNew(root, { client: 'cursor', json: true });
@@ -388,8 +393,8 @@ describe('V3 CLI command contracts', () => {
       const second = JSON.parse(String(logs.mock.calls.at(-1)?.[0])) as {
         session: { sessionId: string };
       };
-      vi.stubEnv('MANCODE_SPIKE_SESSION_ID', first.session.sessionId);
-      vi.stubEnv('MANCODE_SPIKE_SECOND_SESSION_ID', second.session.sessionId);
+      vi.stubEnv('STARCODE_SPIKE_SESSION_ID', first.session.sessionId);
+      vi.stubEnv('STARCODE_SPIKE_SECOND_SESSION_ID', second.session.sessionId);
       expect(
         await contextSessionSpike(root, {
           platform: 'codex',
@@ -403,7 +408,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(3);
       expect(logs.mock.calls.flat().join(' ')).toContain(
-        'MANCODE_PLATFORM_SPIKE_SESSION_CLIENT_MISMATCH',
+        'STARCODE_PLATFORM_SPIKE_SESSION_CLIENT_MISMATCH',
       );
     } finally {
       vi.unstubAllEnvs();
@@ -446,7 +451,7 @@ describe('V3 CLI command contracts', () => {
           session: { sessionId: string };
         }
       ).session.sessionId;
-      await workflow(root, 'create', ['man', 'Discover this V3 task.'], {
+      await workflow(root, 'create', ['star', 'Discover this V3 task.'], {
         session: sessionId,
         client: 'fixture',
         json: true,
@@ -461,7 +466,7 @@ describe('V3 CLI command contracts', () => {
         workflows: [
           {
             taskRef: created.taskRef,
-            workflowMode: 'man',
+            workflowMode: 'star',
             status: 'in_progress',
           },
         ],
@@ -478,7 +483,7 @@ describe('V3 CLI command contracts', () => {
 
       expect(await workflow(root, 'clean', [], { json: true })).toBe(2);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_V3_WORKFLOW_CLEAN_UNSUPPORTED' },
+        error: { code: 'STARCODE_V3_WORKFLOW_CLEAN_UNSUPPORTED' },
       });
       await expect(
         new V3ContextStore(root).readTaskSnapshot(created.taskRef as TaskRef),
@@ -506,7 +511,7 @@ describe('V3 CLI command contracts', () => {
         await teamConflicts(root, { task: `local:${id(11)}`, json: true }),
       ).toBe(3);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_CLAIM_REQUIRES_SHARED_TASK' },
+        error: { code: 'STARCODE_CLAIM_REQUIRES_SHARED_TASK' },
       });
     } finally {
       logs.mockRestore();
@@ -522,7 +527,7 @@ describe('V3 CLI command contracts', () => {
         await contextReconcileTaskHead(root, undefined, { json: true }),
       ).toBe(2);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_TASK_REQUIRED' },
+        error: { code: 'STARCODE_TASK_REQUIRED' },
       });
 
       expect(
@@ -533,7 +538,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(2);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_EXPECTED_REVISION_REQUIRED' },
+        error: { code: 'STARCODE_EXPECTED_REVISION_REQUIRED' },
       });
 
       expect(
@@ -543,7 +548,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(2);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_GIT_SOURCE_CONFIRMATION_REQUIRED' },
+        error: { code: 'STARCODE_GIT_SOURCE_CONFIRMATION_REQUIRED' },
       });
     } finally {
       logs.mockRestore();
@@ -565,7 +570,7 @@ describe('V3 CLI command contracts', () => {
       await workflow(
         root,
         'create',
-        ['man', 'Inspect V3 operation recovery.'],
+        ['star', 'Inspect V3 operation recovery.'],
         {
           session: sessionId,
           client: 'fixture',
@@ -604,7 +609,7 @@ describe('V3 CLI command contracts', () => {
       ).toBe(3);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
         error: {
-          code: 'MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED',
+          code: 'STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED',
         },
       });
       expect(
@@ -616,7 +621,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(2);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_REPLACEMENT_CHECKPOINT_ID_INVALID' },
+        error: { code: 'STARCODE_REPLACEMENT_CHECKPOINT_ID_INVALID' },
       });
       expect(await contextDoctor(root, { json: true })).toBe(0);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
@@ -641,11 +646,16 @@ describe('V3 CLI command contracts', () => {
       ).session.sessionId;
 
       expect(
-        await workflow(root, 'create', ['man', 'Create from the V3 command.'], {
-          session: sessionId,
-          client: 'fixture',
-          json: true,
-        }),
+        await workflow(
+          root,
+          'create',
+          ['star', 'Create from the V3 command.'],
+          {
+            session: sessionId,
+            client: 'fixture',
+            json: true,
+          },
+        ),
       ).toBe(0);
       const createPayload = JSON.parse(String(logs.mock.calls.at(-1)?.[0])) as {
         taskRef: { namespace: string; taskId: string };
@@ -665,7 +675,7 @@ describe('V3 CLI command contracts', () => {
       );
       expect(requirements).toBeDefined();
       expect(indexed.task).toMatchObject({
-        workflowMode: 'man',
+        workflowMode: 'star',
         policyVersions: { planning: expect.any(Number) },
       });
       expect(
@@ -713,7 +723,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(3);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0])).code).toBe(
-        'MANCODE_CONTEXT_BATCH_TASK_MISMATCH',
+        'STARCODE_CONTEXT_BATCH_TASK_MISMATCH',
       );
 
       expect(
@@ -726,13 +736,13 @@ describe('V3 CLI command contracts', () => {
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
         session: {
           activeTaskRef: createPayload.taskRef,
-          activeMode: 'man',
+          activeMode: 'star',
           lastSeenRevision: 1,
         },
         pack: {
           session: {
             activeTaskRef: createPayload.taskRef,
-            activeMode: 'man',
+            activeMode: 'star',
           },
           snapshot: { taskRevision: 1 },
         },
@@ -764,7 +774,7 @@ describe('V3 CLI command contracts', () => {
       };
       expect(anonymousRead.mutatingAllowed).toBe(false);
       expect(anonymousRead.writeBlockers).toContainEqual({
-        code: 'MANCODE_SESSION_REQUIRED',
+        code: 'STARCODE_SESSION_REQUIRED',
         operationIds: [],
       });
       expect(anonymousRead.pack.session).toMatchObject({
@@ -782,7 +792,7 @@ describe('V3 CLI command contracts', () => {
       ).toBe(0);
       const policyPath = path.join(
         root,
-        '.mancode',
+        '.starcode',
         'shared',
         'team',
         'policy.json',
@@ -809,7 +819,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(2);
       expect(logs.mock.calls.flat().join(' ')).toContain(
-        'MANCODE_EXPLICIT_CONFIRMATION_REQUIRED',
+        'STARCODE_EXPLICIT_CONFIRMATION_REQUIRED',
       );
       expect(
         await teamDecisionPublish(root, {
@@ -939,7 +949,7 @@ describe('V3 CLI command contracts', () => {
       await writeFile(
         path.join(
           root,
-          '.mancode/shared/memory/decisions',
+          '.starcode/shared/memory/decisions',
           `${competitor.decisionId}.json`,
         ),
         JSON.stringify(competitor),
@@ -1009,7 +1019,7 @@ describe('V3 CLI command contracts', () => {
       expect(resolvedIndex.gaps).not.toContain('decision_conflict');
       expect(await teamStatus(root, { json: true })).toBe(0);
       const sessionFiles = await readdir(
-        path.join(root, '.mancode', 'local', 'sessions'),
+        path.join(root, '.starcode', 'local', 'sessions'),
       );
       expect(
         sessionFiles.filter((name) => name.endsWith('.json')),
@@ -1040,7 +1050,7 @@ describe('V3 CLI command contracts', () => {
       expect(codexSession).not.toBe(claudeSession);
 
       expect(
-        await workflow(root, 'create', ['man', 'Resume across CLI clients.'], {
+        await workflow(root, 'create', ['star', 'Resume across CLI clients.'], {
           session: codexSession,
           client: 'codex',
           json: true,
@@ -1084,13 +1094,18 @@ describe('V3 CLI command contracts', () => {
       });
 
       expect(
-        await workflow(root, 'create', ['man', 'Missing identity must fail.'], {
-          client: 'cursor',
-          json: true,
-        }),
+        await workflow(
+          root,
+          'create',
+          ['star', 'Missing identity must fail.'],
+          {
+            client: 'cursor',
+            json: true,
+          },
+        ),
       ).toBe(3);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_SESSION_REQUIRED' },
+        error: { code: 'STARCODE_SESSION_REQUIRED' },
       });
     } finally {
       logs.mockRestore();
@@ -1109,7 +1124,7 @@ describe('V3 CLI command contracts', () => {
           session: { sessionId: string };
         }
       ).session.sessionId;
-      await workflow(root, 'create', ['man', 'Finalize V3 requirements.'], {
+      await workflow(root, 'create', ['star', 'Finalize V3 requirements.'], {
         session: sessionId,
         client: 'fixture',
         json: true,
@@ -1136,7 +1151,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(2);
       expect(logs.mock.calls.flat().join(' ')).toContain(
-        'MANCODE_EXPECTED_REVISION_REQUIRED',
+        'STARCODE_EXPECTED_REVISION_REQUIRED',
       );
 
       expect(
@@ -1228,7 +1243,7 @@ describe('V3 CLI command contracts', () => {
       await workflow(
         root,
         'create',
-        ['man', 'Choose the durable notification owner.'],
+        ['star', 'Choose the durable notification owner.'],
         {
           session: firstSessionId,
           client: 'fixture',
@@ -1354,7 +1369,7 @@ describe('V3 CLI command contracts', () => {
           session: { sessionId: string };
         }
       ).session.sessionId;
-      await workflow(root, 'create', ['man', 'Reframe through the CLI.'], {
+      await workflow(root, 'create', ['star', 'Reframe through the CLI.'], {
         session: sessionId,
         client: 'fixture',
         json: true,
@@ -1374,7 +1389,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(2);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_EXPECTED_REVISION_REQUIRED' },
+        error: { code: 'STARCODE_EXPECTED_REVISION_REQUIRED' },
       });
 
       expect(
@@ -1386,7 +1401,7 @@ describe('V3 CLI command contracts', () => {
         }),
       ).toBe(2);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_REFRAME_CHECKPOINT_REQUIRED' },
+        error: { code: 'STARCODE_REFRAME_CHECKPOINT_REQUIRED' },
       });
 
       const snapshot = await new V3ContextStore(root).readTaskSnapshot(
@@ -1474,7 +1489,7 @@ describe('V3 CLI command contracts', () => {
       });
       await expect(readSession(root, sessionId)).resolves.toMatchObject({
         activeTaskRef: created.taskRef,
-        activeMode: 'man',
+        activeMode: 'star',
         lastSeenRevision: 4,
       });
     } finally {
@@ -1494,7 +1509,7 @@ describe('V3 CLI command contracts', () => {
           session: { sessionId: string };
         }
       ).session.sessionId;
-      await workflow(root, 'create', ['man', 'Use semantic requirements.'], {
+      await workflow(root, 'create', ['star', 'Use semantic requirements.'], {
         session: sessionId,
         client: 'fixture',
         json: true,

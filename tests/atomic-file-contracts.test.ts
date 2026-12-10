@@ -9,12 +9,19 @@ describe('atomic file replacement', () => {
 
   afterEach(async () => {
     await Promise.all(
-      roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+      roots.splice(0).map((root) =>
+        rm(root, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        }),
+      ),
     );
   });
 
   it('replaces an existing sibling only after the replacement is written', async () => {
-    const root = await mkdtemp(path.join(tmpdir(), 'mancode-atomic-file-'));
+    const root = await mkdtemp(path.join(tmpdir(), 'starcode-atomic-file-'));
     roots.push(root);
     const target = path.join(root, 'target.json');
     const temporary = path.join(root, '.target.json.tmp');
@@ -30,6 +37,6 @@ describe('atomic file replacement', () => {
   it('rejects invalid retry settings before changing files', async () => {
     await expect(
       replaceFileAtomically('temporary', 'target', { maxAttempts: 0 }),
-    ).rejects.toThrow('MANCODE_ATOMIC_REPLACE_ATTEMPTS_INVALID');
+    ).rejects.toThrow('STARCODE_ATOMIC_REPLACE_ATTEMPTS_INVALID');
   });
 });

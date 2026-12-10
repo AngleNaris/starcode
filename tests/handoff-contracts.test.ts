@@ -86,7 +86,7 @@ describe('handoff contract', () => {
           nextAction: 'Inspect /Users/alice/private/report.txt before merge.',
         },
       }),
-    ).toThrow(/MANCODE_PRIVACY_BLOCKED/);
+    ).toThrow(/STARCODE_PRIVACY_BLOCKED/);
   });
 });
 

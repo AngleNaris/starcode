@@ -1,42 +1,42 @@
 # 工作流与团队协作
 
-mancode 不把“当前模式”保存成全局开关。受治理的模式入口创建或恢复显式 session 与 TaskRef，再按能力读取有界上下文索引；普通 Solo 不创建这些治理状态。
+starcode 不把“当前模式”保存成全局开关。受治理的模式入口创建或恢复显式 session 与 TaskRef，再按能力读取有界上下文索引；普通 Solo 不创建这些治理状态。
 
 ## 模式
 
 | 模式 | 用途 | 持久任务 |
 |---|---|---|
 | `solo` | 小改、最窄验证和一次受限 diff 自检；先判断需求是否清晰 | 否；可执行已确认的 solo handoff |
-| `manba` | 复现、根因诊断、最小修复或真实验证 | 是，5 步 |
-| `man` | 需求对齐、计划及可选完整治理 | 是，9 步 |
-| `manteam` | 带 owner、participant、scope 和 claim 的团队治理 | 是，9 步 |
-| `manps` | 确定性项目健康扫描 | 否 |
+| `starba` | 复现、根因诊断、最小修复或真实验证 | 是，5 步 |
+| `star` | 需求对齐、计划及可选完整治理 | 是，9 步 |
+| `starteam` | 带 owner、participant、scope 和 claim 的团队治理 | 是，9 步 |
+| `starps` | 确定性项目健康扫描 | 否 |
 
-平台入口分别表现为 `/man`、`$man` 或 prompt，具体映射见 [platform-adapters.md](./platform-adapters.md)。
+平台入口分别表现为 `/star`、`$star` 或 prompt，具体映射见 [platform-adapters.md](./platform-adapters.md)。
 
 ### 条件式需求澄清
 
-`solo` 和 `/man` 都先判断需求是否足够清晰，不机械追问。目标、范围、验收边界和关键约束可以从用户请求、项目事实或明确的安全默认值确定时，直接继续；不需要为了形式制造问题。
+`solo` 和 `/star` 都先判断需求是否足够清晰，不机械追问。目标、范围、验收边界和关键约束可以从用户请求、项目事实或明确的安全默认值确定时，直接继续；不需要为了形式制造问题。
 
-如果仍有会改变目标、范围、用户可见行为、验收、架构、数据、安全、兼容性、owner 或 source of truth 的歧义，必须先向用户提出聚焦问题并等待回答。回答前不得把假设写成 confirmed requirements；复杂度、owner、迁移、跨模块或团队决策超出 Solo 边界时，应推荐 `/man` 并等待用户选择。该判断属于 Continuity mode entry 的固定行为契约。
+如果仍有会改变目标、范围、用户可见行为、验收、架构、数据、安全、兼容性、owner 或 source of truth 的歧义，必须先向用户提出聚焦问题并等待回答。回答前不得把假设写成 confirmed requirements；复杂度、owner、迁移、跨模块或团队决策超出 Solo 边界时，应推荐 `/star` 并等待用户选择。该判断属于 Continuity mode entry 的固定行为契约。
 
 | 输入状态 | 处理方式 |
 | --- | --- |
 | 目标与需求清晰、与项目证据一致、风险低 | 默认 Solo 直接执行最窄改动，不创建 session 或 TaskRef，不做形式化追问 |
 | 目标清晰、需求有缺口 | 先把未知项分成 blocking、recommendable、defaultable；只为会改变决策的 blocking 项停下提问 |
 | 请求与项目证据冲突，或出现尚未获授权的认证、支付、敏感数据、删除、迁移、公开 API、并发、基础设施等实质影响 | 展示具体证据和影响，只暂停受影响的动作，取得聚焦确认后继续；已有且仍适用的明确授权无需重复询问 |
-| 用户明确请求计划、架构、迁移设计或正式验收 | 可直接进入 `/man` 规划路径；普通实现中途遇到这类决策时只推荐 `/man`，不得静默切换权威 |
+| 用户明确请求计划、架构、迁移设计或正式验收 | 可直接进入 `/star` 规划路径；普通实现中途遇到这类决策时只推荐 `/star`，不得静默切换权威 |
 
 已确认的需求、计划、文件范围和有效用户决定持续适用。普通 Solo 中明确授权且无事实冲突的局部 API 修复，可以直接实施；不能只因命中风险关键词再次要求确认。新范围、行为或验收变化仍须遵循原有 plan confirmation、scope change 或 reframe 协议。Continuity 权威状态只通过公共 CLI 修改，这不限制代码和文档使用正常编辑工具。
 
 受治理任务在等待 blocking 回答前，必须把已知事实、部分决定和开放问题写入 requirements draft：
 
 ```bash
-mancode workflow requirements local:<ULID> draft \
+starcode workflow requirements local:<ULID> draft \
   --file requirements.json --expected-revision N --session <SESSION_ID>
 ```
 
-draft 的 `blockingUnknowns` 必须列出开放决定；scope、coverage、technical decisions 或 acceptance 可以暂不完整。后续会话通过 TaskRef 恢复同一澄清状态，每次回答后更新 draft；只有 blocking 项清零且 requirements 完整时才能 `finalize`。`manba` 在修复前还必须先从复现、测试、文档、历史或语义 owner 建立预期行为，无法确定时先问一个聚焦问题。
+draft 的 `blockingUnknowns` 必须列出开放决定；scope、coverage、technical decisions 或 acceptance 可以暂不完整。后续会话通过 TaskRef 恢复同一澄清状态，每次回答后更新 draft；只有 blocking 项清零且 requirements 完整时才能 `finalize`。`starba` 在修复前还必须先从复现、测试、文档、历史或语义 owner 建立预期行为，无法确定时先问一个聚焦问题。
 
 ## 各阶段按需读取
 
@@ -53,7 +53,7 @@ draft 的 `blockingUnknowns` 必须列出开放决定；scope、coverage、techn
 
 分段读取以内容单元的完整性为准；`more_required` 未结束时不依据局部片段行动。分页完成后核对同一查询的 `--snapshot`。上下文压缩只保留“曾读过”的事实不能代替正文，恢复时重读当前必需约束；仍可见的相同版本在稳定行动批次可复用。历史诊断显式加 `--history`，旧计划不能授予新执行权。以上读取不替代既有批准、scope、revision、review 和完成门禁。
 
-## `man` 流程
+## `star` 流程
 
 1. 调研已有实现、复用点、风险和未知项。
 2. 澄清会改变范围、架构、成本或验收的问题。
@@ -65,17 +65,17 @@ draft 的 `blockingUnknowns` 必须列出开放决定；scope、coverage、techn
 8. 仅在 full 深度执行安全与边界审查。
 9. 必要问题修复、复验、交付记录和完成。新模块交付策略按下节收敛复核，不叠加审核流水线；旧任务仍遵循原策略。
 
-`man` 面向长任务和项目交付。计划须覆盖实施阶段、依赖和相关集成验收；每个局部模块通过测试不等于项目验收通过。实质阶段结束、等待或交接时，通过既有 draft、checkpoint 和交付记录保存实际进度、未决事项与证据，避免只留在聊天里。
+`star` 面向长任务和项目交付。计划须覆盖实施阶段、依赖和相关集成验收；每个局部模块通过测试不等于项目验收通过。实质阶段结束、等待或交接时，通过既有 draft、checkpoint 和交付记录保存实际进度、未决事项与证据，避免只留在聊天里。
 
-跨会话恢复已有 TaskRef 时，先读取其 Context Pack、原模式入口、批准计划和当前记录，按任务原有 policy 继续缺失环节。`plan_only` 仍止于规划；`governed_execution` 在批准范围内连续执行，无需逐阶段重复请示。普通 Solo 的轻量规则不能覆盖 `man`，受支持的 Solo handoff 也必须继承原 requirements、plan、implementationScope、必需验收和完成协议。工具暂时不可用时保留未验证状态，不能静默切换模式或降低标准。
+跨会话恢复已有 TaskRef 时，先读取其 Context Pack、原模式入口、批准计划和当前记录，按任务原有 policy 继续缺失环节。`plan_only` 仍止于规划；`governed_execution` 在批准范围内连续执行，无需逐阶段重复请示。普通 Solo 的轻量规则不能覆盖 `star`，受支持的 Solo handoff 也必须继承原 requirements、plan、implementationScope、必需验收和完成协议。工具暂时不可用时保留未验证状态，不能静默切换模式或降低标准。
 
 受管 `solo_handoff` 继承正式 review/verification ledger 门禁。使用原 assigned session 登记当前需求和计划对应的证据与审查；缺失、失败或 stale 的记录不能完成交接。planning policy 3 继续使用 `workflow delivery` 的 verify/confirm、review、sync 和 check，保留文档回写、范围与任务提交检查，通过后执行 `workflow handoff <TaskRef> --complete`。旧 policy 使用原 verification/review apply 协议，不自动升级策略。普通无 TaskRef 的 Solo 不受这些要求影响，已完成的历史交接记录不被重写。
 
-需求未 ready、计划未确认、执行任务缺少非空 implementation scope、验证失败、审查 blocker 未清零、存在活动子任务或未完成 repair 时，任务不能完成。升级前已进入执行阶段的本地 Man 任务可在用户确认完整边界后，用内容不变的当前 plan 和 `--scope-file` 执行一次兼容 plan revision；它只补绑 scope，并使旧 review/verification 失效。
+需求未 ready、计划未确认、执行任务缺少非空 implementation scope、验证失败、审查 blocker 未清零、存在活动子任务或未完成 repair 时，任务不能完成。升级前已进入执行阶段的本地 Star 任务可在用户确认完整边界后，用内容不变的当前 plan 和 `--scope-file` 执行一次兼容 plan revision；它只补绑 scope，并使旧 review/verification 失效。
 
-### 新 `/man`：一次模块审核与文档交付
+### 新 `/star`：一次模块审核与文档交付
 
-新入口创建任务时传 `--delivery`，显式选用 planning policy 3。省略该选项仍沿用项目默认策略。只有 `man` 可启用；旧任务不能静默升级或降级，其他模式不因此升级。该任务后续选择 Solo handoff 时仍继承相同交付门禁。更新运行时后，还需按 adapter upgrade 协议更新宿主入口，不能只手改 skill。
+新入口创建任务时传 `--delivery`，显式选用 planning policy 3。省略该选项仍沿用项目默认策略。只有 `star` 可启用；旧任务不能静默升级或降级，其他模式不因此升级。该任务后续选择 Solo handoff 时仍继承相同交付门禁。更新运行时后，还需按 adapter upgrade 协议更新宿主入口，不能只手改 skill。
 
 policy 3 的每个必需验收项还要按证据槽位声明精确的期望观察面。例如自动化真实 HTTP 验收使用 `{"id":"AC-1","description":"真实 HTTP 返回约定结果","required":true,"method":"automated","verificationSurfaces":{"automated":"real_http"}}`；manual 使用 `manual`，hybrid 同时声明 `automated` 和 `manual`。历史 requirements 和非 delivery 任务仍可读取缺少该字段的记录。
 
@@ -86,35 +86,35 @@ policy 3 的每个必需验收项还要按证据槽位声明精确的期望观�
 优先用用户指定或项目已有的计划目录，新项目默认 `doc/`。本项目使用 `docs/`。选定路径随计划权威保存，远程接续不需要再猜目录；没有新增全局目录配置或第二份计划。文件须可正常版本化，不能强制添加被忽略的私有资料。架构资料不可用时，只为会改变实现且无法从计划/现有契约得出的细节请求确认。
 
 ```markdown
-<!-- mancode:plan-baseline:start -->
+<!-- starcode:plan-baseline:start -->
 # 导出模块
 目标、包含/排除范围、相关架构依据、阶段、验收 ID 与验证方法、未决问题。
-<!-- mancode:progress-task export -->
-<!-- mancode:plan-baseline:end -->
-<!-- mancode:delivery-record:start -->
+<!-- starcode:progress-task export -->
+<!-- starcode:plan-baseline:end -->
+<!-- starcode:delivery-record:start -->
 尚未实现。
-<!-- mancode:delivery-record:end -->
+<!-- starcode:delivery-record:end -->
 ```
 
 四个区块标记必须独占一行且唯一、有序；代码围栏内示例不参与解析。进度任务标记可省略。基线变化需重新确认；交付区回写不增加计划版本、不改变批准目标。运行时只更新交付区，不覆盖外部手写内容。
 
 ```bash
-mancode workflow create man "导出模块" --delivery --session <SESSION_ID> --client <CLIENT> --json
+starcode workflow create star "导出模块" --delivery --session <SESSION_ID> --client <CLIENT> --json
 # 按已有 requirements 协议完成澄清和 finalize 后：
-mancode workflow plan <TASK_REF> revise --file docs/export.md --scope-file scope.json --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
-mancode workflow plan <TASK_REF> confirm --plan-decision governed_execution --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
+starcode workflow plan <TASK_REF> revise --file docs/export.md --scope-file scope.json --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
+starcode workflow plan <TASK_REF> confirm --plan-decision governed_execution --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
 ```
 
 每步使用上一结果的新 revision。`scope.json` 的 include 要覆盖计划文件及获授权的进度页面；exclude 仍优先。无 Git 仍能规划和绑定文档，但不能声称版本化交付完成。
 
 #### 验证与总审
 
-JSON 临时输入放在 `.mancode/local/drafts/`，避免把审核输入本身计入被测源码。自动化输入示例为 `{"argv":["npm","test"],"surface":"component"}`；`surface` 必须是实际观察面并与该验收槽位的 `verificationSurfaces` 精确一致。实际选择与验收相称的命令，不为同一事实反复全量测试。
+JSON 临时输入放在 `.starcode/local/drafts/`，避免把审核输入本身计入被测源码。自动化输入示例为 `{"argv":["npm","test"],"surface":"component"}`；`surface` 必须是实际观察面并与该验收槽位的 `verificationSurfaces` 精确一致。实际选择与验收相称的命令，不为同一事实反复全量测试。
 
 ```bash
-mancode workflow delivery <TASK_REF> sync --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
-mancode workflow delivery <TASK_REF> verify --acceptance AC-1 --file .mancode/local/drafts/check.json --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
-mancode workflow delivery <TASK_REF> inspect --json
+starcode workflow delivery <TASK_REF> sync --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
+starcode workflow delivery <TASK_REF> verify --acceptance AC-1 --file .starcode/local/drafts/check.json --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
+starcode workflow delivery <TASK_REF> inspect --json
 ```
 
 `verify` 无 shell 地执行 argv，返回实际 stdout、stderr 和 exitCode，并通过原 journal 写证据。一个命令确实覆盖多个验收项时，可用 `--acceptance AC-1,AC-2` 一次运行并关联多个槽位，不能为逐项登记重复执行同一套测试。CLI 返回 0 表示录入成功，不表示测试通过；查看 `commandResult.exitCode` 和 finalization 状态。命令运行期间源码改变时不记录“通过”。手动/hybrid 验收使用 `confirm` 替代 `verify`，输入 `{"confirmed":true,"surface":"manual_observation","summary":"真实观察或用户确认的来源、结果与非敏感环境"}`；返回 manualConfirmation、记录当前 actor，不能把自述冒充独立认证。实际 surface 缺失或与 requirements 不一致时，即使底层 verification ledger 已记录 passed，最终门禁仍保持 `verification_incomplete`。
@@ -138,22 +138,22 @@ mancode workflow delivery <TASK_REF> inspect --json
 subject 占位文字不是有效摘要，须替换为 `inspect` 结果。`reviewer` 可为 `self` 或 `independent`，但它只是调用者自述的审核元数据，不绑定另一 actor/session，不能单独证明独立身份；coverage 状态为 `met`、`missing` 或 `unverified`。必修 finding 形如 `{"id":"R-1","domain":"quality","severity":"p1","summary":"因果证据及影响"}`；domain 为 quality/security，severity 为 p0/p1/p2。修复后在 resolved 列出原 finding ID，不通过删掉问题记录来放行。
 
 ```bash
-mancode workflow delivery <TASK_REF> review --file .mancode/local/drafts/review.json --review-depth targeted --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
+starcode workflow delivery <TASK_REF> review --file .starcode/local/drafts/review.json --review-depth targeted --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
 ```
 
 涉及实质安全风险时使用 full；同一次总审可给出 quality/security 结论，不拆成三轮审核。复核只覆盖修复及直接回归，无新诊断依据时停止重复操作。每次 verify、confirm、review 自动回写交付记录；投影失败会返回 `deliveryRecord.status=pending` 及原始原因，已成功的账本写入不回滚，用 sync 重试即可。
 
-内容摘要用于证据适用性，不证明功能正确。当前实现保守覆盖 Git 索引、工作区、非忽略未追踪文件，排除 `.mancode/` 和进度页；计划只计批准基线。仅提交或回写记录不废弃测试；源码改变会让旧证据过期，重新验证时清空不适用的其他槽位。外部依赖/环境变化不能仅靠本机 Node/平台标识检测，需主动重新验证。仓库内子模块及外部符号链接尚不支持自动证明，错误必须明确处理，不能猜测适用性。
+内容摘要用于证据适用性，不证明功能正确。当前实现保守覆盖 Git 索引、工作区、非忽略未追踪文件，排除 `.starcode/` 和进度页；计划只计批准基线。仅提交或回写记录不废弃测试；源码改变会让旧证据过期，重新验证时清空不适用的其他槽位。外部依赖/环境变化不能仅靠本机 Node/平台标识检测，需主动重新验证。仓库内子模块及外部符号链接尚不支持自动证明，错误必须明确处理，不能猜测适用性。
 
 #### 完成、发布与本地视图
 
 先 sync，再提交本任务的源码、计划和必要页面变更。不要全库 add，不混入他人改动。
 
 ```bash
-mancode workflow delivery <TASK_REF> check --json
-mancode workflow complete <TASK_REF> --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
+starcode workflow delivery <TASK_REF> check --json
+starcode workflow complete <TASK_REF> --expected-revision <N> --session <SESSION_ID> --client <CLIENT> --json
 # 若已获授权且当前分支已有上游，正常推送后，可只读核实真实上游：
-mancode workflow delivery <TASK_REF> publication --json
+starcode workflow delivery <TASK_REF> publication --json
 ```
 
 check 检查证据、计划回写、任务文件提交及范围，complete 仍重新执行原有 authority/子任务/repair/claim 门禁。范围外未提交文件不要求加入本任务提交，但必须先移出当前 checkout、stash 或单独提交，因为它可能参与本次验证；同一文件内的他人改动仍需人工区分。基线之后的范围外提交会被拒绝，需处理或重新确认范围，不能静默归为本任务。后置读取失败返回 `inspection_failed` 及原始 diagnostic，不再误报为 delivery record stale。
@@ -163,23 +163,23 @@ check 检查证据、计划回写、任务文件提交及范围，complete 仍�
 可选 `项目进度.html` 只识别以下精确数据契约，不解析/猜测 UI：
 
 ```html
-<script type="application/json" id="mancode-progress-data">
+<script type="application/json" id="starcode-progress-data">
 {"schemaVersion":1,"tasks":[{"taskId":"export","status":"未完成","reason":null}]}
 </script>
 ```
 
 taskId 来自基线中的显式 progress-task 标记，未提供时为完整 TaskRef。sync 只更新唯一匹配记录的 status/reason；保留其他内容并转义 script 终止符。页面不存在、契约损坏/缺失、ID 不唯一或不在写入范围时返回 absent/manual_sync，不阻止开发。普通修复为“进行中”，已验证待审为“待审核”，审核和验收通过为“已完成”；只有业务状态 blocked 且存在未决外部确认时显示“阻塞”。未开发任务不更新。页面状态不是发布状态，也不替代运行时权威。
 
-## manba 完整审核
+## starba 完整审核
 
-`/manba <故障>` 保留诊断、最小修复、验证和原 typed outcome。显式 `/manba 审核 <范围>`
-或 `/manba review <范围>` 请求则进入审核流程，默认只出报告，不自动修复代码。独立审核
+`/starba <故障>` 保留诊断、最小修复、验证和原 typed outcome。显式 `/starba 审核 <范围>`
+或 `/starba review <范围>` 请求则进入审核流程，默认只出报告，不自动修复代码。独立审核
 不创建诊断任务，不用 `verified` 或 `no_repro` 表示“报告完成”。
 
 审核先确定基线和目标。底层只读命令为：
 
 ```bash
-mancode review inspect --base <批准的commit或ref> --json
+starcode review inspect --base <批准的commit或ref> --json
 ```
 
 清单分别比较明确基线到 HEAD、暂存区和当前工作区，合并相同变更并标记 `layers`；
@@ -193,21 +193,21 @@ Git 忽略的未跟踪文件，包含删除和重命名。未暂存移动可能�
 和因果证据的问题、实际检查结果、未验证环境以及下一步。借鉴 OCR 的关联分组与事实复核，
 测试和 CI 同样参与审查，必修问题不截断。一次总审后按修复和新证据定向复核。
 
-明确指定已有 Man TaskRef 时，读取原任务的 review context、批准计划和 policy，复用同一
+明确指定已有 Star TaskRef 时，读取原任务的 review context、批准计划和 policy，复用同一
 次总审。不会切换 workflowMode 或默认创建 child；得到授权后才通过该任务现有的
 `delivery review` 或相应旧 policy 协议登记，再读回状态。报告完成不能替代账本已应用；
 plan_only、已完成任务和只读请求均不获得新增写权限。
 
-独立 manba 审核仍提供报告，不持久化新的 audit outcome；已有 Man TaskRef 的审核复用
-原任务策略。新建本地 Man 任务可显式启用下文的执行门禁。现有旧任务、诊断和
+独立 starba 审核仍提供报告，不持久化新的 audit outcome；已有 Star TaskRef 的审核复用
+原任务策略。新建本地 Star 任务可显式启用下文的执行门禁。现有旧任务、诊断和
 child snapshot 兼容协议保持原义。
 
 ## 状态与 revision
 
-`manba` 使用诊断完成协议：先 finalize 诊断需求，实际执行相关检查，通过
+`starba` 使用诊断完成协议：先 finalize 诊断需求，实际执行相关检查，通过
 `workflow verify <TaskRef> apply --file <verification-ledger.json>` 登记当前证据，
 再调用 `workflow complete <TaskRef> --outcome <outcome>`，各写命令均携带当前 revision、
-session 和 client。它不要求伪造 Man 的 plan decision 或模块总审。`fixed`、`verified`
+session 和 client。它不要求伪造 Star 的 plan decision 或模块总审。`fixed`、`verified`
 和 `no_repro` 要求必需验证通过；`manual_test_required` 只表示已记录仍待人工验证的事项，
 不能隐藏失败、缺失或过期证据。子诊断的 outcome 不替代父任务验收。
 
@@ -218,27 +218,27 @@ session 和 client。它不要求伪造 Man 的 plan decision 或模块总审。
 典型路径：
 
 ```bash
-mancode context session new --client codex --json
-mancode context session show --session <id> --client codex --json
-mancode workflow create man "添加导出功能" --session <SESSION_ID> --json
-mancode workflow requirements local:<ULID> finalize \
+starcode context session new --client codex --json
+starcode context session show --session <id> --client codex --json
+starcode workflow create star "添加导出功能" --session <SESSION_ID> --json
+starcode workflow requirements local:<ULID> finalize \
   --file requirements.json --expected-revision 1 --session <SESSION_ID>
-mancode workflow plan local:<ULID> revise \
+starcode workflow plan local:<ULID> revise \
   --file plan.md --scope-file scope.json \
   --expected-revision 2 --session <SESSION_ID>
-mancode workflow plan local:<ULID> confirm \
+starcode workflow plan local:<ULID> confirm \
   --plan-decision governed_execution --expected-revision 3 --session <SESSION_ID>
 ```
 
 `plan revise` 必须通过 `--file <plan.md>` 读取 Markdown 计划。准备执行时同时通过
 `--scope-file <scope.json>` 绑定 `{ include, exclude, modules }`；`include` 是非空的
 repo-relative 文件边界，`exclude` 优先，`modules` 不单独授权写文件。修订与确认是两个
-独立写操作；每次写入后都应从命令结果或 `mancode workflow show <TaskRef> --json`
+独立写操作；每次写入后都应从命令结果或 `starcode workflow show <TaskRef> --json`
 获取最新 revision，再用于下一次 `--expected-revision`。没有明确边界时不能选择
 `governed_execution` 或 Solo handoff；只保留计划时可以暂不提供边界并使用
 `--plan-decision plan_only`。不要手工编辑 metadata 或 ledger。
 
-后续明确批准实施时，local、single 的 man 任务可在同一 TaskRef 上继续：先恢复到由任务
+后续明确批准实施时，local、single 的 star 任务可在同一 TaskRef 上继续：先恢复到由任务
 owner 持有的 active session，再使用上述 `plan confirm --plan-decision governed_execution`
 命令及当前 revision。该路径仅接受 Step 4 的 `plan_only`，状态须为 planned 或合法的
 in_progress；需求仍就绪，已批准计划、版本和有效实施范围均保持不变。已有 blocker
@@ -251,17 +251,17 @@ in_progress；需求仍就绪，已批准计划、版本和有效实施范围均
 项目治理升级是显式操作，不会批量重写已有 workflow：
 
 ```bash
-mancode project upgrade --policy 2 --dry-run
-mancode project upgrade --policy 2 --operation-id <OPERATION_ID> --session <SESSION_ID> --client <CLIENT>
+starcode project upgrade --policy 2 --dry-run
+starcode project upgrade --policy 2 --operation-id <OPERATION_ID> --session <SESSION_ID> --client <CLIENT>
 ```
 
-升级后的项目只对新建 `/man` workflow 默认使用 planning Policy 2；历史 workflow 继续使用创建时记录的 policy。
+升级后的项目只对新建 `/star` workflow 默认使用 planning Policy 2；历史 workflow 继续使用创建时记录的 policy。
 
 当新证据推翻已确认需求时，local workflow 可以从现有 checkpoint 执行原子 reframe：
 
 ```bash
-mancode context resume local:<ULID> --session <SESSION_ID> --client <CLIENT> --json
-mancode workflow reframe local:<ULID> \
+starcode context resume local:<ULID> --session <SESSION_ID> --client <CLIENT> --json
+starcode workflow reframe local:<ULID> \
   --expected-revision N \
   --checkpoint-id <FRESH_CHECKPOINT_ULID> \
   --summary "新证据为何使当前需求失效" \
@@ -271,11 +271,11 @@ mancode workflow reframe local:<ULID> \
 
 仅在 session 尚未指向目标 TaskRef 时执行 `context resume`。`--checkpoint-id` 必须是本次操作新生成的规范 ULID，不能复用旧 checkpoint。reframe 会原子归档当前 requirements、plan 和 ledger，释放有效 claim，清除 plan decision，并把任务带回 Step 2 的 draft requirements；完成命令后应停止实施，先重新澄清、finalize requirements、revise plan，再由用户确认计划。它只接受 requirements 已确认、且不存在 active child、open handoff 或 active solo assignment 的 local workflow；git-ref transport 明确拒绝该操作。
 
-reframe 的 JSON 结果会返回 `archive.archiveId` 与 `checkpoint.checkpointId`。可通过只读 CLI 检查证据，无需读取 `.mancode` 私有 authority 文件：
+reframe 的 JSON 结果会返回 `archive.archiveId` 与 `checkpoint.checkpointId`。可通过只读 CLI 检查证据，无需读取 `.starcode` 私有 authority 文件：
 
 ```bash
-mancode workflow archive local:<ULID> show <ARCHIVE_ULID> --json
-mancode workflow checkpoint local:<ULID> show <CHECKPOINT_ULID> --json
+starcode workflow archive local:<ULID> show <ARCHIVE_ULID> --json
+starcode workflow checkpoint local:<ULID> show <CHECKPOINT_ULID> --json
 ```
 
 archive 输出会校验归档摘要，并返回 reframe 前的 requirements 与 plan；checkpoint 输出返回该次 reframe 的完整 checkpoint。这两个命令不修改 workflow，也不需要 `--session`。
@@ -283,8 +283,8 @@ archive 输出会校验归档摘要，并返回 reframe 前的 requirements 与 
 新版本会在 reframe 创建 journal 或修改业务 authority 前拒绝已存在的 checkpoint ID。仅当旧版本已经留下一个 `repair_required` reframe，且普通 `operation repair` 明确因为该 ID 被另一 operation 的 checkpoint 占用而无法前向恢复时，才使用定向替换：
 
 ```bash
-mancode operation show <REFRAME_OPERATION_ULID> --json
-mancode operation repair <REFRAME_OPERATION_ULID> \
+starcode operation show <REFRAME_OPERATION_ULID> --json
+starcode operation repair <REFRAME_OPERATION_ULID> \
   --replacement-checkpoint-id <FRESH_CHECKPOINT_ULID> \
   --session <ORIGINAL_SESSION_ID> --client <CLIENT> --json
 ```
@@ -295,7 +295,7 @@ mancode operation repair <REFRAME_OPERATION_ULID> \
 
 session 是 checkout-local 的调用身份，不决定任务是否完成。没有真实宿主传播证据时，mutating command 必须显式传 `--session`。
 
-`mancode context show` 按 `bootstrap`、`task` 或 `full` 级别生成 Context Pack。它只返回与当前 revision 和 digest 一致的内容；发现未完成 operation 时返回 repair envelope。
+`starcode context show` 按 `bootstrap`、`task` 或 `full` 级别生成 Context Pack。它只返回与当前 revision 和 digest 一致的内容；发现未完成 operation 时返回 repair envelope。
 
 Context Pack 是派生视图。治理说明中的受支持本机路径可仅在输出副本脱敏，并在
 `provenance.redactions` 标记具体字段；原账本及来源摘要不变。被标记为
@@ -308,9 +308,9 @@ Context Pack 是派生视图。治理说明中的受支持本机路径可仅在�
 团队任务使用显式 actor、participant 和 implementation scope：
 
 ```bash
-mancode team identity create --name "Alice"
-mancode team join --name "Alice" --session <SESSION_ID>
-mancode team claim shared:<ULID> \
+starcode team identity create --name "Alice"
+starcode team join --name "Alice" --session <SESSION_ID>
+starcode team claim shared:<ULID> \
   --path 'src/api/**' --expected-task-revision N --session <SESSION_ID>
 ```
 
@@ -318,10 +318,10 @@ claim 声明 path、module、API 或 schema 边界。任务或代码基线漂移
 
 handoff 必须经过 `draft → offered → accepted|rejected|cancelled`。accept 会在同一个 journaled operation 中更新 owner、claim、checkpoint 和 task head，避免出现两个合法 owner。
 
-在 git-ref transport 下，workflow create、requirements、plan、review 和 verification 采用延后发布：先不带 `--sync` 写入本地 shared authority，把它与匹配的代码一起提交，再执行 `mancode team sync push shared:<ULID> --expected-task-revision N`。命令直接带 `--sync` 时必须返回 `MANCODE_GIT_REF_DEFERRED_SYNC_REQUIRED`，不能把未获得 receipt 的变更当作已同步。
+在 git-ref transport 下，workflow create、requirements、plan、review 和 verification 采用延后发布：先不带 `--sync` 写入本地 shared authority，把它与匹配的代码一起提交，再执行 `starcode team sync push shared:<ULID> --expected-task-revision N`。命令直接带 `--sync` 时必须返回 `STARCODE_GIT_REF_DEFERRED_SYNC_REQUIRED`，不能把未获得 receipt 的变更当作已同步。
 
 `workflow update` 等明确要求 `--sync` 的原子 mutation 先取得远端 receipt，再 materialize
-本地 `.mancode/shared` 投影。对于仍需跨 clone resume 的 `in_progress` 或 `blocked`
+本地 `.starcode/shared` 投影。对于仍需跨 clone resume 的 `in_progress` 或 `blocked`
 任务，如果提交这些 tracked 投影使 Git HEAD 前进，owner 必须在 clean worktree 上使用
 不变的 task revision 再执行一次 `team sync push`。该操作只允许同 revision、同
 aggregate 的 code-head fast-forward rebind；完成后另一个 clone 才能 pull 并 resume。
@@ -330,7 +330,7 @@ aggregate 的 code-head fast-forward rebind；完成后另一个 clone 才能 pu
 
 ## 可选执行门禁
 
-新建本地 `man --delivery` 任务可显式加入 `--execution-policy <policy.json>`，使用 verification policy 2 / ledger V2。旧任务没有自动迁移；独立 manba 诊断保留原 outcome 语义。manba 对已有 Man TaskRef 的授权审核、修复以及受管 Solo handoff 共用该任务的记录。
+新建本地 `star --delivery` 任务可显式加入 `--execution-policy <policy.json>`，使用 verification policy 2 / ledger V2。旧任务没有自动迁移；独立 starba 诊断保留原 outcome 语义。starba 对已有 Star TaskRef 的授权审核、修复以及受管 Solo handoff 共用该任务的记录。
 
 策略文件必须给出任务级有限预算。例如，下面的数值只是示例，不是产品默认或用户授权：
 
@@ -371,9 +371,9 @@ aggregate 的 code-head fast-forward rebind；完成后另一个 clone 才能 pu
 
 
 ```bash
-mancode workflow create man "导出模块" --delivery --execution-policy .mancode/local/drafts/policy.json --session <SESSION> --client <CLIENT>
-mancode workflow execution <TASK_REF> inspect --json
-mancode workflow execution <TASK_REF> run --file .mancode/local/drafts/run.json --expected-revision <N> --session <SESSION> --client <CLIENT> --json
+starcode workflow create star "导出模块" --delivery --execution-policy .starcode/local/drafts/policy.json --session <SESSION> --client <CLIENT>
+starcode workflow execution <TASK_REF> inspect --json
+starcode workflow execution <TASK_REF> run --file .starcode/local/drafts/run.json --expected-revision <N> --session <SESSION> --client <CLIENT> --json
 ```
 
 `run.json` 的 TDD 示例是 `{"purpose":"tdd_red","checkId":"component","scenarioId":"export"}`；实现后使用同一场景的 `tdd_green`，再跑 `purpose: "verification"` 的最终检查。runner 注入自己的结构化 reporter，记录真实执行身份和测试/config 内容身份。环境错误、语法错误、超时、no-tests、skip、重试后通过均不构成有效 Red；改断言后不能借旧 Red 配对。已有代码回放使用 `regression_replay`，不能冒称历史 test-first。测试是否真的覆盖目标行为仍需人工或 agent 审查。
@@ -382,7 +382,7 @@ mancode workflow execution <TASK_REF> run --file .mancode/local/drafts/run.json 
 
 每次实质修复之前调用 `attempt-reserve`，输入 `problemId`、`classification`、`hypothesis`、`evidence`；后续 run 引用该 `attemptId`。验证后 `attempt-finish` 输入 `attemptId`、`state`、`runIds`、`summary`。同根因两次失败后拒绝新修复，基础设施最多一次有依据的重试，任务总额度防止不断换问题名获得无限尝试。CLI 无法识别所有同义根因，也无法阻止宿主绕开命令编辑文件，宿主须遵守预约流程。`problem-merge` 合并问题时保留消耗。
 
-`run-inspect`、`run-cancel`、`run-recover` 接受 `{"runId":"<已有ID>"}`。预约/start/finish 各自使用短事务，命令不持有任务锁等待。POSIX worker 在超时、取消或父 CLI 断开时清理自己启动的原进程组；逃离该组的 daemon 不在保证范围。Windows 缺少可靠进程树归属机制，首版会在 spawn 前明确返回 windows_process_tree_unsupported，不能把旧 Windows 流程通过算作新门禁已支持。无法证明清理时保留 interrupted，不能靠 PID 猜测并杀进程。恢复只读回实际 receipt，不自动重放命令；journal 中断先使用已有 operation repair。receipt 永久丢失时，先 run-recover 保留 interrupted，再由 owner 用 run-reconcile 提交 {runId, approval} 明确结清该不确定记录；消耗保留，自动检查不会变成 passed，后续按有例外的验收展示。本地 receipt 位于 `.mancode/local/execution/<taskId>/<runId>`，不要删除它来重置预算。
+`run-inspect`、`run-cancel`、`run-recover` 接受 `{"runId":"<已有ID>"}`。预约/start/finish 各自使用短事务，命令不持有任务锁等待。POSIX worker 在超时、取消或父 CLI 断开时清理自己启动的原进程组；逃离该组的 daemon 不在保证范围。Windows 缺少可靠进程树归属机制，首版会在 spawn 前明确返回 windows_process_tree_unsupported，不能把旧 Windows 流程通过算作新门禁已支持。无法证明清理时保留 interrupted，不能靠 PID 猜测并杀进程。恢复只读回实际 receipt，不自动重放命令；journal 中断先使用已有 operation repair。receipt 永久丢失时，先 run-recover 保留 interrupted，再由 owner 用 run-reconcile 提交 {runId, approval} 明确结清该不确定记录；消耗保留，自动检查不会变成 passed，后续按有例外的验收展示。本地 receipt 位于 `.starcode/local/execution/<taskId>/<runId>`，不要删除它来重置预算。
 
 额度耗尽拦新执行，仍可查看、取消、恢复和提交批准决定。最后一次合法尝试成功允许完成。`budget-extend` 使用 `delta: {runs, executionMs, repairAttempts, problemFailures}`，可选 `problemId`；`exception-decide` 指定 `scenarioId`，可选 `expiresAt`；`contract-revise` 提交完整新 `policy`。这些输入都要求 `approval: {confirmed:true,source,reason,evidence}`，由原任务有权限的操作者确认，保留历史并让不再适用的证据失效。该声明是审计信息，不是经过宿主认证的人类批准凭证。不要为了绿色结果降低已批准的要求。跨任务继续同一次修复不能假装新任务清空预算；首版不提供自动跨任务预算转移。
 

@@ -46,7 +46,7 @@ describe('git-ref command explicit-sync contract', () => {
   let taskRef: `shared:${string}`;
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), 'mancode-git-ref-command-'));
+    root = await mkdtemp(path.join(tmpdir(), 'starcode-git-ref-command-'));
     await initializeGitFixture(root);
     const fixture = await initializeSharedTask(root);
     sessionId = fixture.sessionId;
@@ -56,7 +56,12 @@ describe('git-ref command explicit-sync contract', () => {
 
   afterEach(async () => {
     vi.unstubAllEnvs();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('keeps git-ref mutations behind explicit sync and reads status from cache', async () => {
@@ -147,7 +152,7 @@ describe('git-ref command explicit-sync contract', () => {
       results.map(({ name }) => ({
         name,
         exitCode: 3,
-        code: 'MANCODE_EXPLICIT_SYNC_REQUIRED',
+        code: 'STARCODE_EXPLICIT_SYNC_REQUIRED',
       })),
     );
 
@@ -210,8 +215,8 @@ describe('git-ref command explicit-sync contract', () => {
         code: result.value.error?.code,
       })),
     ).toEqual([
-      { exitCode: 3, code: 'MANCODE_TRANSPORT_UNAVAILABLE' },
-      { exitCode: 3, code: 'MANCODE_TRANSPORT_UNAVAILABLE' },
+      { exitCode: 3, code: 'STARCODE_TRANSPORT_UNAVAILABLE' },
+      { exitCode: 3, code: 'STARCODE_TRANSPORT_UNAVAILABLE' },
     ]);
   });
 
@@ -228,7 +233,7 @@ describe('git-ref command explicit-sync contract', () => {
         workflow(
           root,
           'create',
-          ['manteam', 'Do not silently defer remote publication.'],
+          ['starteam', 'Do not silently defer remote publication.'],
           {
             ...common,
             visibility: 'shared',
@@ -275,7 +280,7 @@ describe('git-ref command explicit-sync contract', () => {
     ).toEqual(
       Array.from({ length: results.length }, () => ({
         exitCode: 3,
-        code: 'MANCODE_GIT_REF_DEFERRED_SYNC_REQUIRED',
+        code: 'STARCODE_GIT_REF_DEFERRED_SYNC_REQUIRED',
       })),
     );
   });
@@ -338,7 +343,7 @@ async function initializeSharedTask(projectRoot: string): Promise<{
   await createV3Workflow({
     projectRoot,
     task: 'Prove command-level explicit synchronization.',
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     sessionId,
     client: 'vitest',
     sharedPrivacyConfirmed: true,
@@ -352,7 +357,7 @@ async function initializeSharedTask(projectRoot: string): Promise<{
 }
 
 async function setGitRefConfig(projectRoot: string): Promise<ProjectConfigV1> {
-  const target = path.join(projectRoot, '.mancode', 'shared', 'config.json');
+  const target = path.join(projectRoot, '.starcode', 'shared', 'config.json');
   const config = JSON.parse(await readFile(target, 'utf8')) as ProjectConfigV1;
   const next: ProjectConfigV1 = {
     ...config,

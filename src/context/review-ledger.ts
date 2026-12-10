@@ -5,12 +5,12 @@ import {
 } from './artifact-ref.js';
 import { digestCanonicalJson, sortUtf8StringSet } from './canonical.js';
 import { type Ulid, assertUlid } from './ids.js';
-import {
-  type ManReviewEvidence,
-  parseManReviewEvidence,
-} from './man-delivery-evidence.js';
 import { assertSharedTextSafe } from './privacy.js';
 import type { ItemIdentity } from './requirements-ledger.js';
+import {
+  type StarReviewEvidence,
+  parseStarReviewEvidence,
+} from './star-delivery-evidence.js';
 import { type TaskRef, parseTaskRefValue, sameTaskRef } from './task-ref.js';
 import { assertKnownKeys, assertRecord } from './validation.js';
 
@@ -37,10 +37,10 @@ export interface ReviewLedgerContext {
 }
 
 export interface ReviewLedgerV1 {
-  /** Present only on explicitly enabled man delivery tasks. */
-  delivery?: ManReviewEvidence;
+  /** Present only on explicitly enabled star delivery tasks. */
+  delivery?: StarReviewEvidence;
   schemaVersion: 1;
-  canonicalizationVersion: 'mancode-jcs-v1';
+  canonicalizationVersion: 'starcode-jcs-v1';
   taskRef: TaskRef;
   revision: number;
   status: ReviewLedgerStatus;
@@ -143,7 +143,7 @@ export function parseReviewLedger(value: unknown): ReviewLedgerV1 {
   if (value.schemaVersion !== 1) {
     throw new Error('review ledger schemaVersion must be 1');
   }
-  if (value.canonicalizationVersion !== 'mancode-jcs-v1') {
+  if (value.canonicalizationVersion !== 'starcode-jcs-v1') {
     throw new Error('review ledger canonicalizationVersion is invalid');
   }
   if (value.depth !== 'targeted' && value.depth !== 'full') {
@@ -153,9 +153,9 @@ export function parseReviewLedger(value: unknown): ReviewLedgerV1 {
   const ledger: ReviewLedgerV1 = {
     ...(value.delivery === undefined
       ? {}
-      : { delivery: parseManReviewEvidence(value.delivery) }),
+      : { delivery: parseStarReviewEvidence(value.delivery) }),
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef,
     revision: parsePositiveInteger(value.revision, 'review ledger revision'),
     status: parseReviewStatus(value.status),
@@ -192,7 +192,7 @@ export function parseReviewLedger(value: unknown): ReviewLedgerV1 {
   };
   assertReviewLedgerShape(ledger);
   if (taskRef.namespace === 'shared' && ledger.delivery)
-    assertSharedTextSafe(JSON.stringify(ledger.delivery), 'man module review');
+    assertSharedTextSafe(JSON.stringify(ledger.delivery), 'star module review');
   if (ledger.contentDigest !== reviewLedgerDigest(ledger)) {
     throw new Error(
       'review ledger contentDigest does not match canonical content',

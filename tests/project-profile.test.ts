@@ -12,12 +12,19 @@ describe('project profile', () => {
   const dirs: string[] = [];
   afterEach(async () =>
     Promise.all(
-      dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
+      dirs.splice(0).map((dir) =>
+        rm(dir, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        }),
+      ),
     ),
   );
 
   it('keeps an unknown project unknown instead of assuming a web stack', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     const profile = await detectProjectProfile(dir);
     expect(profile.projectKind).toBe('unknown');
@@ -26,7 +33,7 @@ describe('project profile', () => {
   });
 
   it('recognizes top-level source files as project evidence', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await Promise.all([
       writeFile(path.join(dir, 'index.html'), '<canvas id="game"></canvas>\n'),
@@ -38,7 +45,7 @@ describe('project profile', () => {
   });
 
   it('does not infer project evidence from assets or nested source files', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await mkdir(path.join(dir, 'game'));
     await Promise.all([
@@ -51,7 +58,7 @@ describe('project profile', () => {
   });
 
   it('recognizes a Go backend without package.json', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await writeFile(path.join(dir, 'go.mod'), 'module example\n', 'utf-8');
     await mkdir(path.join(dir, 'server'));
@@ -62,7 +69,7 @@ describe('project profile', () => {
   });
 
   it('recognizes a mobile project without treating it as a web project', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await writeFile(
       path.join(dir, 'pubspec.yaml'),
@@ -84,7 +91,7 @@ describe('project profile', () => {
   ] as const)(
     'does not treat a native %s manifest as a second mixed-project backend',
     async (_, manifest, sourceDir) => {
-      const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+      const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
       dirs.push(dir);
       await writeFile(path.join(dir, manifest), '', 'utf-8');
       await mkdir(path.join(dir, sourceDir));
@@ -101,7 +108,7 @@ describe('project profile', () => {
   );
 
   it('recognizes a web UI and browser automation only from detected dependencies', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await writeFile(
       path.join(dir, 'package.json'),
@@ -131,7 +138,7 @@ describe('project profile', () => {
   ] as const)(
     'classifies a %s project without unrelated UI assumptions',
     async (_, pkg, kind, expectedUiAssets) => {
-      const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+      const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
       dirs.push(dir);
       if (pkg) {
         await writeFile(
@@ -151,7 +158,7 @@ describe('project profile', () => {
   );
 
   it('keeps a bare Go module unknown instead of assuming a backend', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await writeFile(path.join(dir, 'go.mod'), 'module example\n', 'utf-8');
 
@@ -163,7 +170,7 @@ describe('project profile', () => {
   });
 
   it('recognizes a Dart CLI without inventing Flutter or UI', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await writeFile(
       path.join(dir, 'pubspec.yaml'),
@@ -181,7 +188,7 @@ describe('project profile', () => {
   });
 
   it('recognizes a mixed web and Go repository', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await writeFile(path.join(dir, 'go.mod'), 'module example\n', 'utf-8');
     await writeFile(
@@ -199,7 +206,7 @@ describe('project profile', () => {
   });
 
   it('emits executable Node validation commands for the detected package manager', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await writeFile(
       path.join(dir, 'package.json'),
@@ -217,7 +224,7 @@ describe('project profile', () => {
   });
 
   it('detects shadcn from peer dependencies and the existing UI directory', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await writeFile(
       path.join(dir, 'package.json'),
@@ -241,7 +248,7 @@ describe('project profile', () => {
   });
 
   it('keeps a React package with an exports contract classified as a library', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await writeFile(
       path.join(dir, 'package.json'),
@@ -259,7 +266,7 @@ describe('project profile', () => {
   });
 
   it('keeps an explicit React-based terminal application classified as a CLI', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-profile-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-profile-'));
     dirs.push(dir);
     await writeFile(
       path.join(dir, 'package.json'),

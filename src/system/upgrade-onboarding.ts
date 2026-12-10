@@ -99,7 +99,7 @@ function askTerminal(prompt: string): Promise<string | null> {
       if (settled) return;
       settled = true;
       rl.close();
-      reject(new Error('MANCODE_UPGRADE_CANCELLED'));
+      reject(new Error('STARCODE_UPGRADE_CANCELLED'));
     });
     rl.question(prompt, finish);
   });

@@ -1,9 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { installMancodeCore, readTextIfExists } from './common.js';
+import { installStarcodeCore, readTextIfExists } from './common.js';
 import {
-  DEFAULT_MANCODE_END_MARKER,
-  DEFAULT_MANCODE_START_MARKER,
+  DEFAULT_STARCODE_END_MARKER,
+  DEFAULT_STARCODE_START_MARKER,
   replaceManagedBlock,
 } from './managed-block.js';
 import { installCopilotPrompts } from './mode-skills.js';
@@ -14,7 +14,7 @@ export async function installCopilot(
   projectRoot: string,
   options: InstallAdapterOptions,
 ): Promise<void> {
-  await installMancodeCore(projectRoot);
+  await installStarcodeCore(projectRoot);
 
   const githubDir = path.join(projectRoot, '.github');
   await mkdir(githubDir, { recursive: true });
@@ -37,10 +37,10 @@ export async function installCopilot(
   });
 
   const sections = [
-    DEFAULT_MANCODE_START_MARKER,
-    '<!-- Managed by mancode. Do not edit this block manually. -->',
+    DEFAULT_STARCODE_START_MARKER,
+    '<!-- Managed by starcode. Do not edit this block manually. -->',
     '',
-    '# mancode for GitHub Copilot',
+    '# starcode for GitHub Copilot',
     '',
     sharedContent.trim(),
   ];
@@ -49,7 +49,7 @@ export async function installCopilot(
     sections.push('', renderCopilotPromptConventions());
   }
 
-  sections.push(DEFAULT_MANCODE_END_MARKER);
+  sections.push(DEFAULT_STARCODE_END_MARKER);
 
   await writeFile(
     instructionsPath,
@@ -62,15 +62,15 @@ export async function installCopilot(
 
 function renderCopilotPromptConventions(): string {
   return [
-    '## mancode Prompt Conventions',
+    '## starcode Prompt Conventions',
     '',
-    'GitHub Copilot does not provide native mancode slash commands, hooks, or isolated subagents. Treat these names as user prompt conventions:',
+    'GitHub Copilot does not provide native starcode slash commands, hooks, or isolated subagents. Treat these names as user prompt conventions:',
     '',
-    '- man: use progressive research, planning, implementation, verification, and bounded risk-based review.',
-    '- manba: diagnose bugs and validate real user flows or regressions.',
-    '- manteam: read team memory and write handoff-friendly summaries.',
-    '- manps: prefer `mancode manps [area]` before cleanup.',
-    '- mansolo: exit any active mode and return to default solo behavior.',
+    '- star: use progressive research, planning, implementation, verification, and bounded risk-based review.',
+    '- starba: diagnose bugs and validate real user flows or regressions.',
+    '- starteam: read team memory and write handoff-friendly summaries.',
+    '- starps: prefer `starcode starps [area]` before cleanup.',
+    '- starsolo: exit any active mode and return to default solo behavior.',
     '',
     'These correspond to prompt files in `.github/prompts/`. Select the matching prompt to activate a mode.',
   ].join('\n');

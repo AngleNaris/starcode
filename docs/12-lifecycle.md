@@ -5,7 +5,7 @@
 ## 初始化
 
 ```text
-mancode init
+starcode init
   → 检查项目与 legacy/Continuity 物理布局
   → 检测 Project Profile
   → 创建 schema.json，状态 initializing
@@ -15,9 +15,9 @@ mancode init
   → 最后切换为 v3_active
 ```
 
-已有 legacy authority 时，普通初始化会拒绝覆盖。使用 `mancode migrate context --dry-run` 检查，再通过 stage、resolve 和显式 activation 迁移。
+已有 legacy authority 时，普通初始化会拒绝覆盖。使用 `starcode migrate context --dry-run` 检查，再通过 stage、resolve 和显式 activation 迁移。
 
-`.mancode` 已存在但只含非 Continuity 草稿（发布工件、其他工具备份，且 `local/` 下没有 sessions/workflows/cache/quarantine/publish/runtime）时，交互式 `mancode init` 询问是否把它移到一边并继续；成功后内容归位到 `.mancode/local/`（未知顶层条目进 `local/preinit-scratch/`）。非交互调用得到描述性拒绝（`MANCODE_V3_SCRATCH_TARGET_REQUIRES_CHOICE`），空目录则被静默移除。含权威内容的 `.mancode` 永远拒绝覆盖（`MANCODE_V3_TARGET_EXISTS`）。
+`.starcode` 已存在但只含非 Continuity 草稿（发布工件、其他工具备份，且 `local/` 下没有 sessions/workflows/cache/quarantine/publish/runtime）时，交互式 `starcode init` 询问是否把它移到一边并继续；成功后内容归位到 `.starcode/local/`（未知顶层条目进 `local/preinit-scratch/`）。非交互调用得到描述性拒绝（`STARCODE_V3_SCRATCH_TARGET_REQUIRES_CHOICE`），空目录则被静默移除。含权威内容的 `.starcode` 永远拒绝覆盖（`STARCODE_V3_TARGET_EXISTS`）。
 
 ## 会话与任务
 
@@ -46,13 +46,13 @@ session 是本地便利状态。关闭一个 session 不会关闭任务，也不
 
 完成门禁读取整个 Task Aggregate。requirements、plan、review、verification、子任务、claim 与 repair 状态必须同时满足策略。
 
-`mancode context compact` 先列出候选，再删除符合 retention policy 的本地 cache、终态 workflow 产物或 repair journal。active task、milestone、被引用 checkpoint 和未完成 operation 不会被静默删除；shared 删除需要显式确认。
+`starcode context compact` 先列出候选，再删除符合 retention policy 的本地 cache、终态 workflow 产物或 repair journal。active task、milestone、被引用 checkpoint 和未完成 operation 不会被静默删除；shared 删除需要显式确认。
 
 ## 团队与跨 clone
 
 本地 transport 在同一 Git common directory 内共享协调权威。git-ref transport 只在显式 pull/push 后更新，并通过 remote revision 与 ownership fence 做 CAS。
 
-业务 Git 内容、分支和 worktree 不由 mancode 自动同步。跨 clone handoff 的接收者必须同时取得对应代码基线。
+业务 Git 内容、分支和 worktree 不由 starcode 自动同步。跨 clone handoff 的接收者必须同时取得对应代码基线。
 
 ## 发布证据
 
@@ -60,7 +60,7 @@ session 是本地便利状态。关闭一个 session 不会关闭任务，也不
 
 `npm run release:check -- --candidate <完整提交 SHA>` 从最终 `origin/main` 候选创建干净
 checkout，运行完整自动化、真实双 clone/legacy fixture、audit、pack 与 tarball 安装
-smoke，并把报告和候选 tarball 保存在 `.mancode/local/release-evidence/`。候选必须同时
+smoke，并把报告和候选 tarball 保存在 `.starcode/local/release-evidence/`。候选必须同时
 等于本地 HEAD 和 `origin/main`，检查期间 main 不得变化。该命令不会执行 `npm publish`
 或修改 dist-tag。
 

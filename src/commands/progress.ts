@@ -91,7 +91,7 @@ context, poll it with an agent, or turn ordinary Solo work into tasks for the pa
       await perform(async () => {
         const root = process.cwd();
         if (!(await readProjectProgressBinding(root)))
-          throw new Error('MANCODE_PROGRESS_NOT_BOUND');
+          throw new Error('STARCODE_PROGRESS_NOT_BOUND');
         const expected = await readProjectProgressSnapshotVersion(root);
         const controller = await (
           integration.createController ?? createProjectProgressController
@@ -132,7 +132,7 @@ context, poll it with an agent, or turn ordinary Solo work into tasks for the pa
       await perform(async () => {
         const root = process.cwd();
         if (!(await readProjectProgressBinding(root)))
-          throw new Error('MANCODE_PROGRESS_NOT_BOUND');
+          throw new Error('STARCODE_PROGRESS_NOT_BOUND');
         const controller = await (
           integration.createController ?? createProjectProgressController
         )(root);
@@ -173,9 +173,9 @@ async function perform(work: () => Promise<unknown>): Promise<void> {
         status: 'unavailable',
         code:
           error instanceof Error &&
-          /^MANCODE_[A-Z_]{1,100}$/.test(error.message)
+          /^STARCODE_[A-Z_]{1,100}$/.test(error.message)
             ? error.message
-            : 'MANCODE_PROGRESS_FAILED',
+            : 'STARCODE_PROGRESS_FAILED',
       }),
     );
     process.exitCode = 1;

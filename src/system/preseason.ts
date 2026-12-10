@@ -12,6 +12,10 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
+import {
+  OVERLOAD_SOURCE_EXTENSIONS,
+  scanOverloadedFiles,
+} from './preseason-overload.js';
 
 export type PreseasonSeverity = 'P0' | 'P1' | 'P2';
 export type PreseasonIssueType =
@@ -143,24 +147,30 @@ interface PreseasonScanner {
 
 const IGNORE_DIRS = new Set([
   '.git',
-  '.mancode',
+  '.starcode',
   '.claude',
   'node_modules',
   'dist',
   'build',
   'coverage',
+  '.next',
+  '.nuxt',
+  '.output',
+  '.svelte-kit',
+  '.turbo',
+  '.cache',
+  'out',
+  '.vite',
+  '.parcel-cache',
+  'storybook-static',
 ]);
 
-const SOURCE_EXTENSIONS = new Set([
-  '.js',
-  '.jsx',
-  '.ts',
-  '.tsx',
-  '.vue',
-  '.svelte',
-  '.css',
-  '.md',
-]);
+const SOURCE_EXTENSIONS = new Set([...OVERLOAD_SOURCE_EXTENSIONS, '.md']);
+const SEVERITY_RANK: Record<PreseasonSeverity, number> = {
+  P0: 0,
+  P1: 1,
+  P2: 2,
+};
 const MAX_SCAN_DEPTH = 20;
 const MAX_PROJECT_FILES = 5000;
 const DEPCRUISE_TIMEOUT_MS = 15_000;
@@ -208,6 +218,11 @@ const SCANNERS: PreseasonScanner[] = [
     areas: ['all'],
     scan: ({ projectRoot }) => scanArchitecture(projectRoot),
   },
+  {
+    name: 'overloaded-files',
+    areas: ['all'],
+    scan: ({ projectRoot, files }) => scanOverloadedFiles(projectRoot, files),
+  },
 ];
 
 export async function runPreseasonScan(
@@ -223,11 +238,16 @@ export async function runPreseasonScan(
     normalizedArea === 'dead-code' ||
     normalizedArea === 'config';
   const files = needsFiles ? await listProjectFiles(projectRoot) : [];
-  const issues = (
-    await scanArea(projectRoot, normalizedArea, pkg, files)
-  ).slice(0, 20);
+  const rawIssues = await scanArea(projectRoot, normalizedArea, pkg, files);
+  const issues = [...rawIssues]
+    .sort(
+      (left, right) =>
+        SEVERITY_RANK[left.severity] - SEVERITY_RANK[right.severity],
+    )
+    .slice(0, 20);
 
-  const storageRoot = options.storageRoot ?? path.join(projectRoot, '.mancode');
+  const storageRoot =
+    options.storageRoot ?? path.join(projectRoot, '.starcode');
   const reportDir = path.join(storageRoot, 'preseason-reports');
   await mkdir(reportDir, { recursive: true });
   const issueDbPath = path.join(storageRoot, 'preseason-issues.json');
@@ -261,7 +281,7 @@ export async function runPreseasonRemediation(
 ): Promise<PreseasonRemediationResult> {
   const issueDbPath =
     options.issueDbPath ??
-    path.join(projectRoot, '.mancode', 'preseason-issues.json');
+    path.join(projectRoot, '.starcode', 'preseason-issues.json');
   const database = await readIssueDatabase(issueDbPath);
   const keys = new Set(issues.map((issue) => issueKey(issue)));
   const targets = database.issues.filter(
@@ -403,7 +423,7 @@ export function renderPreseasonReport(report: PreseasonReport): string {
   const bySeverity = (severity: PreseasonSeverity) =>
     report.issues.filter((issue) => issue.severity === severity);
 
-  return `# mancode preseason report
+  return `# starcode preseason report
 
 Generated: ${report.generatedAt}
 Area: ${report.area}
@@ -454,7 +474,7 @@ async function walk(
   for (const entry of entries) {
     if (IGNORE_DIRS.has(entry)) continue;
     const abs = path.join(current, entry);
-    const rel = path.relative(root, abs);
+    const rel = path.relative(root, abs).split(path.sep).join('/');
     let info: Stats;
     try {
       info = await lstat(abs);
@@ -495,7 +515,7 @@ function scanScripts(pkg: PackageJson | null): PreseasonIssue[] {
         title: 'package.json not found',
         file: 'package.json',
         detail:
-          'No package.json was found, so mancode cannot infer validation commands.',
+          'No package.json was found, so starcode cannot infer validation commands.',
         recommendation:
           'Add package.json scripts or document validation commands in README.',
       },
@@ -769,7 +789,24 @@ async function scanArchitecture(
     '.bin',
     process.platform === 'win32' ? 'depcruise.cmd' : 'depcruise',
   );
-  const binary = pathExistsSync(localBinary) ? localBinary : 'depcruise';
+  let binary = pathExistsSync(localBinary) ? localBinary : 'depcruise';
+  if (process.platform === 'win32' && binary === 'depcruise') {
+    const search = (process.env.PATH ?? '')
+      .split(path.delimiter)
+      .filter(Boolean);
+    const resolved = search
+      .flatMap((dir) =>
+        ['.cmd', '.exe', '.bat'].map((ext) =>
+          path.join(dir, `depcruise${ext}`),
+        ),
+      )
+      .find(pathExistsSync);
+    if (!resolved)
+      return (await hasDependencyCruiserConfig(projectRoot))
+        ? [architectureScannerUnavailableIssue()]
+        : [];
+    binary = resolved;
+  }
   const result = await runDepcruise(binary, projectRoot);
 
   if (result.status === 'not-found') {
@@ -873,6 +910,7 @@ function runDepcruise(
         timeout: DEPCRUISE_TIMEOUT_MS,
         maxBuffer: DEPCRUISE_MAX_BUFFER,
         shell: needsShell,
+        windowsHide: true,
       },
       (error, stdout, stderr) => {
         if (!error) {
@@ -893,7 +931,12 @@ function runDepcruise(
           killed?: boolean;
           signal?: NodeJS.Signals;
         };
-        if (nodeError.code === 'ENOENT') {
+        if (
+          nodeError.code === 'ENOENT' ||
+          (process.platform === 'win32' &&
+            (Number(nodeError.code) === 9009 ||
+              /not recognized|不是内部或外部命令/i.test(stderr)))
+        ) {
           resolve({
             status: 'not-found',
             stdout: '',

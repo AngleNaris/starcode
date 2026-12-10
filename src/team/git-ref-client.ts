@@ -9,7 +9,7 @@ export function createGitRefTeamManifestStore(
   manifest: SchemaManifest,
 ): GitRefTeamManifestStore {
   if (config.transport.mode !== 'git-ref' || config.transport.remote === null) {
-    throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+    throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
   }
   return new GitRefTeamManifestStore({
     projectRoot,

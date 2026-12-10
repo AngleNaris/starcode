@@ -24,7 +24,7 @@ try {
     sha256: createHash('sha256').update(text).digest('hex'),
   });
   const files = [
-    'AGENTS.md', '.agents/skills/man/SKILL.md',
+    'AGENTS.md', '.agents/skills/star/SKILL.md',
     'src/installers/v3-adapter.ts', 'src/context/design-guidance.ts',
     'src/context/accepted-state-narrative-guidance.ts',
   ];
@@ -34,7 +34,7 @@ try {
   for (const platform of ['codex', 'claude-code']) {
     generated[platform] = {
       bootstrap: metrics(renderer.renderV3Bootstrap(platform)),
-      modes: Object.fromEntries(['man', 'manba', 'manteam', 'manps', 'mansolo']
+      modes: Object.fromEntries(['star', 'starba', 'starteam', 'starps', 'starsolo']
         .map(mode => [mode, metrics(renderer.renderV3ModeEntry(mode, platform))])),
     };
   }

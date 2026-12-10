@@ -44,7 +44,7 @@ import {
 import { acquireV3Claim } from '../src/team/claim-acquisition.js';
 import { createV3HandoffDraft } from '../src/team/handoff-operation.js';
 import { parseProjectConfig } from '../src/team/policy.js';
-import { confirmManteamPlan } from './helpers/manteam-plan.js';
+import { confirmStarteamPlan } from './helpers/starteam-plan.js';
 
 const execFile = promisify(execFileCallback);
 const NOW = new Date('2026-07-21T12:00:00.000Z');
@@ -55,13 +55,18 @@ describe('V3 local workflow reframe', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-reframe-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-reframe-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('archives the confirmed contract, releases claims, and returns a shared workflow to clarification', async () => {
@@ -69,7 +74,7 @@ describe('V3 local workflow reframe', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Reframe a shared workflow without losing its confirmed evidence.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: actors.sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -78,7 +83,7 @@ describe('V3 local workflow reframe', () => {
       operationId: id(11),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: created.taskRef,
       sessionId: actors.sessionId,
@@ -244,7 +249,7 @@ describe('V3 local workflow reframe', () => {
     });
     await expect(readSession(root, actors.sessionId)).resolves.toMatchObject({
       activeTaskRef: created.taskRef,
-      activeMode: 'manteam',
+      activeMode: 'starteam',
       lastSeenRevision: reframed.metadata.revision,
     });
   });
@@ -254,7 +259,7 @@ describe('V3 local workflow reframe', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Reject a checkpoint ID already owned by another operation.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: actors.sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -263,7 +268,7 @@ describe('V3 local workflow reframe', () => {
       operationId: id(501),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: created.taskRef,
       sessionId: actors.sessionId,
@@ -290,7 +295,7 @@ describe('V3 local workflow reframe', () => {
       expectedTaskRevision: existing.metadata.revision,
       checkpointId,
       operationId: id(504),
-      error: 'MANCODE_CHECKPOINT_ID_CONFLICT',
+      error: 'STARCODE_CHECKPOINT_ID_CONFLICT',
     });
   });
 
@@ -300,7 +305,7 @@ describe('V3 local workflow reframe', () => {
     const parent = await createV3Workflow({
       projectRoot: childRoot,
       task: 'Keep the parent stable while its diagnostic child is active.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId: childActors.sessionId,
       client: 'vitest',
       taskId: id(20),
@@ -317,7 +322,7 @@ describe('V3 local workflow reframe', () => {
     await createV3Workflow({
       projectRoot: childRoot,
       task: 'Diagnose the parent verification failure.',
-      workflowMode: 'manba',
+      workflowMode: 'starba',
       sessionId: childActors.sessionId,
       client: 'vitest',
       parentTaskRef: parent.taskRef,
@@ -332,7 +337,7 @@ describe('V3 local workflow reframe', () => {
       expectedTaskRevision: parentAtVerification.revision,
       checkpointId: id(24),
       operationId: id(25),
-      error: 'MANCODE_REFRAME_ACTIVE_CHILD',
+      error: 'STARCODE_REFRAME_ACTIVE_CHILD',
     });
 
     const handoffRoot = await caseRoot(root, 'open-handoff');
@@ -344,7 +349,7 @@ describe('V3 local workflow reframe', () => {
     const shared = await createV3Workflow({
       projectRoot: handoffRoot,
       task: 'Keep a draft handoff intact when reframe is rejected.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: handoffActors.sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -354,7 +359,7 @@ describe('V3 local workflow reframe', () => {
       operationId: id(31),
       now: NOW,
     });
-    const sharedPlan = await confirmManteamPlan({
+    const sharedPlan = await confirmStarteamPlan({
       projectRoot: handoffRoot,
       taskRef: shared.taskRef,
       sessionId: handoffActors.sessionId,
@@ -383,7 +388,7 @@ describe('V3 local workflow reframe', () => {
       expectedTaskRevision: sharedBefore.metadata.revision,
       checkpointId: id(36),
       operationId: id(37),
-      error: 'MANCODE_REFRAME_OPEN_HANDOFF',
+      error: 'STARCODE_REFRAME_OPEN_HANDOFF',
     });
 
     const soloRoot = await caseRoot(root, 'active-solo');
@@ -391,7 +396,7 @@ describe('V3 local workflow reframe', () => {
     const solo = await createV3Workflow({
       projectRoot: soloRoot,
       task: 'Keep the active solo assignment intact.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId: soloActors.sessionId,
       client: 'vitest',
       taskId: id(40),
@@ -436,7 +441,7 @@ describe('V3 local workflow reframe', () => {
       expectedTaskRevision: assignment.metadata.revision,
       checkpointId: id(45),
       operationId: id(46),
-      error: 'MANCODE_REFRAME_ACTIVE_SOLO',
+      error: 'STARCODE_REFRAME_ACTIVE_SOLO',
     });
   });
 
@@ -477,13 +482,13 @@ describe('V3 local workflow reframe', () => {
     );
   });
 
-  it('rejects terminal, repair-pending, manba, and git-ref workflows without a reframe journal', async () => {
+  it('rejects terminal, repair-pending, starba, and git-ref workflows without a reframe journal', async () => {
     const terminalRoot = await caseRoot(root, 'terminal');
     const terminalActors = await bootstrap(terminalRoot);
     const terminal = await createV3Workflow({
       projectRoot: terminalRoot,
       task: 'Do not reopen an abandoned workflow through reframe.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId: terminalActors.sessionId,
       client: 'vitest',
       taskId: id(50),
@@ -506,7 +511,7 @@ describe('V3 local workflow reframe', () => {
       expectedTaskRevision: abandoned.metadata.revision,
       checkpointId: id(53),
       operationId: id(54),
-      error: /MANCODE_(?:REFRAME|WORKFLOW)_/,
+      error: /STARCODE_(?:REFRAME|WORKFLOW)_/,
     });
 
     const repairRoot = await caseRoot(root, 'pending-repair');
@@ -514,7 +519,7 @@ describe('V3 local workflow reframe', () => {
     const repair = await createV3Workflow({
       projectRoot: repairRoot,
       task: 'Do not reframe a workflow that requires operation repair.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId: repairActors.sessionId,
       client: 'vitest',
       taskId: id(60),
@@ -536,29 +541,29 @@ describe('V3 local workflow reframe', () => {
       expectedTaskRevision: pendingRepair.revision,
       checkpointId: id(63),
       operationId: id(64),
-      error: /MANCODE_(?:REFRAME|TASK|OPERATION)_/,
+      error: /STARCODE_(?:REFRAME|TASK|OPERATION)_/,
     });
 
-    const manbaRoot = await caseRoot(root, 'manba');
-    const manbaActors = await bootstrap(manbaRoot);
-    const manba = await createV3Workflow({
-      projectRoot: manbaRoot,
+    const starbaRoot = await caseRoot(root, 'starba');
+    const starbaActors = await bootstrap(starbaRoot);
+    const starba = await createV3Workflow({
+      projectRoot: starbaRoot,
       task: 'Do not apply requirements reframe to a diagnostic workflow.',
-      workflowMode: 'manba',
-      sessionId: manbaActors.sessionId,
+      workflowMode: 'starba',
+      sessionId: starbaActors.sessionId,
       client: 'vitest',
       taskId: id(70),
       operationId: id(71),
       now: NOW,
     });
     await expectRejectedWithoutAuthorityChange({
-      projectRoot: manbaRoot,
-      taskRef: manba.taskRef,
-      sessionId: manbaActors.sessionId,
-      expectedTaskRevision: manba.metadata.revision,
+      projectRoot: starbaRoot,
+      taskRef: starba.taskRef,
+      sessionId: starbaActors.sessionId,
+      expectedTaskRevision: starba.metadata.revision,
       checkpointId: id(72),
       operationId: id(73),
-      error: /MANCODE_REFRAME_/,
+      error: /STARCODE_REFRAME_/,
     });
 
     const gitRefRoot = await caseRoot(root, 'git-ref');
@@ -566,7 +571,7 @@ describe('V3 local workflow reframe', () => {
     const gitRef = await createV3Workflow({
       projectRoot: gitRefRoot,
       task: 'Reject reframe whenever project transport is git-ref.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId: gitRefActors.sessionId,
       client: 'vitest',
       taskId: id(80),
@@ -581,7 +586,7 @@ describe('V3 local workflow reframe', () => {
       expectedTaskRevision: gitRef.metadata.revision,
       checkpointId: id(82),
       operationId: id(83),
-      error: 'MANCODE_REFRAME_GIT_REF_UNSUPPORTED',
+      error: 'STARCODE_REFRAME_GIT_REF_UNSUPPORTED',
     });
   });
 
@@ -590,7 +595,7 @@ describe('V3 local workflow reframe', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Keep an existing clarification draft unchanged.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId: actors.sessionId,
       client: 'vitest',
       taskId: id(80),
@@ -605,7 +610,7 @@ describe('V3 local workflow reframe', () => {
       expectedTaskRevision: created.metadata.revision,
       checkpointId: id(82),
       operationId: id(83),
-      error: 'MANCODE_REFRAME_REQUIREMENTS_NOT_CONFIRMED',
+      error: 'STARCODE_REFRAME_REQUIREMENTS_NOT_CONFIRMED',
     });
   });
 });
@@ -618,7 +623,7 @@ async function assertChildReframeRace(
   const parent = await createV3Workflow({
     projectRoot,
     task: 'Race requirements reframe against a diagnostic child.',
-    workflowMode: 'man',
+    workflowMode: 'star',
     sessionId: actors.sessionId,
     client: 'vitest',
     taskId: id(200),
@@ -674,7 +679,7 @@ async function assertChildReframeRace(
     createV3Workflow({
       projectRoot,
       task: 'Diagnose the verification failure before parent reframe.',
-      workflowMode: 'manba',
+      workflowMode: 'starba',
       sessionId: actors.sessionId,
       client: 'vitest',
       parentTaskRef: parent.taskRef,
@@ -746,7 +751,7 @@ async function assertHandoffReframeRace(
   const created = await createV3Workflow({
     projectRoot,
     task: 'Race a named handoff against requirements reframe.',
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     sessionId: actors.sessionId,
     client: 'vitest',
     sharedPrivacyConfirmed: true,
@@ -756,7 +761,7 @@ async function assertHandoffReframeRace(
     operationId: id(301),
     now: NOW,
   });
-  const planned = await confirmManteamPlan({
+  const planned = await confirmStarteamPlan({
     projectRoot,
     taskRef: created.taskRef,
     sessionId: actors.sessionId,
@@ -876,7 +881,7 @@ async function assertSoloReframeRace(
   const created = await createV3Workflow({
     projectRoot,
     task: 'Race solo execution assignment against requirements reframe.',
-    workflowMode: 'man',
+    workflowMode: 'star',
     sessionId: actors.sessionId,
     client: 'vitest',
     taskId: id(400),
@@ -1004,7 +1009,7 @@ async function runPausedCanonicalLockRace<Winner>(
     loserResult.reason instanceof Error
       ? loserResult.reason.message
       : String(loserResult.reason),
-  ).toBe('MANCODE_LOCK_HELD');
+  ).toBe('STARCODE_LOCK_HELD');
   if (winnerResult.status === 'rejected') throw winnerResult.reason;
   return winnerResult.value;
 }
@@ -1190,14 +1195,14 @@ async function forceGitRefTransport(projectRoot: string): Promise<void> {
     revision: project.config.revision + 1,
     transport: {
       mode: 'git-ref',
-      remote: 'origin/mancode-team',
+      remote: 'origin/starcode-team',
       epoch: project.config.transport.epoch + 1,
     },
     lastOperationId: id(90),
     updatedAt: NOW.toISOString(),
   });
   await writeFile(
-    path.join(projectRoot, '.mancode', 'shared', 'config.json'),
+    path.join(projectRoot, '.starcode', 'shared', 'config.json'),
     `${JSON.stringify(config, null, 2)}\n`,
   );
 }

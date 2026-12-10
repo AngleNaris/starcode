@@ -65,7 +65,7 @@ export interface GreenfieldInitializationJournalV1 {
   workspaceId: Ulid;
   state: GreenfieldInitializationState;
   stagingDirectoryName: string;
-  targetDirectoryName: '.mancode';
+  targetDirectoryName: '.starcode';
   manifestDigest: string;
   configDigest: string;
   policyDigest: string;
@@ -120,7 +120,7 @@ const V3_IGNORE = [
 ];
 
 /**
- * Creates a V3 root next to, rather than inside, .mancode.  No legacy path is
+ * Creates a V3 root next to, rather than inside, .starcode.  No legacy path is
  * touched.  The only rollback-safe state is this named staging directory.
  */
 export async function stageGreenfieldInitialization(
@@ -140,7 +140,7 @@ export async function stageGreenfieldInitialization(
     await mkdir(stagingRoot);
   } catch (error) {
     if (isAlreadyExists(error)) {
-      throw new Error('MANCODE_GREENFIELD_STAGING_EXISTS');
+      throw new Error('STARCODE_GREENFIELD_STAGING_EXISTS');
     }
     throw error;
   }
@@ -177,7 +177,7 @@ export async function stageGreenfieldInitialization(
     workspaceId: normalized.workspaceId,
     state: 'staged',
     stagingDirectoryName: path.basename(stagingRoot),
-    targetDirectoryName: '.mancode',
+    targetDirectoryName: '.starcode',
     manifestDigest: digestCanonicalJson(manifest),
     configDigest: digestCanonicalJson(config),
     policyDigest: digestCanonicalJson(policy),
@@ -222,7 +222,7 @@ export async function publishGreenfieldInitialization(
   const targetRoot = greenfieldTargetPath(root);
   const journal = await readGreenfieldJournal(stagingRoot, input.operationId);
   if (journal.state !== 'staged') {
-    throw new Error('MANCODE_GREENFIELD_STAGING_STATE_INVALID');
+    throw new Error('STARCODE_GREENFIELD_STAGING_STATE_INVALID');
   }
   await assertStageMatchesJournal(stagingRoot, journal);
   const stagedManifest = await readManifest(stagingRoot);
@@ -232,7 +232,7 @@ export async function publishGreenfieldInitialization(
     journal.adapterPlans,
   );
   if ((await lstatOrNull(targetRoot)) !== null) {
-    throw new Error('MANCODE_V3_TARGET_EXISTS');
+    throw new Error('STARCODE_V3_TARGET_EXISTS');
   }
   await rename(stagingRoot, targetRoot);
   throwIfOperationCrashInjected('greenfield_initialize', 'publish-v3-root');
@@ -270,18 +270,18 @@ export async function recoverGreenfieldInitialization(
     lstatOrNull(targetRoot),
   ]);
   if (stagingStat !== null && targetStat !== null) {
-    throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+    throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
   }
   if (stagingStat !== null) {
     const journal = await readGreenfieldJournal(stagingRoot, input.operationId);
     if (journal.state !== 'staged') {
-      throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+      throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
     }
     await assertStageMatchesJournal(stagingRoot, journal);
     return 'safe_abort_available';
   }
   if (targetStat === null) {
-    throw new Error('MANCODE_GREENFIELD_INITIALIZATION_NOT_FOUND');
+    throw new Error('STARCODE_GREENFIELD_INITIALIZATION_NOT_FOUND');
   }
   const journal = await readGreenfieldJournal(targetRoot, input.operationId);
   const manifest = await readManifest(targetRoot);
@@ -295,12 +295,12 @@ export async function recoverGreenfieldInitialization(
     manifest.activationState !== 'initializing' &&
     manifest.activationState !== 'v3_active'
   ) {
-    throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+    throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
   }
   if (manifest.activationState === 'v3_active') {
     await assertPublishedConfigPolicyMatchesJournal(targetRoot, journal);
     if (manifest.lastOperationId !== journal.operationId) {
-      throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+      throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
     }
     const reconciled = await writeJournalAt(targetRoot, {
       ...journal,
@@ -329,14 +329,14 @@ export async function abortStagedGreenfieldInitialization(
   assertUlid(operationId, 'greenfield operationId');
   const stagingRoot = greenfieldStagingPath(root, operationId);
   if ((await lstatOrNull(greenfieldTargetPath(root))) !== null) {
-    throw new Error('MANCODE_GREENFIELD_ROLLBACK_FORBIDDEN');
+    throw new Error('STARCODE_GREENFIELD_ROLLBACK_FORBIDDEN');
   }
   const journal = await readGreenfieldJournal(stagingRoot, operationId);
   if (
     journal.state !== 'staged' ||
     journal.stagingDirectoryName !== path.basename(stagingRoot)
   ) {
-    throw new Error('MANCODE_GREENFIELD_ROLLBACK_FORBIDDEN');
+    throw new Error('STARCODE_GREENFIELD_ROLLBACK_FORBIDDEN');
   }
   await assertStageMatchesJournal(stagingRoot, journal);
   await rm(stagingRoot, { recursive: true, force: false });
@@ -347,11 +347,11 @@ export function greenfieldStagingPath(
   operationId: Ulid,
 ): string {
   assertUlid(operationId, 'greenfield operationId');
-  return path.join(path.resolve(projectRoot), `.mancode.init-${operationId}`);
+  return path.join(path.resolve(projectRoot), `.starcode.init-${operationId}`);
 }
 
 export function greenfieldTargetPath(projectRoot: string): string {
-  return path.join(path.resolve(projectRoot), '.mancode');
+  return path.join(path.resolve(projectRoot), '.starcode');
 }
 
 export function parseGreenfieldInitializationJournal(
@@ -397,13 +397,15 @@ export function parseGreenfieldInitializationJournal(
   }
   if (
     typeof value.stagingDirectoryName !== 'string' ||
-    !/^\.mancode\.init-[0-9A-HJKMNP-TV-Z]{26}$/.test(value.stagingDirectoryName)
+    !/^\.starcode\.init-[0-9A-HJKMNP-TV-Z]{26}$/.test(
+      value.stagingDirectoryName,
+    )
   ) {
     throw new Error(
       'greenfield initialization journal stagingDirectoryName is invalid',
     );
   }
-  if (value.targetDirectoryName !== '.mancode') {
+  if (value.targetDirectoryName !== '.starcode') {
     throw new Error(
       'greenfield initialization journal targetDirectoryName is invalid',
     );
@@ -419,7 +421,7 @@ export function parseGreenfieldInitializationJournal(
     workspaceId: value.workspaceId,
     state: value.state,
     stagingDirectoryName: value.stagingDirectoryName,
-    targetDirectoryName: '.mancode',
+    targetDirectoryName: '.starcode',
     manifestDigest: parseDigest(value.manifestDigest, 'manifestDigest'),
     configDigest: parseDigest(value.configDigest, 'configDigest'),
     policyDigest: parseDigest(value.policyDigest, 'policyDigest'),
@@ -460,7 +462,7 @@ async function finishPublishedInitialization(
       state: 'repair_required',
       updatedAt: (input.now ?? new Date()).toISOString(),
     });
-    throw new Error('MANCODE_GREENFIELD_BINDING_REGISTRATION_FAILED', {
+    throw new Error('STARCODE_GREENFIELD_BINDING_REGISTRATION_FAILED', {
       cause: error,
     });
   }
@@ -488,7 +490,7 @@ async function finishPublishedInitialization(
           actualAdapters[adapter] !== manifest.managedAdapters[adapter],
       )
     ) {
-      throw new Error('MANCODE_GREENFIELD_ADAPTER_VERIFY_FAILED');
+      throw new Error('STARCODE_GREENFIELD_ADAPTER_VERIFY_FAILED');
     }
   } catch (error) {
     await writeJournalAt(targetRoot, {
@@ -599,12 +601,12 @@ async function readGreenfieldJournal(
     const raw = await readFile(journalPath(root, operationId), 'utf8');
     const journal = parseGreenfieldInitializationJournal(JSON.parse(raw));
     if (journal.operationId !== operationId) {
-      throw new Error('MANCODE_GREENFIELD_JOURNAL_CORRUPT');
+      throw new Error('STARCODE_GREENFIELD_JOURNAL_CORRUPT');
     }
     return journal;
   } catch (error) {
     if (error instanceof SyntaxError || isNotFound(error)) {
-      throw new Error('MANCODE_GREENFIELD_JOURNAL_CORRUPT');
+      throw new Error('STARCODE_GREENFIELD_JOURNAL_CORRUPT');
     }
     throw error;
   }
@@ -617,7 +619,7 @@ async function readManifest(root: string): Promise<SchemaManifest> {
     );
   } catch (error) {
     if (error instanceof SyntaxError || isNotFound(error)) {
-      throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+      throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
     }
     throw error;
   }
@@ -639,7 +641,7 @@ async function assertStageMatchesJournal(
     manifest.lastOperationId !== journal.operationId ||
     digestCanonicalJson(manifest) !== journal.manifestDigest
   ) {
-    throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+    throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
   }
   assertConfigPolicyMatchesJournal(config, policy, journal);
   assertProjectFactsMatchesJournal(projectFacts, journal);
@@ -667,12 +669,12 @@ async function assertPrivacyMatchesJournal(
 ): Promise<void> {
   if (journal.privacyPolicyDigest === undefined) {
     if (manifest.manifestVersion === 3)
-      throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+      throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
     return;
   }
-  // The staging root has not been renamed to .mancode yet, so validate its fixed files directly.
+  // The staging root has not been renamed to .starcode yet, so validate its fixed files directly.
   if (manifest.manifestVersion !== 3)
-    throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+    throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
   const policy = parsePrivacyPolicy(
     JSON.parse(await readFile(path.join(root, PRIVACY_POLICY_FILE), 'utf8')),
   );
@@ -690,7 +692,7 @@ async function assertPrivacyMatchesJournal(
     policy.exclusions.revision !== exclusions.revision ||
     policy.exclusions.digest !== digestCanonicalJson(exclusions)
   )
-    throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+    throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
 }
 
 function assertConfigPolicyMatchesJournal(
@@ -704,7 +706,7 @@ function assertConfigPolicyMatchesJournal(
     digestCanonicalJson(config) !== journal.configDigest ||
     digestCanonicalJson(policy) !== journal.policyDigest
   ) {
-    throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+    throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
   }
   assertConfigPolicyConsistency(config, policy);
 }
@@ -714,7 +716,7 @@ function assertProjectFactsMatchesJournal(
   journal: GreenfieldInitializationJournalV1,
 ): void {
   if (digestCanonicalJson(facts) !== journal.projectFactsDigest) {
-    throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+    throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
   }
 }
 
@@ -728,7 +730,7 @@ async function readConfig(root: string): Promise<ProjectConfigV1> {
     );
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+      throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
     }
     throw error;
   }
@@ -748,7 +750,7 @@ async function readPolicy(root: string): Promise<TeamPolicyV1> {
     );
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+      throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
     }
     throw error;
   }
@@ -767,7 +769,7 @@ async function readProjectFactsAt(root: string): Promise<ProjectFactsV1> {
     );
   } catch (error) {
     if (error instanceof SyntaxError || isNotFound(error)) {
-      throw new Error('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+      throw new Error('STARCODE_GREENFIELD_REPAIR_REQUIRED');
     }
     throw error;
   }
@@ -969,7 +971,7 @@ async function assertAdapterPlansAtBeforeState(
 ): Promise<void> {
   if (requiredAdapters.length === 0) {
     if (plans.length !== 0) {
-      throw new Error('MANCODE_GREENFIELD_ADAPTER_TARGET_CONFLICT');
+      throw new Error('STARCODE_GREENFIELD_ADAPTER_TARGET_CONFLICT');
     }
     return;
   }
@@ -978,7 +980,7 @@ async function assertAdapterPlansAtBeforeState(
     requiredAdapters,
   );
   if (JSON.stringify(currentPlans) !== JSON.stringify(plans)) {
-    throw new Error('MANCODE_GREENFIELD_ADAPTER_TARGET_CONFLICT');
+    throw new Error('STARCODE_GREENFIELD_ADAPTER_TARGET_CONFLICT');
   }
 }
 

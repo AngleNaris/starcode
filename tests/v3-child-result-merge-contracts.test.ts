@@ -22,13 +22,18 @@ describe('V3 child result merge', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-child-merge-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-child-merge-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('records a completed child result as a parent checkpoint under both task revisions', async () => {
@@ -137,7 +142,7 @@ describe('V3 child result merge', () => {
         operationId: id(51),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_PARENT_STALE');
+    ).rejects.toThrow('STARCODE_PARENT_STALE');
   });
 });
 
@@ -156,7 +161,7 @@ async function createParentAndCompletedChild(
   const parent = await createV3Workflow({
     projectRoot,
     task: `Investigate diagnostic result ${offset}.`,
-    workflowMode: 'man',
+    workflowMode: 'star',
     sessionId,
     client: 'vitest',
     taskId: id(offset),
@@ -174,7 +179,7 @@ async function createParentAndCompletedChild(
   const child = await createV3Workflow({
     projectRoot,
     task: `Diagnose result ${offset}.`,
-    workflowMode: 'manba',
+    workflowMode: 'starba',
     sessionId,
     client: 'vitest',
     parentTaskRef: parent.taskRef,

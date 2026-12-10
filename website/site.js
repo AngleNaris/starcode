@@ -27,7 +27,7 @@ themeToggle?.addEventListener("click", () => {
   updateThemeToggle(nextTheme);
 
   try {
-    localStorage.setItem("mancode-theme", nextTheme);
+    localStorage.setItem("starcode-theme", nextTheme);
   } catch {}
 });
 

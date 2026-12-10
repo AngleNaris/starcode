@@ -85,19 +85,19 @@ function defineTransportContract(
 
       if (!fixture.supportsRemoteMutation) {
         await expect(fixture.transport.push(request)).rejects.toThrow(
-          'MANCODE_TRANSPORT_UNAVAILABLE',
+          'STARCODE_TRANSPORT_UNAVAILABLE',
         );
         return;
       }
 
       await expect(fixture.transport.push(request)).rejects.toThrow(
-        'MANCODE_TRANSPORT_UNAVAILABLE',
+        'STARCODE_TRANSPORT_UNAVAILABLE',
       );
       expect(fixture.backend?.calls.push).toBe(0);
 
       await fixture.transport.pull();
       await expect(fixture.transport.push(mutationRequest(3))).rejects.toThrow(
-        'MANCODE_TRANSPORT_REVISION_CONFLICT',
+        'STARCODE_TRANSPORT_REVISION_CONFLICT',
       );
       expect(fixture.backend?.calls.push).toBe(0);
 
@@ -148,7 +148,7 @@ describe('git-ref coordination transport freshness fence', () => {
       remoteRevision: 4,
     });
     await expect(transport.push(mutationRequest(4))).rejects.toThrow(
-      'MANCODE_TRANSPORT_UNAVAILABLE',
+      'STARCODE_TRANSPORT_UNAVAILABLE',
     );
     expect(backend.calls.push).toBe(0);
   });
@@ -176,7 +176,7 @@ class StatefulGitRefBackend implements GitRefCoordinationTransportBackend {
   ): Promise<CoordinationCapabilitiesV1> {
     this.calls.push += 1;
     if (request.expectedRemoteRevision !== this.remoteRevision) {
-      throw new Error('MANCODE_TRANSPORT_REVISION_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_REVISION_CONFLICT');
     }
     this.lastMutation = { ...request };
     this.remoteRevision += 1;

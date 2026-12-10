@@ -88,10 +88,10 @@ export async function previewV3TaskHeadReconcile(
 ): Promise<PreviewedV3TaskHeadReconcile> {
   const taskRef = parseTaskRefValue(input.taskRef);
   if (taskRef.namespace !== 'shared') {
-    throw new Error('MANCODE_TASK_HEAD_RECONCILE_REQUIRES_SHARED_TASK');
+    throw new Error('STARCODE_TASK_HEAD_RECONCILE_REQUIRES_SHARED_TASK');
   }
   if (input.fromGit !== true) {
-    throw new Error('MANCODE_GIT_SOURCE_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_GIT_SOURCE_CONFIRMATION_REQUIRED');
   }
   assertPositiveRevision(input.expectedFenceRevision, 'fence revision');
   assertUlid(input.sessionActorId, 'task-head reconcile sessionActorId');
@@ -110,13 +110,13 @@ export async function previewV3TaskHeadReconcile(
   const previousFence = coordination.taskHeadFence;
   const codeHead = await readCheckoutCodeHead(input.projectRoot);
   if (aggregate === null || previousFence === null || codeHead === null) {
-    throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+    throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
   }
   if (previousFence.fenceRevision !== input.expectedFenceRevision) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   if (coordination.pendingOperations.length > 0) {
-    throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+    throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   }
   await assertGitSourcedTaskAggregate(
     input.projectRoot,
@@ -163,10 +163,10 @@ export async function reconcileV3TaskHead(
 ): Promise<ReconciledV3TaskHead> {
   const taskRef = parseTaskRefValue(input.taskRef);
   if (taskRef.namespace !== 'shared') {
-    throw new Error('MANCODE_TASK_HEAD_RECONCILE_REQUIRES_SHARED_TASK');
+    throw new Error('STARCODE_TASK_HEAD_RECONCILE_REQUIRES_SHARED_TASK');
   }
   if (input.fromGit !== true) {
-    throw new Error('MANCODE_GIT_SOURCE_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_GIT_SOURCE_CONFIRMATION_REQUIRED');
   }
   assertPositiveRevision(input.expectedFenceRevision, 'fence revision');
   const now = input.now ?? new Date();
@@ -190,10 +190,10 @@ export async function reconcileV3TaskHead(
     const previousFence = context.coordination.taskHeadFence;
     const codeHead = context.codeHead;
     if (aggregate === null || previousFence === null || codeHead === null) {
-      throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+      throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
     }
     if (previousFence.fenceRevision !== input.expectedFenceRevision) {
-      throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+      throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
     }
     await assertGitSourcedTaskAggregate(
       context.projectRoot,
@@ -201,7 +201,7 @@ export async function reconcileV3TaskHead(
     );
     const reread = await context.store.readTaskSnapshot(taskRef);
     if (reread.fingerprint !== context.task.fingerprint) {
-      throw new Error('MANCODE_CONTEXT_STALE');
+      throw new Error('STARCODE_CONTEXT_STALE');
     }
     await assertRemoteTaskUnpublished({
       projectRoot: context.projectRoot,
@@ -320,7 +320,7 @@ async function assertGitSourcedTaskAggregate(
     path.isAbsolute(relativeTaskRoot) ||
     relativeTaskRoot.split(path.sep).some((part) => part === '..')
   ) {
-    throw new Error('MANCODE_TASK_UNAVAILABLE');
+    throw new Error('STARCODE_TASK_UNAVAILABLE');
   }
   const authorityFiles = [
     'metadata.json',
@@ -379,7 +379,7 @@ async function assertGitSourcedTaskAggregate(
     );
     if (status.trim()) throw new Error('task aggregate has Git changes');
   } catch {
-    throw new Error('MANCODE_TASK_UNAVAILABLE');
+    throw new Error('STARCODE_TASK_UNAVAILABLE');
   }
 }
 
@@ -415,7 +415,7 @@ function assertReconcileEligible(input: {
   now: Date;
 }): void {
   if (input.task.metadata.ownerActorId !== input.actorId) {
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   }
   if (
     input.previousFence.taskRevision === input.aggregate.taskRevision &&
@@ -424,7 +424,7 @@ function assertReconcileEligible(input: {
     input.previousFence.ownershipEpoch === input.aggregate.ownershipEpoch &&
     input.previousFence.codeRef.head === input.codeHead
   ) {
-    throw new Error('MANCODE_TASK_HEAD_RECONCILE_NOT_REQUIRED');
+    throw new Error('STARCODE_TASK_HEAD_RECONCILE_NOT_REQUIRED');
   }
   assertClaimsConsistent(input.claims, input.task, input.codeHead, input.now);
   assertHandoffsConsistent(input.handoffs);
@@ -451,7 +451,7 @@ async function assertRemoteTaskUnpublished(input: {
     ...remote.handoffs,
   ].some((entity) => sameTaskRef(entity.taskRef, input.taskRef));
   if (hasTaskAuthority) {
-    throw new Error('MANCODE_GIT_REF_TASK_ALREADY_PUBLISHED');
+    throw new Error('STARCODE_GIT_REF_TASK_ALREADY_PUBLISHED');
   }
 }
 
@@ -474,7 +474,7 @@ function assertClaimsConsistent(
         transportFreshness: 'fresh',
       }) !== 'fresh'
     ) {
-      throw new Error('MANCODE_CLAIM_HANDOFF_INCONSISTENT');
+      throw new Error('STARCODE_CLAIM_HANDOFF_INCONSISTENT');
     }
   }
 }
@@ -485,14 +485,14 @@ function assertHandoffsConsistent(handoffs: HandoffV1[]): void {
       (handoff) => handoff.state === 'draft' || handoff.state === 'offered',
     )
   ) {
-    throw new Error('MANCODE_CLAIM_HANDOFF_INCONSISTENT');
+    throw new Error('STARCODE_CLAIM_HANDOFF_INCONSISTENT');
   }
 }
 
 function assertPositiveRevision(value: number, label: string): void {
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new Error(
-      `MANCODE_${label.toUpperCase().replaceAll(' ', '_')}_INVALID`,
+      `STARCODE_${label.toUpperCase().replaceAll(' ', '_')}_INVALID`,
     );
   }
 }

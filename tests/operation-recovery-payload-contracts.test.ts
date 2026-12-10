@@ -8,7 +8,7 @@ import {
 describe('adapter parent recovery provenance', () => {
   const base = {
     stepId: 'replace-managed-adapters',
-    target: 'claude-mode-man' as const,
+    target: 'claude-mode-star' as const,
     beforeContent: null,
     targetContent: '# Managed skill\n',
   };
@@ -19,7 +19,7 @@ describe('adapter parent recovery provenance', () => {
     const action = createV3AdapterFileRecoveryAction({
       ...base,
       absentParentDirectories: [
-        '.claude/skills/man',
+        '.claude/skills/star',
         '.claude/skills',
         '.claude',
       ],
@@ -28,7 +28,7 @@ describe('adapter parent recovery provenance', () => {
       schemaVersion: 1 as const,
       operationId: '01JZ4B6W5Z0A1B2C3D4E5F6G7N',
       type: 'v3_activate' as const,
-      primaryStoreId: 'project-local:.mancode/local',
+      primaryStoreId: 'project-local:.starcode/local',
       actions: [action],
       noOpStepIds: [],
     };
@@ -43,7 +43,7 @@ describe('adapter parent recovery provenance', () => {
     ['.'],
     ['.claude/../user'],
     ['/tmp'],
-    ['.claude/skills/man/SKILL.md'],
+    ['.claude/skills/star/SKILL.md'],
     ['.github'],
     ['.claude', '.claude'],
   ])('rejects unrelated or unsafe parents: %j', (absentParentDirectories) => {

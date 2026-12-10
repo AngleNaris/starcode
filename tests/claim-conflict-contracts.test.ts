@@ -32,7 +32,7 @@ describe('claim validity and conflict contract', () => {
         exclude: [],
         modules: [],
       }),
-    ).toThrow('MANCODE_SCOPE_CONFIRMATION_REQUIRED');
+    ).toThrow('STARCODE_SCOPE_CONFIRMATION_REQUIRED');
   });
 
   it('derives revalidation and re-claim states instead of persisting them', () => {

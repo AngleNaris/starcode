@@ -104,7 +104,7 @@ describe('website documentation', () => {
         '--minimal',
         'status --json',
         'refresh-project',
-        'manps [area]',
+        'starps [area]',
         '--remediate',
         'design configure --expected-revision',
         '--confirm-experimental',
@@ -152,7 +152,7 @@ describe('website documentation', () => {
       );
       const example = html.slice(start, end);
       const orderedTokens = [
-        'workflow create man',
+        'workflow create star',
         'workflow list --json',
         'workflow show &lt;local:ULID&gt; --json',
         'workflow requirements &lt;local:ULID&gt; finalize',
@@ -231,12 +231,12 @@ describe('website documentation', () => {
       expect(html).toContain('<h3>preserve</h3>');
       expect(html).toContain('<h3>refine</h3>');
       expect(html).toContain('<h3>experimental</h3>');
-      expect(html).toContain('mancode design status --json');
-      expect(html).toContain('mancode design context --json');
+      expect(html).toContain('starcode design status --json');
+      expect(html).toContain('starcode design context --json');
       expect(html).toContain('--icons lucide');
       expect(html).toContain('forbid-as-interface-icon');
       expect(html).not.toContain('<code>allow</code>');
-      expect(html).toContain('.mancode/shared/context/design-policy.json');
+      expect(html).toContain('.starcode/shared/context/design-policy.json');
     }
 
     expect(await readPage('docs.html')).toContain('does not install a package');

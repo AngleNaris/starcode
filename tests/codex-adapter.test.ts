@@ -2,24 +2,29 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { init } from '../src/commands/init.js';
 import {
   EXIT_INSTALL_FAILED,
   EXIT_OK,
   install,
 } from '../src/commands/install.js';
 import { getPlatformInstaller } from '../src/installers/registry.js';
+import { init } from './helpers/legacy-init.js';
 
 describe('Codex adapter', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-codex-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-codex-'));
     await mkdir(path.join(dir, '.git'), { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('reports partial slash support because desktop skills appear in the slash list', () => {
@@ -35,15 +40,15 @@ describe('Codex adapter', () => {
 
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('<!-- mancode:start -->');
-    expect(agents).toContain('# mancode Configuration');
+    expect(agents).toContain('<!-- starcode:start -->');
+    expect(agents).toContain('# starcode Configuration');
     expect(agents).toContain('Platform adapter: Codex (ChatGPT desktop/CLI)');
-    expect(agents).toContain('mancode Platform Downgrade');
+    expect(agents).toContain('starcode Platform Downgrade');
     expect(agents).toContain('one bounded self-check');
     expect(agents).toContain('Do not start another reviewer');
 
     const config = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     );
     expect(config.platforms).toContain('claude-code');
     expect(config.platforms).toContain('codex');
@@ -62,8 +67,8 @@ describe('Codex adapter', () => {
 
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
     expect(agents).toContain('# User Guidance\n\nKeep this.');
-    expect(count(agents, '<!-- mancode:start -->')).toBe(1);
-    expect(count(agents, '<!-- mancode:end -->')).toBe(1);
+    expect(count(agents, '<!-- starcode:start -->')).toBe(1);
+    expect(count(agents, '<!-- starcode:end -->')).toBe(1);
   });
 
   it('refreshes only the managed block on forced reinstall', async () => {
@@ -94,22 +99,22 @@ describe('Codex adapter', () => {
     await install(dir, 'codex', { minimal: true });
 
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('mancode Practice Rules');
-    expect(agents).not.toContain('mancode Modes');
-    expect(agents).not.toContain('mancode Platform Downgrade');
+    expect(agents).toContain('starcode Practice Rules');
+    expect(agents).not.toContain('starcode Modes');
+    expect(agents).not.toContain('starcode Platform Downgrade');
   });
 
   it('creates .agents/skills/ with 5 mode SKILL.md files', async () => {
     await silentInit(dir);
     await install(dir, 'codex');
 
-    for (const mode of ['manba', 'man', 'manteam', 'manps', 'mansolo']) {
+    for (const mode of ['starba', 'star', 'starteam', 'starps', 'starsolo']) {
       const skill = await readFile(
         path.join(dir, '.agents', 'skills', mode, 'SKILL.md'),
         'utf-8',
       );
       expect(skill).toContain(`name: ${mode}`);
-      expect(skill).toContain('Managed by mancode:codex-skill');
+      expect(skill).toContain('Managed by starcode:codex-skill');
       expect(skill).toContain('Mode Persistence');
       expect(skill).toContain('YAGNI ladder');
     }
@@ -121,7 +126,7 @@ describe('Codex adapter', () => {
 
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
@@ -132,7 +137,7 @@ describe('Codex adapter', () => {
     await install(dir, 'codex');
     // Verify skills exist before minimal
     await readFile(
-      path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+      path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
       'utf-8',
     );
 
@@ -140,7 +145,7 @@ describe('Codex adapter', () => {
 
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
@@ -150,41 +155,41 @@ describe('Codex adapter', () => {
     await silentInit(dir);
     await install(dir, 'codex');
 
-    const manba = await readFile(
-      path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+    const starba = await readFile(
+      path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
       'utf-8',
     );
-    expect(manba).toContain('$manba');
+    expect(starba).toContain('$starba');
   });
 
-  it('mansolo SKILL.md maps state to solo not mansolo', async () => {
+  it('starsolo SKILL.md maps state to solo not starsolo', async () => {
     await silentInit(dir);
     await install(dir, 'codex');
 
-    const mansolo = await readFile(
-      path.join(dir, '.agents', 'skills', 'mansolo', 'SKILL.md'),
+    const starsolo = await readFile(
+      path.join(dir, '.agents', 'skills', 'starsolo', 'SKILL.md'),
       'utf-8',
     );
-    expect(mansolo).toContain('"solo"');
-    expect(mansolo).not.toContain('"mansolo"');
+    expect(starsolo).toContain('"solo"');
+    expect(starsolo).not.toContain('"starsolo"');
   });
 
-  it('AGENTS.md includes $manba invocation guidance for agents-skills', async () => {
+  it('AGENTS.md includes $starba invocation guidance for agents-skills', async () => {
     await silentInit(dir);
     await install(dir, 'codex');
 
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('$manba');
+    expect(agents).toContain('$starba');
   });
 
-  it('replaces a managed legacy mamba skill with manba during upgrade', async () => {
+  it('replaces a managed legacy mamba skill with starba during upgrade', async () => {
     await silentInit(dir);
     const legacyDir = path.join(dir, '.agents', 'skills', 'mamba');
     const legacyPath = path.join(legacyDir, 'SKILL.md');
     await mkdir(legacyDir, { recursive: true });
     await writeFile(
       legacyPath,
-      '<!-- Managed by mancode:codex-skill. Do not edit this file manually. -->\n---\nname: mamba\n---\n',
+      '<!-- Managed by starcode:codex-skill. Do not edit this file manually. -->\n---\nname: mamba\n---\n',
       'utf-8',
     );
 
@@ -193,10 +198,10 @@ describe('Codex adapter', () => {
     await expect(readFile(legacyPath, 'utf-8')).rejects.toThrow();
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toContain('name: manba');
+    ).resolves.toContain('name: starba');
   });
 
   it('preserves a user-authored legacy mamba skill during upgrade', async () => {
@@ -213,7 +218,7 @@ describe('Codex adapter', () => {
     );
   });
 
-  it('keeps the managed legacy mamba skill when manba cannot be written', async () => {
+  it('keeps the managed legacy mamba skill when starba cannot be written', async () => {
     await silentInit(dir);
     const skillsDir = path.join(dir, '.agents', 'skills');
     const legacyDir = path.join(skillsDir, 'mamba');
@@ -221,10 +226,10 @@ describe('Codex adapter', () => {
     await mkdir(legacyDir, { recursive: true });
     await writeFile(
       legacyPath,
-      '<!-- Managed by mancode:codex-skill. Do not edit this file manually. -->\n---\nname: mamba\n---\n',
+      '<!-- Managed by starcode:codex-skill. Do not edit this file manually. -->\n---\nname: mamba\n---\n',
       'utf-8',
     );
-    await mkdir(path.join(skillsDir, 'manba', 'SKILL.md'), {
+    await mkdir(path.join(skillsDir, 'starba', 'SKILL.md'), {
       recursive: true,
     });
 
@@ -238,12 +243,12 @@ describe('Codex adapter', () => {
 
   it('refuses to overwrite user-authored same-name Codex skills', async () => {
     await silentInit(dir);
-    await mkdir(path.join(dir, '.agents', 'skills', 'manba'), {
+    await mkdir(path.join(dir, '.agents', 'skills', 'starba'), {
       recursive: true,
     });
     await writeFile(
-      path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
-      '# custom manba\n',
+      path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
+      '# custom starba\n',
       'utf-8',
     );
 
@@ -252,20 +257,20 @@ describe('Codex adapter', () => {
     expect(code).toBe(EXIT_INSTALL_FAILED);
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toBe('# custom manba\n');
+    ).resolves.toBe('# custom starba\n');
   });
 
   it('minimal install preserves user-authored same-name Codex skills', async () => {
     await silentInit(dir);
-    await mkdir(path.join(dir, '.agents', 'skills', 'manba'), {
+    await mkdir(path.join(dir, '.agents', 'skills', 'starba'), {
       recursive: true,
     });
     await writeFile(
-      path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
-      '# custom manba\n',
+      path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
+      '# custom starba\n',
       'utf-8',
     );
 
@@ -274,10 +279,10 @@ describe('Codex adapter', () => {
     expect(code).toBe(EXIT_OK);
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toBe('# custom manba\n');
+    ).resolves.toBe('# custom starba\n');
   });
 });
 

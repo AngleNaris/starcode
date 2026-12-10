@@ -21,17 +21,17 @@ import {
 } from './aggregate.js';
 import type { Ulid } from './ids.js';
 import {
-  assertManReviewCoverage,
-  captureManSubject,
-  isManDelivery,
-} from './man-delivery-runtime.js';
-import {
   type ReviewLedgerV1,
   assertReviewLedgerAgainstContext,
   assertReviewLedgerTransition,
   parseReviewLedger,
   reviewLedgerDigest,
 } from './review-ledger.js';
+import {
+  assertStarReviewCoverage,
+  captureStarSubject,
+  isStarDelivery,
+} from './star-delivery-runtime.js';
 import {
   assertTaskCodeHeadUnchanged,
   markTaskVerificationStale,
@@ -77,7 +77,7 @@ export interface AppliedV3ReviewLedger {
 }
 
 /**
- * Applies a current review result. Only opted-in man delivery can retain
+ * Applies a current review result. Only opted-in star delivery can retain
  * verification bound to unchanged content. The persisted digest covers
  * the exact domains, blockers, reports, skips, and remediation round audited.
  */
@@ -87,7 +87,7 @@ export async function applyV3ReviewLedger(
   const taskRef = parseTaskRefValue(input.taskRef);
   const submitted = parseReviewLedger(input.review);
   if (!sameTaskRef(submitted.taskRef, taskRef)) {
-    throw new Error('MANCODE_REVIEW_TASK_REF_MISMATCH');
+    throw new Error('STARCODE_REVIEW_TASK_REF_MISMATCH');
   }
   const context = await openV3TaskOperation({
     projectRoot: input.projectRoot,
@@ -102,10 +102,10 @@ export async function applyV3ReviewLedger(
   let journal: OperationJournalV1 | null = null;
   try {
     assertSoloHandoffSession(context.task.metadata, context.session);
-    const subject = isManDelivery(context.task.metadata)
-      ? await captureManSubject(input.projectRoot, context.task)
+    const subject = isStarDelivery(context.task.metadata)
+      ? await captureStarSubject(input.projectRoot, context.task)
       : null;
-    assertManReviewCoverage(
+    assertStarReviewCoverage(
       context.task,
       submitted,
       subject ?? { contentDigest: '', environment: '' },
@@ -295,18 +295,21 @@ function assertReviewEligible(
   hasPlan: boolean,
 ): void {
   if (isActiveSoloHandoff(metadata) && hasPlan) return;
-  if (metadata.workflowMode !== 'man' && metadata.workflowMode !== 'manteam') {
-    throw new Error('MANCODE_REVIEW_WORKFLOW_MODE_INVALID');
+  if (
+    metadata.workflowMode !== 'star' &&
+    metadata.workflowMode !== 'starteam'
+  ) {
+    throw new Error('STARCODE_REVIEW_WORKFLOW_MODE_INVALID');
   }
   if (metadata.status !== 'in_progress' && metadata.status !== 'blocked') {
-    throw new Error('MANCODE_REVIEW_WORKFLOW_NOT_ACTIVE');
+    throw new Error('STARCODE_REVIEW_WORKFLOW_NOT_ACTIVE');
   }
   if (
     metadata.currentStep < 5 ||
     metadata.governance.planDecision !== 'governed_execution' ||
     !hasPlan
   ) {
-    throw new Error('MANCODE_REVIEW_PLAN_GATE_REQUIRED');
+    throw new Error('STARCODE_REVIEW_PLAN_GATE_REQUIRED');
   }
 }
 
@@ -321,7 +324,7 @@ function createCurrentReview(
     submitted.requirementsDigest !== metadata.governance.requirementsDigest ||
     submitted.planVersion !== metadata.governance.planVersion
   ) {
-    throw new Error('MANCODE_REVIEW_CONTEXT_STALE');
+    throw new Error('STARCODE_REVIEW_CONTEXT_STALE');
   }
   const draft: ReviewLedgerV1 = {
     ...submitted,
@@ -405,12 +408,12 @@ function reviewAuthorization(
         blocker.severity === 'legacy_unknown' ||
         blocker.waiver === null
       ) {
-        throw new Error('MANCODE_WAIVER_FORBIDDEN');
+        throw new Error('STARCODE_WAIVER_FORBIDDEN');
       }
     }
     const first = waivers[0];
     if (first?.waiver === null || first === undefined) {
-      throw new Error('MANCODE_WAIVER_FORBIDDEN');
+      throw new Error('STARCODE_WAIVER_FORBIDDEN');
     }
     return {
       action: 'review_skip_or_waiver',

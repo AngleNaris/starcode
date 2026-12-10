@@ -2,28 +2,33 @@ import { access, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { init } from '../src/commands/init.js';
 import { install } from '../src/commands/install.js';
 import { listPlatforms } from '../src/commands/list-platforms.js';
 import { refreshStyle } from '../src/commands/refresh-style.js';
 import { status } from '../src/commands/status.js';
 import type { StatusResult } from '../src/commands/status.js';
 import { uninstall } from '../src/commands/uninstall.js';
+import { init } from './helpers/legacy-init.js';
 
 /**
- * End-to-end tests covering the full mancode lifecycle:
+ * End-to-end tests covering the full starcode lifecycle:
  * init → install → status → refresh-style → uninstall
  */
-describe('e2e: full mancode lifecycle', () => {
+describe('e2e: full starcode lifecycle', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-e2e-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-e2e-'));
     await mkdir(path.join(dir, '.git'), { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('init → install codex → status → uninstall codex', async () => {
@@ -37,7 +42,7 @@ describe('e2e: full mancode lifecycle', () => {
     // 2. install codex
     await silentRun(() => install(dir, 'codex'));
     const agentsMd = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agentsMd).toContain('<!-- mancode:start -->');
+    expect(agentsMd).toContain('<!-- starcode:start -->');
     expect(agentsMd).toContain('Platform adapter: Codex (ChatGPT desktop/CLI)');
 
     // 3. status shows both platforms ready
@@ -49,7 +54,7 @@ describe('e2e: full mancode lifecycle', () => {
     // 4. uninstall codex
     await silentRun(() => uninstall(dir, 'codex', { force: true }));
     const config = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     );
     expect(config.platforms).not.toContain('codex');
     expect(config.platforms).toContain('claude-code');
@@ -60,7 +65,7 @@ describe('e2e: full mancode lifecycle', () => {
     await silentRun(() => init(dir, { yes: true, platform: 'cursor' }));
     await expectStateJson(dir, { platform: 'cursor' });
     expect(
-      await fileExists(path.join(dir, '.cursor', 'rules', 'mancode-solo.mdc')),
+      await fileExists(path.join(dir, '.cursor', 'rules', 'starcode-solo.mdc')),
     ).toBe(true);
     expect(await fileExists(path.join(dir, '.claude', 'settings.json'))).toBe(
       false,
@@ -82,9 +87,9 @@ describe('e2e: full mancode lifecycle', () => {
     await silentRun(() =>
       uninstall(dir, undefined, { force: true, all: true }),
     );
-    expect(await fileExists(path.join(dir, '.mancode'))).toBe(false);
+    expect(await fileExists(path.join(dir, '.starcode'))).toBe(false);
     expect(
-      await fileExists(path.join(dir, '.cursor', 'rules', 'mancode-solo.mdc')),
+      await fileExists(path.join(dir, '.cursor', 'rules', 'starcode-solo.mdc')),
     ).toBe(false);
     expect(await fileExists(path.join(dir, 'AGENTS.md'))).toBe(false);
   });
@@ -159,7 +164,7 @@ describe('e2e: full mancode lifecycle', () => {
     await silentRun(() => install(dir, 'cursor'));
     await silentRun(() => install(dir, 'copilot'));
 
-    // Add user content alongside mancode managed content
+    // Add user content alongside starcode managed content
     await writeFile(
       path.join(dir, 'AGENTS.md'),
       `${await readFile(path.join(dir, 'AGENTS.md'), 'utf-8')}\n## User Notes\nKeep this.\n`,
@@ -192,7 +197,7 @@ describe('e2e: full mancode lifecycle', () => {
     expect(
       await readFile(path.join(dir, '.cursor', 'rules', 'custom.mdc'), 'utf-8'),
     ).toBe('# custom rule\n');
-    // AGENTS.md and copilot-instructions.md: managed block removed, user content kept or file deleted if only mancode
+    // AGENTS.md and copilot-instructions.md: managed block removed, user content kept or file deleted if only starcode
     // Custom Claude agent preserved
     expect(
       await readFile(path.join(dir, '.claude', 'agents', 'custom.md'), 'utf-8'),
@@ -205,7 +210,7 @@ async function expectStateJson(
   expected: Record<string, unknown>,
 ): Promise<void> {
   const state = JSON.parse(
-    await readFile(path.join(dir, '.mancode', 'state.json'), 'utf-8'),
+    await readFile(path.join(dir, '.starcode', 'state.json'), 'utf-8'),
   );
   for (const [key, value] of Object.entries(expected)) {
     expect(state[key]).toBe(value);

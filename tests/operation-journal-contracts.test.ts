@@ -188,7 +188,7 @@ describe('operation journal contract', () => {
         }),
         replacement,
       ),
-    ).toThrow('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
+    ).toThrow('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
     expect(() =>
       assertOperationJournalTransition(
         previous,
@@ -201,14 +201,14 @@ describe('operation journal contract', () => {
         }),
         replacement,
       ),
-    ).toThrow('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
+    ).toThrow('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
     expect(() =>
       assertOperationJournalTransition(
         parseOperationJournal({ ...previous, type: 'handoff_accept' }),
         parseOperationJournal({ ...next, type: 'handoff_accept' }),
         replacement,
       ),
-    ).toThrow('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
+    ).toThrow('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
   });
 });
 

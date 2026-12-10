@@ -42,7 +42,7 @@ describe('migration command contract', () => {
     vi.clearAllMocks();
     root = path.join(
       tmpdir(),
-      `mancode-migrate-command-${Date.now()}-${Math.random()
+      `starcode-migrate-command-${Date.now()}-${Math.random()
         .toString(16)
         .slice(2)}`,
     );
@@ -63,14 +63,19 @@ describe('migration command contract', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('returns stable JSON errors for invalid operation and resolution inputs', async () => {
     await expectJson(
       () => migrateContext(root, { json: true }),
       EXIT_INVALID_ARG,
-      'MANCODE_MIGRATION_ARGUMENT_INVALID',
+      'STARCODE_MIGRATION_ARGUMENT_INVALID',
     );
     await expectJson(
       () =>
@@ -80,12 +85,12 @@ describe('migration command contract', () => {
           json: true,
         }),
       EXIT_INVALID_ARG,
-      'MANCODE_MIGRATION_ARGUMENT_INVALID',
+      'STARCODE_MIGRATION_ARGUMENT_INVALID',
     );
     await expectJson(
       () => migrateContext(root, { activate: true, json: true }),
       EXIT_MIGRATION_BLOCKED,
-      'MANCODE_SESSION_REQUIRED',
+      'STARCODE_SESSION_REQUIRED',
     );
     await expectJson(
       () =>
@@ -96,7 +101,7 @@ describe('migration command contract', () => {
           json: true,
         }),
       EXIT_MIGRATION_BLOCKED,
-      'MANCODE_MIGRATION_STAGE_REVISION_INVALID',
+      'STARCODE_MIGRATION_STAGE_REVISION_INVALID',
     );
     await expectJson(
       () =>
@@ -107,7 +112,7 @@ describe('migration command contract', () => {
           json: true,
         }),
       EXIT_MIGRATION_BLOCKED,
-      'MANCODE_MIGRATION_SCOPE_FILE_INVALID',
+      'STARCODE_MIGRATION_SCOPE_FILE_INVALID',
     );
     engine.list.mockResolvedValueOnce([]);
     await expectJson(
@@ -119,7 +124,7 @@ describe('migration command contract', () => {
           json: true,
         }),
       EXIT_MIGRATION_BLOCKED,
-      'MANCODE_MIGRATION_STAGE_NOT_FOUND',
+      'STARCODE_MIGRATION_STAGE_NOT_FOUND',
     );
   });
 
@@ -226,12 +231,12 @@ describe('migration command contract', () => {
 
   it('normalizes engine failures into the documented error envelope', async () => {
     engine.dryRun.mockRejectedValueOnce(
-      new Error('MANCODE_MIGRATION_LEGACY_PATH_UNSAFE:details'),
+      new Error('STARCODE_MIGRATION_LEGACY_PATH_UNSAFE:details'),
     );
     await expectJson(
       () => migrateContext(root, { dryRun: true, json: true }),
       EXIT_MIGRATION_BLOCKED,
-      'MANCODE_MIGRATION_LEGACY_PATH_UNSAFE',
+      'STARCODE_MIGRATION_LEGACY_PATH_UNSAFE',
     );
     engine.resolve.mockRejectedValueOnce(new Error('unexpected failure'));
     await expectJson(
@@ -242,7 +247,7 @@ describe('migration command contract', () => {
           json: true,
         }),
       EXIT_MIGRATION_BLOCKED,
-      'MANCODE_MIGRATION_FAILED',
+      'STARCODE_MIGRATION_FAILED',
     );
   });
 
@@ -306,7 +311,7 @@ describe('migration command contract', () => {
             () =>
               migrateContext(root, { [operation]: true, platform, json: true }),
             EXIT_INVALID_ARG,
-            'MANCODE_MIGRATION_ARGUMENT_INVALID',
+            'STARCODE_MIGRATION_ARGUMENT_INVALID',
           );
           for (const method of Object.values(engine)) {
             expect(method).not.toHaveBeenCalled();
@@ -323,7 +328,7 @@ describe('migration command contract', () => {
         () =>
           migrateContext(root, { ...operation, platform: 'none', json: true }),
         EXIT_INVALID_ARG,
-        'MANCODE_MIGRATION_ARGUMENT_INVALID',
+        'STARCODE_MIGRATION_ARGUMENT_INVALID',
       );
       for (const method of Object.values(engine)) {
         expect(method).not.toHaveBeenCalled();
@@ -449,7 +454,7 @@ describe('migration command contract', () => {
       });
       expect(output).toMatchObject({
         exitCode: EXIT_MIGRATION_BLOCKED,
-        value: { error: { code: 'MANCODE_MIGRATION_STAGE_REVISION_INVALID' } },
+        value: { error: { code: 'STARCODE_MIGRATION_STAGE_REVISION_INVALID' } },
       });
       expect(engine.resolve).not.toHaveBeenCalled();
     } finally {

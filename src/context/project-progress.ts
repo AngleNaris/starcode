@@ -1,6 +1,5 @@
 import { digestCanonicalJson } from './canonical.js';
 import { decisionContextValue, projectDecisions } from './decision-record.js';
-import type { ManEvidenceSubject } from './man-delivery-evidence.js';
 import { assertPrivacyValueAllowed } from './privacy-guard.js';
 import { redactSharedText } from './privacy.js';
 import {
@@ -8,6 +7,7 @@ import {
   buildProgressViews,
   updateProgressViews,
 } from './project-progress-projection.js';
+import type { StarEvidenceSubject } from './star-delivery-evidence.js';
 import type {
   StoredProjectSnapshot,
   StoredTaskSnapshot,
@@ -109,7 +109,7 @@ export interface ProgressInvalidation {
   taskRefs?: TaskRef[];
   project?: boolean;
   full?: boolean;
-  currentSubjects?: Record<string, ManEvidenceSubject>;
+  currentSubjects?: Record<string, StarEvidenceSubject>;
   reason?: string;
 }
 export interface ProgressVersion {
@@ -133,7 +133,7 @@ function isAllowed(project: StoredProjectSnapshot, value: unknown): boolean {
 /** Lifecycle is authoritative; evidence and failure causes are independently projected. */
 export function projectProgressTask(
   task: StoredTaskSnapshot,
-  currentSubject?: ManEvidenceSubject,
+  currentSubject?: StarEvidenceSubject,
 ): ProgressTask {
   const m = task.metadata;
   let state: ProgressState =
@@ -252,13 +252,13 @@ export interface ProgressAuthority {
   workspaceId: string;
   checkoutId: string;
   projectName: string;
-  subjects?: Record<string, ManEvidenceSubject>;
+  subjects?: Record<string, StarEvidenceSubject>;
 }
 
 export function screenProgressTask(
   project: StoredProjectSnapshot,
   task: StoredTaskSnapshot,
-  subject?: ManEvidenceSubject,
+  subject?: StarEvidenceSubject,
 ): ProgressTask | null {
   if (
     !isAllowed(project, task.metadata) ||
@@ -468,7 +468,7 @@ export class ProjectProgressController {
       authority.projectName !== this.identity.projectName ||
       !Number.isFinite(Date.parse(generatedAt))
     )
-      throw new Error('MANCODE_PROGRESS_CACHE_IDENTITY_INVALID');
+      throw new Error('STARCODE_PROGRESS_CACHE_IDENTITY_INVALID');
     this.authority = structuredClone(authority);
     this.generatedAt = generatedAt;
     this.taskSnapshots = new Map(
@@ -519,14 +519,14 @@ export class ProjectProgressController {
     privacy: StoredProjectSnapshot['privacy'];
     transport: StoredProjectSnapshot['config']['transport']['mode'];
   } {
-    if (!this.authority) throw new Error('MANCODE_PROGRESS_UNAVAILABLE');
+    if (!this.authority) throw new Error('STARCODE_PROGRESS_UNAVAILABLE');
     return {
       privacy: structuredClone(this.authority.project.privacy),
       transport: this.authority.project.config.transport.mode,
     };
   }
   exportProjectView(): ProjectProgressData {
-    if (!this.authority) throw new Error('MANCODE_PROGRESS_UNAVAILABLE');
+    if (!this.authority) throw new Error('STARCODE_PROGRESS_UNAVAILABLE');
     return projectProgressData(
       { ...this.authority, tasks: [] },
       'local-preview',
@@ -542,7 +542,7 @@ export class ProjectProgressController {
 
   data(visibility: ProgressVisibility = 'local-preview'): ProjectProgressData {
     const view = this.views.get(visibility);
-    if (!view) throw new Error('MANCODE_PROGRESS_UNAVAILABLE');
+    if (!view) throw new Error('STARCODE_PROGRESS_UNAVAILABLE');
     return structuredClone(view);
   }
   page(
@@ -550,7 +550,7 @@ export class ProjectProgressController {
     offset = 0,
     limit = 50,
   ): { version: string; items: unknown[]; next: number | null } {
-    if (!this.authority) throw new Error('MANCODE_PROGRESS_UNAVAILABLE');
+    if (!this.authority) throw new Error('STARCODE_PROGRESS_UNAVAILABLE');
     const tasks = [...this.taskRows.values()].sort(
       (a, b) =>
         b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id),
@@ -609,13 +609,13 @@ export class ProjectProgressController {
           first.fingerprint !== project.fingerprint ||
           digestCanonicalJson(metadata) !== digestCanonicalJson(after)
         )
-          throw new Error('MANCODE_PROGRESS_SNAPSHOT_CHANGED');
+          throw new Error('STARCODE_PROGRESS_SNAPSHOT_CHANGED');
       } else {
         if (pending.project) {
           const first = await this.store.readProjectSnapshot();
           project = await this.store.readProjectSnapshot();
           if (first.fingerprint !== project.fingerprint)
-            throw new Error('MANCODE_PROGRESS_SNAPSHOT_CHANGED');
+            throw new Error('STARCODE_PROGRESS_SNAPSHOT_CHANGED');
         }
         const refs = new Map(
           (pending.taskRefs ?? []).map((ref) => [formatTaskRef(ref), ref]),
@@ -626,7 +626,7 @@ export class ProjectProgressController {
         }
       }
       if (generation !== this.generation)
-        throw new Error('MANCODE_PROGRESS_SNAPSHOT_CHANGED');
+        throw new Error('STARCODE_PROGRESS_SNAPSHOT_CHANGED');
       const subjects = {
         ...(pending.full ? {} : this.authority?.subjects),
         ...pending.currentSubjects,
@@ -687,14 +687,14 @@ export class ProjectProgressController {
     } catch {
       this.status.stale = true;
       this.status.diagnostic = 'refresh_failed';
-      throw new Error('MANCODE_PROGRESS_REFRESH_FAILED');
+      throw new Error('STARCODE_PROGRESS_REFRESH_FAILED');
     }
   }
   private async readTask(ref: TaskRef): Promise<StoredTaskSnapshot> {
     const before = await this.store.readTaskSnapshot(ref);
     const after = await this.store.readTaskSnapshot(ref);
     if (before.fingerprint !== after.fingerprint)
-      throw new Error('MANCODE_PROGRESS_SNAPSHOT_CHANGED');
+      throw new Error('STARCODE_PROGRESS_SNAPSHOT_CHANGED');
     return after;
   }
 }

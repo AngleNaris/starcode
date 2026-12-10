@@ -20,11 +20,11 @@ import {
   projectDecisions,
 } from './decision-record.js';
 import { scanLegacyAuthority } from './layout.js';
-import { readBoundManPlan } from './man-delivery-runtime.js';
 import { assertPrivacyValueAllowed } from './privacy-guard.js';
 import type { PrivacyPolicySnapshot } from './privacy-policy.js';
 import { redactSharedText } from './privacy.js';
 import type { ContextResolverCompatibility } from './resolver.js';
+import { readBoundStarPlan } from './star-delivery-runtime.js';
 import type {
   StoredProjectSnapshot,
   StoredTaskSnapshot,
@@ -365,14 +365,14 @@ export async function loadContextIndexSnapshot(
       operation: 'read',
     });
     if (!gate.readAllowed)
-      throw new Error(gate.failures[0] ?? 'MANCODE_CONTEXT_READ_BLOCKED');
+      throw new Error(gate.failures[0] ?? 'STARCODE_CONTEXT_READ_BLOCKED');
     const task =
       taskRef === null ? null : await store.readTaskSnapshot(taskRef);
     const boundPlan =
       task?.plan &&
-      task.metadata.workflowMode === 'man' &&
+      task.metadata.workflowMode === 'star' &&
       task.metadata.governance.policyVersions.planning === 3
-        ? (await readBoundManPlan(store.projectRoot, task)).document
+        ? (await readBoundStarPlan(store.projectRoot, task)).document
         : undefined;
     const documents = await loadContextDocuments(store.projectRoot, {
       privacy: project.privacy,
@@ -406,7 +406,7 @@ export async function loadContextIndexSnapshot(
   const first = await read();
   const second = await read();
   if (first.fingerprint !== second.fingerprint)
-    throw new Error('MANCODE_CONTEXT_INDEX_SNAPSHOT_CHANGED');
+    throw new Error('STARCODE_CONTEXT_INDEX_SNAPSHOT_CHANGED');
   const cacheKey = digestCanonicalJson({
     schemaVersion: 1,
     fingerprint: second.fingerprint,
@@ -628,7 +628,7 @@ export function parseContextBatchRequests(
     value.length === 0 ||
     value.length > CONTEXT_BATCH_MAX_REQUESTS
   )
-    throw new Error('MANCODE_CONTEXT_BATCH_ARGUMENT_INVALID');
+    throw new Error('STARCODE_CONTEXT_BATCH_ARGUMENT_INVALID');
   const requests = value.map((item): ContextBatchReadRequest => {
     if (
       !item ||
@@ -645,11 +645,11 @@ export function parseContextBatchRequests(
         (char) => char.charCodeAt(0) < 32,
       )
     )
-      throw new Error('MANCODE_CONTEXT_BATCH_ARGUMENT_INVALID');
+      throw new Error('STARCODE_CONTEXT_BATCH_ARGUMENT_INVALID');
     return { ref: item.ref, version: item.version };
   });
   if (new Set(requests.map((item) => item.ref)).size !== requests.length)
-    throw new Error('MANCODE_CONTEXT_BATCH_ARGUMENT_INVALID');
+    throw new Error('STARCODE_CONTEXT_BATCH_ARGUMENT_INVALID');
   return requests;
 }
 

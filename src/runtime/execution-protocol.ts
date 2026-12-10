@@ -115,6 +115,8 @@ export interface ExecutionControl {
 }
 
 export interface VitestRunReport {
+  producer?: string;
+  runner?: string;
   protocolVersion: 1;
   runId: string;
   executorId: string;
@@ -127,6 +129,7 @@ export interface VitestRunReport {
     status: 'passed' | 'failed' | 'skipped' | 'pending';
     errorNames: string[];
     assertionErrors: number;
+    assertionCount?: number;
     retryCount: number;
     expectedFailure: boolean;
   }>;

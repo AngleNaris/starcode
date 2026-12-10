@@ -6,24 +6,25 @@ import {
   SESSION_START_HOOK,
   USER_PROMPT_SUBMIT_HOOK,
 } from '../templates/inline.js';
+import { assertScriptUnmodified, sealScriptContent } from './mode-integrity.js';
 
 /**
- * Install platform-neutral mancode project files.
+ * Install platform-neutral starcode project files.
  *
  * This setup is shared by all platform adapters. Platform-specific installers
  * should create only their native target files after this core is present.
  */
-export async function installMancodeCore(projectRoot: string): Promise<void> {
-  const mancodeDir = path.join(projectRoot, '.mancode');
+export async function installStarcodeCore(projectRoot: string): Promise<void> {
+  const starcodeDir = path.join(projectRoot, '.starcode');
 
-  await mkdir(path.join(mancodeDir, 'hooks'), { recursive: true });
-  await mkdir(path.join(mancodeDir, 'aesthetics'), { recursive: true });
-  await mkdir(path.join(mancodeDir, 'logs'), { recursive: true });
-  await mkdir(path.join(mancodeDir, 'workflows'), { recursive: true });
+  await mkdir(path.join(starcodeDir, 'hooks'), { recursive: true });
+  await mkdir(path.join(starcodeDir, 'aesthetics'), { recursive: true });
+  await mkdir(path.join(starcodeDir, 'logs'), { recursive: true });
+  await mkdir(path.join(starcodeDir, 'workflows'), { recursive: true });
   await ensureTeamMemory(projectRoot);
-  await mkdir(path.join(mancodeDir, 'preseason-reports'), { recursive: true });
+  await mkdir(path.join(starcodeDir, 'preseason-reports'), { recursive: true });
 
-  const configPath = path.join(mancodeDir, 'config.json');
+  const configPath = path.join(starcodeDir, 'config.json');
   if (!(await pathExists(configPath))) {
     await writeFile(
       configPath,
@@ -32,9 +33,9 @@ export async function installMancodeCore(projectRoot: string): Promise<void> {
     );
   }
 
-  await installHooks(path.join(mancodeDir, 'hooks'));
+  await installHooks(path.join(starcodeDir, 'hooks'));
 
-  const tokensPath = path.join(mancodeDir, 'aesthetics', 'style-tokens.json');
+  const tokensPath = path.join(starcodeDir, 'aesthetics', 'style-tokens.json');
   if (!(await pathExists(tokensPath))) {
     await writeFile(
       tokensPath,
@@ -43,7 +44,7 @@ export async function installMancodeCore(projectRoot: string): Promise<void> {
     );
   }
 
-  const logPath = path.join(mancodeDir, 'logs', 'hooks.log');
+  const logPath = path.join(starcodeDir, 'logs', 'hooks.log');
   if (!(await pathExists(logPath))) {
     await writeFile(logPath, '', 'utf-8');
   }
@@ -60,10 +61,21 @@ export async function readTextIfExists(filePath: string): Promise<string> {
 
 async function installHooks(hooksDir: string): Promise<void> {
   const sessionStartDst = path.join(hooksDir, 'session-start.mjs');
-  await writeFile(sessionStartDst, SESSION_START_HOOK, 'utf-8');
-
   const userPromptDst = path.join(hooksDir, 'user-prompt-submit.mjs');
-  await writeFile(userPromptDst, USER_PROMPT_SUBMIT_HOOK, 'utf-8');
+  const plans = await Promise.all(
+    [
+      [sessionStartDst, SESSION_START_HOOK],
+      [userPromptDst, USER_PROMPT_SUBMIT_HOOK],
+    ].map(async ([target, content]) => {
+      if (!target || content === undefined)
+        throw new Error('STARCODE_HOOK_PLAN_INVALID');
+      const existing = await readTextIfExists(target);
+      const sealed = sealScriptContent(content);
+      assertScriptUnmodified(existing || null, sealed);
+      return { target, content: sealed };
+    }),
+  );
+  for (const plan of plans) await writeFile(plan.target, plan.content, 'utf8');
 }
 
 async function pathExists(p: string): Promise<boolean> {

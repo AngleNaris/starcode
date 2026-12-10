@@ -26,7 +26,7 @@ export async function acquireProjectWriteBarrier(
     { now },
   );
   if (lock === undefined) {
-    throw new Error('MANCODE_LOCK_HELD');
+    throw new Error('STARCODE_LOCK_HELD');
   }
   try {
     const unfinished = await listUnfinishedOperationJournals(localStore);
@@ -35,7 +35,7 @@ export async function acquireProjectWriteBarrier(
         journal.entityLocks.includes(PROJECT_SCHEMA_LOCK),
       )
     ) {
-      throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+      throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
     }
     return lock;
   } catch (error) {

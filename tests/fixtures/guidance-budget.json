@@ -2,68 +2,68 @@
   "encoding": "cl100k_base",
   "budgets": {
     "claude-code": {
-      "bootstrap": 1887,
-      "manba": 3060,
-      "man": 7669,
-      "manteam": 1953,
-      "manps": 771,
-      "mansolo": 1607
+      "bootstrap": 1885,
+      "starba": 3107,
+      "star": 7884,
+      "starteam": 1996,
+      "starps": 816,
+      "starsolo": 1821
     },
     "codex": {
-      "bootstrap": 1947,
-      "manba": 3125,
-      "man": 7743,
-      "manteam": 2018,
-      "manps": 771,
-      "mansolo": 1669
+      "bootstrap": 1945,
+      "starba": 3173,
+      "star": 7957,
+      "starteam": 2062,
+      "starps": 816,
+      "starsolo": 1885
     },
     "cursor": {
-      "bootstrap": 1872,
-      "manba": 3041,
-      "man": 7633,
-      "manteam": 1935,
-      "manps": 766,
-      "mansolo": 1592
+      "bootstrap": 1870,
+      "starba": 3084,
+      "star": 7849,
+      "starteam": 1978,
+      "starps": 809,
+      "starsolo": 1809
     },
     "copilot": {
-      "bootstrap": 1880,
-      "manba": 3053,
-      "man": 7654,
-      "manteam": 1946,
-      "manps": 771,
-      "mansolo": 1602
+      "bootstrap": 1878,
+      "starba": 3097,
+      "star": 7866,
+      "starteam": 1992,
+      "starps": 818,
+      "starsolo": 1816
     },
     "zcode": {
-      "bootstrap": 1947,
-      "manba": 3125,
-      "man": 7743,
-      "manteam": 2018,
-      "manps": 771,
-      "mansolo": 1669
+      "bootstrap": 1945,
+      "starba": 3173,
+      "star": 7957,
+      "starteam": 2062,
+      "starps": 816,
+      "starsolo": 1885
     },
     "kimi-code": {
-      "bootstrap": 1947,
-      "manba": 3125,
-      "man": 7743,
-      "manteam": 2018,
-      "manps": 771,
-      "mansolo": 1669
+      "bootstrap": 1945,
+      "starba": 3173,
+      "star": 7957,
+      "starteam": 2062,
+      "starps": 816,
+      "starsolo": 1885
     },
     "qoder": {
-      "bootstrap": 1953,
-      "manba": 3053,
-      "man": 7653,
-      "manteam": 1947,
-      "manps": 771,
-      "mansolo": 1602
+      "bootstrap": 1951,
+      "starba": 3096,
+      "star": 7866,
+      "starteam": 1994,
+      "starps": 816,
+      "starsolo": 1813
     },
     "dsh": {
-      "bootstrap": 1883,
-      "manba": 3067,
-      "man": 7667,
-      "manteam": 1961,
-      "manps": 785,
-      "mansolo": 1616
+      "bootstrap": 1881,
+      "starba": 3115,
+      "star": 7883,
+      "starteam": 2007,
+      "starps": 830,
+      "starsolo": 1828
     }
   }
 }

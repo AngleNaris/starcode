@@ -21,7 +21,7 @@ import {
   readLocalActor,
 } from '../src/team/actor.js';
 import { acquireV3Claim } from '../src/team/claim-acquisition.js';
-import { confirmManteamPlan } from './helpers/manteam-plan.js';
+import { confirmStarteamPlan } from './helpers/starteam-plan.js';
 
 const execFile = promisify(execFileCallback);
 const NOW = new Date('2026-07-17T13:00:00.000Z');
@@ -32,7 +32,7 @@ describe('V3 claim acquisition', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-claim-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-claim-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await execFile('git', ['init'], { cwd: root });
@@ -46,7 +46,12 @@ describe('V3 claim acquisition', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('creates a shared active claim from the locked task snapshot and rejects overlap', async () => {
@@ -54,7 +59,7 @@ describe('V3 claim acquisition', () => {
     const workflow = await createV3Workflow({
       projectRoot: root,
       task: 'Acquire a narrow shared implementation claim.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -66,7 +71,7 @@ describe('V3 claim acquisition', () => {
       operationId: id(11),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: workflow.taskRef,
       sessionId,
@@ -134,7 +139,7 @@ describe('V3 claim acquisition', () => {
         operationId: id(15),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_SCOPE_CONFLICT');
+    ).rejects.toThrow('STARCODE_SCOPE_CONFLICT');
     await expect(readLocalDiagnostics(root)).resolves.toMatchObject({
       claimConflictCounts: { blocker: 1 },
     });
@@ -145,7 +150,7 @@ describe('V3 claim acquisition', () => {
     const workflow = await createV3Workflow({
       projectRoot: root,
       task: 'Acquire a command-level shared claim.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -157,7 +162,7 @@ describe('V3 claim acquisition', () => {
       operationId: id(21),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: workflow.taskRef,
       sessionId,
@@ -200,7 +205,7 @@ describe('V3 claim acquisition', () => {
     const workflow = await createV3Workflow({
       projectRoot: root,
       task: 'Claim the approved ticket handler without widening its scope.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -218,7 +223,7 @@ describe('V3 claim acquisition', () => {
       operationId: id(31),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: workflow.taskRef,
       sessionId,
@@ -242,7 +247,7 @@ describe('V3 claim acquisition', () => {
     expect(result.operation.state).toBe('committed');
     await expect(
       acquireV3Claim({ ...input, claimId: id(34), operationId: id(35) }),
-    ).rejects.toThrow('MANCODE_SCOPE_CONFLICT');
+    ).rejects.toThrow('STARCODE_SCOPE_CONFLICT');
     await expect(
       acquireV3Claim({
         ...input,
@@ -250,7 +255,7 @@ describe('V3 claim acquisition', () => {
         claimId: id(36),
         operationId: id(37),
       }),
-    ).rejects.toThrow('MANCODE_SCOPE_OUTSIDE_IMPLEMENTATION_SCOPE');
+    ).rejects.toThrow('STARCODE_SCOPE_OUTSIDE_IMPLEMENTATION_SCOPE');
   });
 });
 

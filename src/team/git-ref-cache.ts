@@ -69,7 +69,7 @@ export async function readGitRefTeamCache(
     await assertSafeCacheDirectory(projectRoot);
     const before = await lstat(target);
     if (!before.isFile() || before.isSymbolicLink()) {
-      throw new Error('MANCODE_TRANSPORT_CACHE_UNSAFE');
+      throw new Error('STARCODE_TRANSPORT_CACHE_UNSAFE');
     }
     const cache = parseGitRefTeamCache(
       JSON.parse(await readFile(target, 'utf8')),
@@ -81,7 +81,7 @@ export async function readGitRefTeamCache(
       before.dev !== after.dev ||
       before.ino !== after.ino
     ) {
-      throw new Error('MANCODE_TRANSPORT_CACHE_CHANGED_DURING_READ');
+      throw new Error('STARCODE_TRANSPORT_CACHE_CHANGED_DURING_READ');
     }
     if (
       cache.workspaceId !== config.workspaceId ||
@@ -97,7 +97,7 @@ export async function readGitRefTeamCache(
         // An old cache is refreshable; invalid active local authority is not.
         if (
           error instanceof Error &&
-          error.message === 'MANCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH'
+          error.message === 'STARCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH'
         )
           return null;
         throw error;
@@ -107,7 +107,7 @@ export async function readGitRefTeamCache(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_TRANSPORT_CACHE_CORRUPT');
+      throw new Error('STARCODE_TRANSPORT_CACHE_CORRUPT');
     }
     throw error;
   }
@@ -134,10 +134,10 @@ export function capabilitiesFromGitRefCache(
   freshnessTtlMs: number = DEFAULT_GIT_REF_FRESHNESS_TTL_MS,
 ): CoordinationCapabilitiesV1 {
   if (config.transport.mode !== 'git-ref') {
-    throw new Error('MANCODE_TRANSPORT_MODE_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MODE_INVALID');
   }
   if (!Number.isSafeInteger(freshnessTtlMs) || freshnessTtlMs < 1) {
-    throw new Error('MANCODE_TRANSPORT_FRESHNESS_TTL_INVALID');
+    throw new Error('STARCODE_TRANSPORT_FRESHNESS_TTL_INVALID');
   }
   if (cache === null) {
     return {
@@ -207,7 +207,7 @@ export function parseGitRefTeamCache(value: unknown): GitRefTeamCacheV1 {
     (manifest.workspaceId !== value.workspaceId ||
       manifest.transportEpoch !== transportEpoch)
   ) {
-    throw new Error('MANCODE_TRANSPORT_CACHE_IDENTITY_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_CACHE_IDENTITY_MISMATCH');
   }
   return {
     schemaVersion: 1,
@@ -228,7 +228,7 @@ export function gitRefCachePath(projectRoot: string): string {
 function gitRefCacheDirectory(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'cache',
     'git-ref',
@@ -237,7 +237,7 @@ function gitRefCacheDirectory(projectRoot: string): string {
 
 function gitRefRemote(config: ProjectConfigV1): string {
   if (config.transport.mode !== 'git-ref' || config.transport.remote === null) {
-    throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+    throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
   }
   return parseRemote(config.transport.remote);
 }
@@ -285,7 +285,7 @@ function parseReceiptOrNull(value: unknown): string | null {
 async function ensureSafeCacheDirectory(projectRoot: string): Promise<string> {
   const root = path.resolve(projectRoot);
   let current = root;
-  for (const segment of ['.mancode', 'local', 'cache', 'git-ref']) {
+  for (const segment of ['.starcode', 'local', 'cache', 'git-ref']) {
     current = path.join(current, segment);
     try {
       await mkdir(current);
@@ -299,7 +299,7 @@ async function ensureSafeCacheDirectory(projectRoot: string): Promise<string> {
 
 async function assertSafeCacheDirectory(projectRoot: string): Promise<void> {
   let current = path.resolve(projectRoot);
-  for (const segment of ['.mancode', 'local', 'cache', 'git-ref']) {
+  for (const segment of ['.starcode', 'local', 'cache', 'git-ref']) {
     current = path.join(current, segment);
     await assertDirectoryNotLinked(current);
   }
@@ -308,7 +308,7 @@ async function assertSafeCacheDirectory(projectRoot: string): Promise<void> {
 async function assertDirectoryNotLinked(directory: string): Promise<void> {
   const entry = await lstat(directory);
   if (!entry.isDirectory() || entry.isSymbolicLink()) {
-    throw new Error('MANCODE_TRANSPORT_CACHE_UNSAFE');
+    throw new Error('STARCODE_TRANSPORT_CACHE_UNSAFE');
   }
 }
 

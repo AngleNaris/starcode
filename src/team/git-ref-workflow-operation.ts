@@ -6,12 +6,12 @@ import {
 } from '../context/aggregate.js';
 import { digestCanonicalJson } from '../context/canonical.js';
 import { type Ulid, assertUlid, createUlid } from '../context/ids.js';
-import { assertManDeliveryReady } from '../context/man-delivery-runtime.js';
-import { assertManteamPlanContent } from '../context/manteam-plan.js';
 import {
   normalizeImplementationScope,
   scopeSuccessorClaimId,
 } from '../context/scope-change.js';
+import { assertStarDeliveryReady } from '../context/star-delivery-runtime.js';
+import { assertStarteamPlanContent } from '../context/starteam-plan.js';
 import {
   assertTaskCodeHeadUnchanged,
   markTaskReviewStale,
@@ -300,7 +300,7 @@ export async function completeGitRefTask(
   try {
     assertNoPendingHandoff(opened.manifest, taskRef);
     assertCompletionOutcome(opened.context.task.metadata, input.outcome);
-    await assertManDeliveryReady(input.projectRoot, opened.context.task);
+    await assertStarDeliveryReady(input.projectRoot, opened.context.task);
     const activeClaims = activeRemoteClaims(opened.manifest, taskRef);
     const activeChildren =
       await opened.context.store.listActiveChildTaskRefs(taskRef);
@@ -389,7 +389,7 @@ export async function updateGitRefWorkflow(
 ): Promise<UpdatedGitRefWorkflow> {
   const taskRef = requireSharedTask(input.taskRef);
   if (input.status === undefined && input.blockingReason === undefined) {
-    throw new Error('MANCODE_WORKFLOW_UPDATE_EMPTY');
+    throw new Error('STARCODE_WORKFLOW_UPDATE_EMPTY');
   }
   const now = input.now ?? new Date();
   const operationId = input.operationId ?? createUlid(now.getTime());
@@ -479,7 +479,7 @@ async function openGitRefWorkflowOperation(input: {
   });
   try {
     if (context.project.config.transport.mode !== 'git-ref') {
-      throw new Error('MANCODE_GIT_REF_SYNC_REQUIRED');
+      throw new Error('STARCODE_GIT_REF_SYNC_REQUIRED');
     }
     const transport = createGitRefTeamManifestStore(
       context.projectRoot,
@@ -494,7 +494,7 @@ async function openGitRefWorkflowOperation(input: {
       fence.ownerActorId !== context.session.actorId ||
       context.task.metadata.ownerActorId !== context.session.actorId
     ) {
-      throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+      throw new Error('STARCODE_TASK_OWNER_REQUIRED');
     }
     assertContextMatchesRemoteBundle(context, bundle);
     await assertGitRefBundleCodeReachable(context.projectRoot, bundle);
@@ -630,7 +630,7 @@ async function publishTaskMutation(
       },
     );
     if (recovery.state !== 'committed' || recovery.materialization === null) {
-      throw new Error('MANCODE_REMOTE_RECEIPT_MISMATCH');
+      throw new Error('STARCODE_REMOTE_RECEIPT_MISMATCH');
     }
     await refreshGitRefSessionProjection(input);
     return {
@@ -717,26 +717,26 @@ function assertScopeChangeEligible(
 ): void {
   const metadata = context.task.metadata;
   if (
-    metadata.workflowMode !== 'manteam' ||
+    metadata.workflowMode !== 'starteam' ||
     metadata.status !== 'in_progress' ||
     metadata.ownerActorId !== context.session.actorId ||
     fence.ownerActorId !== context.session.actorId
   ) {
-    throw new Error('MANCODE_SCOPE_CHANGE_WORKFLOW_NOT_ACTIVE');
+    throw new Error('STARCODE_SCOPE_CHANGE_WORKFLOW_NOT_ACTIVE');
   }
   if (metadata.parent !== null) {
-    throw new Error('MANCODE_PARENT_SCOPE_INHERITANCE_REQUIRED');
+    throw new Error('STARCODE_PARENT_SCOPE_INHERITANCE_REQUIRED');
   }
   if (metadata.implementationScope.digest === scope.digest) {
-    throw new Error('MANCODE_SCOPE_CHANGE_NOOP');
+    throw new Error('STARCODE_SCOPE_CHANGE_NOOP');
   }
   if (
     metadata.governance.planDecision !== 'governed_execution' ||
     context.task.plan === null
   ) {
-    throw new Error('MANCODE_MANTEAM_PLAN_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_STARTEAM_PLAN_CONFIRMATION_REQUIRED');
   }
-  assertManteamPlanContent(context.task.plan.content);
+  assertStarteamPlanContent(context.task.plan.content);
 }
 
 function assertClaimsFresh(
@@ -758,7 +758,7 @@ function assertClaimsFresh(
         transportFreshness: 'fresh',
       }) !== 'fresh'
     ) {
-      throw new Error('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+      throw new Error('STARCODE_CLAIM_REVALIDATION_REQUIRED');
     }
   }
 }
@@ -969,9 +969,9 @@ function completedMetadata(
   const next = parseWorkflowMetadata({
     ...previous,
     status: 'completed',
-    currentStep: previous.workflowMode === 'manba' ? 5 : 9,
+    currentStep: previous.workflowMode === 'starba' ? 5 : 9,
     blockingReason: null,
-    outcome: previous.workflowMode === 'manba' ? (outcome ?? null) : null,
+    outcome: previous.workflowMode === 'starba' ? (outcome ?? null) : null,
     revision: previous.revision + 1,
     transitionState: 'stable',
     lastOperationId: operationId,
@@ -1001,13 +1001,13 @@ function assertCompletionOutcome(
   metadata: WorkflowMetadataV3,
   outcome: WorkflowMetadataV3['outcome'] | undefined,
 ): void {
-  if (metadata.workflowMode === 'manba') {
+  if (metadata.workflowMode === 'starba') {
     if (outcome === undefined)
-      throw new Error('MANCODE_MANBA_OUTCOME_REQUIRED');
+      throw new Error('STARCODE_STARBA_OUTCOME_REQUIRED');
     return;
   }
   if (outcome !== undefined)
-    throw new Error('MANCODE_WORKFLOW_OUTCOME_INVALID');
+    throw new Error('STARCODE_WORKFLOW_OUTCOME_INVALID');
 }
 
 function activeRemoteClaims(
@@ -1035,14 +1035,14 @@ function resolveSuccessorClaimIds(
       scopeSuccessorClaimId(operationId, claim.claimId, timestamp),
     );
   if (ids.length !== predecessors.length) {
-    throw new Error('MANCODE_SCOPE_SUCCESSOR_CLAIM_COUNT_INVALID');
+    throw new Error('STARCODE_SCOPE_SUCCESSOR_CLAIM_COUNT_INVALID');
   }
   const existing = new Set(allClaims.map((claim) => claim.claimId));
   const seen = new Set<Ulid>();
   for (const claimId of ids) {
     assertUlid(claimId, 'scope successor claimId');
     if (existing.has(claimId) || seen.has(claimId)) {
-      throw new Error('MANCODE_SCOPE_SUCCESSOR_CLAIM_INVALID');
+      throw new Error('STARCODE_SCOPE_SUCCESSOR_CLAIM_INVALID');
     }
     seen.add(claimId);
   }
@@ -1060,7 +1060,7 @@ function assertNoPendingHandoff(
         (handoff.state === 'draft' || handoff.state === 'offered'),
     )
   ) {
-    throw new Error('MANCODE_HANDOFF_PENDING');
+    throw new Error('STARCODE_HANDOFF_PENDING');
   }
 }
 
@@ -1073,14 +1073,14 @@ function assertContextMatchesRemoteBundle(
     taskAggregateDigest(context.task.aggregate) !== bundle.aggregateDigest ||
     context.codeHead !== bundle.codeRef.head
   ) {
-    throw new Error('MANCODE_TASK_BUNDLE_DIVERGED');
+    throw new Error('STARCODE_TASK_BUNDLE_DIVERGED');
   }
 }
 
 function requireSharedTask(value: TaskRef): TaskRef {
   const taskRef = parseTaskRefValue(value);
   if (taskRef.namespace !== 'shared') {
-    throw new Error('MANCODE_REMOTE_COORDINATION_REQUIRES_SHARED_TASK');
+    throw new Error('STARCODE_REMOTE_COORDINATION_REQUIRES_SHARED_TASK');
   }
   return taskRef;
 }
@@ -1089,7 +1089,7 @@ function requireRemoteManifest(
   snapshot: GitRefTeamManifestSnapshot,
 ): NonNullable<GitRefTeamManifestSnapshot['manifest']> {
   if (snapshot.manifest === null) {
-    throw new Error('MANCODE_TRANSPORT_ACTOR_NOT_JOINED');
+    throw new Error('STARCODE_TRANSPORT_ACTOR_NOT_JOINED');
   }
   return snapshot.manifest;
 }
@@ -1101,7 +1101,7 @@ function requireRemoteBundle(
   const bundle = manifest.taskBundles.find((candidate) =>
     sameTaskRef(candidate.taskRef, taskRef),
   );
-  if (bundle === undefined) throw new Error('MANCODE_TASK_UNAVAILABLE');
+  if (bundle === undefined) throw new Error('STARCODE_TASK_UNAVAILABLE');
   return bundle;
 }
 
@@ -1113,7 +1113,7 @@ function requireRemoteFence(
     sameTaskRef(candidate.taskRef, taskRef),
   );
   if (fence === undefined) {
-    throw new Error('MANCODE_REMOTE_OWNERSHIP_FENCE_MISSING');
+    throw new Error('STARCODE_REMOTE_OWNERSHIP_FENCE_MISSING');
   }
   return fence;
 }

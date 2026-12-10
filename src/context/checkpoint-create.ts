@@ -289,10 +289,10 @@ function assertCheckpointEligible(metadata: WorkflowMetadataV3): void {
     metadata.status !== 'planned' &&
     metadata.status !== 'blocked'
   ) {
-    throw new Error('MANCODE_CHECKPOINT_WORKFLOW_NOT_ACTIVE');
+    throw new Error('STARCODE_CHECKPOINT_WORKFLOW_NOT_ACTIVE');
   }
   if (metadata.transitionState !== 'stable') {
-    throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+    throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   }
 }
 
@@ -344,7 +344,7 @@ function checkpointExpectedRevisions(
   };
   if (context.taskRef.namespace === 'shared') {
     const fence = context.coordination.taskHeadFence;
-    if (fence === null) throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+    if (fence === null) throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
     expected[taskHeadEntityKey(context.taskRef)] = fence.fenceRevision;
   }
   return expected;

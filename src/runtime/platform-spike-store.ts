@@ -9,7 +9,7 @@ import {
 } from './platform-spike.js';
 
 const EVIDENCE_DIRECTORY_SEGMENTS = [
-  '.mancode',
+  '.starcode',
   'local',
   'evidence',
   'platform-session',
@@ -49,7 +49,7 @@ export async function readPlatformSessionSpike(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_PLATFORM_SPIKE_CORRUPT');
+      throw new Error('STARCODE_PLATFORM_SPIKE_CORRUPT');
     }
     throw error;
   }
@@ -74,11 +74,11 @@ export async function writePlatformSessionSpike(
 ): Promise<PlatformSessionSpike> {
   const parsed = parsePlatformSessionSpike(spike);
   if (parsed.schemaVersion !== 3) {
-    throw new Error('MANCODE_PLATFORM_SPIKE_RECAPTURE_REQUIRED');
+    throw new Error('STARCODE_PLATFORM_SPIKE_RECAPTURE_REQUIRED');
   }
   const directory = await safeEvidenceDirectory(projectRoot, true);
   if (directory === null) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const target = path.join(directory, `${parsed.platform}.json`);
   await assertSafeReplacementTarget(target);
@@ -127,7 +127,7 @@ async function safeEvidenceDirectory(
 async function assertSafeDirectory(target: string): Promise<void> {
   const entry = await lstat(target);
   if (!entry.isDirectory() || entry.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
 }
 
@@ -135,7 +135,7 @@ async function assertSafeReplacementTarget(target: string): Promise<void> {
   try {
     const entry = await lstat(target);
     if (!entry.isFile() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   } catch (error) {
     if (isNotFound(error)) return;
@@ -146,7 +146,7 @@ async function assertSafeReplacementTarget(target: string): Promise<void> {
 async function readSafeRegularFile(target: string): Promise<string> {
   const before = await lstat(target);
   if (!before.isFile() || before.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const content = await readFile(target, 'utf8');
   const after = await lstat(target);
@@ -156,7 +156,7 @@ async function readSafeRegularFile(target: string): Promise<string> {
     before.dev !== after.dev ||
     before.ino !== after.ino
   ) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   return content;
 }
@@ -166,7 +166,7 @@ function assertPlatform(value: unknown): asserts value is SessionSpikePlatform {
     typeof value !== 'string' ||
     !SESSION_SPIKE_PLATFORMS.includes(value as SessionSpikePlatform)
   ) {
-    throw new Error('MANCODE_PLATFORM_SPIKE_PLATFORM_INVALID');
+    throw new Error('STARCODE_PLATFORM_SPIKE_PLATFORM_INVALID');
   }
 }
 

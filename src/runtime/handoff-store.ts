@@ -40,7 +40,7 @@ export async function createHandoff(
     ) {
       return existing;
     }
-    throw new Error('MANCODE_HANDOFF_ID_CONFLICT');
+    throw new Error('STARCODE_HANDOFF_ID_CONFLICT');
   }
 }
 
@@ -55,11 +55,11 @@ export async function readHandoff(
     await assertSafeHandoffDirectory(store);
     const before = await lstat(target);
     if (!before.isFile() || before.isSymbolicLink()) {
-      throw new Error('MANCODE_HANDOFF_PATH_UNSAFE');
+      throw new Error('STARCODE_HANDOFF_PATH_UNSAFE');
     }
     const handoff = parseHandoff(JSON.parse(await readFile(target, 'utf8')));
     if (handoff.handoffId !== handoffId) {
-      throw new Error('MANCODE_HANDOFF_CORRUPT');
+      throw new Error('STARCODE_HANDOFF_CORRUPT');
     }
     const after = await lstat(target);
     if (
@@ -68,13 +68,13 @@ export async function readHandoff(
       before.dev !== after.dev ||
       before.ino !== after.ino
     ) {
-      throw new Error('MANCODE_HANDOFF_PATH_UNSAFE');
+      throw new Error('STARCODE_HANDOFF_PATH_UNSAFE');
     }
     return handoff;
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError)
-      throw new Error('MANCODE_HANDOFF_CORRUPT');
+      throw new Error('STARCODE_HANDOFF_CORRUPT');
     throw error;
   }
 }
@@ -88,12 +88,12 @@ export async function updateHandoff(
 ): Promise<HandoffV1> {
   const next = parseHandoff(nextValue);
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
-    throw new Error('MANCODE_HANDOFF_REVISION_INVALID');
+    throw new Error('STARCODE_HANDOFF_REVISION_INVALID');
   }
   const previous = await readHandoff(store, next.handoffId);
-  if (previous === null) throw new Error('MANCODE_HANDOFF_NOT_FOUND');
+  if (previous === null) throw new Error('STARCODE_HANDOFF_NOT_FOUND');
   if (previous.revision !== expectedRevision) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   assertHandoffTransition(previous, next, actorId as HandoffV1['fromActorId']);
   await atomicWriteHandoff(store, next);
@@ -124,11 +124,11 @@ export async function listHandoffs(
     try {
       assertUlid(handoffId, 'handoff filename');
     } catch {
-      throw new Error('MANCODE_HANDOFF_CORRUPT');
+      throw new Error('STARCODE_HANDOFF_CORRUPT');
     }
     const handoff = await readHandoff(store, handoffId);
     if (handoff === null)
-      throw new Error('MANCODE_HANDOFF_CHANGED_DURING_READ');
+      throw new Error('STARCODE_HANDOFF_CHANGED_DURING_READ');
     if (requested === null || sameTaskRef(handoff.taskRef, requested)) {
       handoffs.push(handoff);
     }
@@ -163,7 +163,7 @@ async function atomicWriteHandoff(
 async function assertSafeHandoffFile(target: string): Promise<void> {
   const stat = await lstat(target);
   if (!stat.isFile() || stat.isSymbolicLink()) {
-    throw new Error('MANCODE_HANDOFF_PATH_UNSAFE');
+    throw new Error('STARCODE_HANDOFF_PATH_UNSAFE');
   }
 }
 
@@ -172,7 +172,7 @@ async function assertSafeHandoffDirectory(
 ): Promise<void> {
   const stat = await lstat(handoffDirectory(store));
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
-    throw new Error('MANCODE_HANDOFF_PATH_UNSAFE');
+    throw new Error('STARCODE_HANDOFF_PATH_UNSAFE');
   }
 }
 

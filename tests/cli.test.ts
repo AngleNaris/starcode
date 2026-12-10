@@ -8,13 +8,13 @@ import { initializeV3Project } from '../src/commands/v3-init.js';
 import { VERSION } from '../src/version.js';
 
 // Explicit candidate build prevents a test from invoking the installed governance CLI.
-const binary = process.env.MANCODE_CLI_BINARY;
+const binary = process.env.STARCODE_CLI_BINARY;
 it.runIf(Boolean(binary))(
   'collects review inventory through the compiled CLI without initializing authority',
   async () => {
     if (!binary)
-      throw new Error('MANCODE_CLI_BINARY must name the compiled candidate');
-    const root = await mkdtemp(path.join(tmpdir(), 'mancode-review-cli-'));
+      throw new Error('STARCODE_CLI_BINARY must name the compiled candidate');
+    const root = await mkdtemp(path.join(tmpdir(), 'starcode-review-cli-'));
     const exec = promisify(execFile);
     try {
       await exec('git', ['init', '--quiet'], { cwd: root });
@@ -58,7 +58,12 @@ it.runIf(Boolean(binary))(
       ).rejects.toMatchObject({ code: 1 });
       expect((await readdir(root)).sort()).toEqual(['.git', 'pending.txt']);
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   },
 );
@@ -66,8 +71,8 @@ it.runIf(Boolean(binary))(
   'parses context read digest options without intercepting them as the root version flag',
   async () => {
     if (!binary)
-      throw new Error('MANCODE_CLI_BINARY must name the compiled candidate');
-    const root = await mkdtemp(path.join(tmpdir(), 'mancode-cli-version-'));
+      throw new Error('STARCODE_CLI_BINARY must name the compiled candidate');
+    const root = await mkdtemp(path.join(tmpdir(), 'starcode-cli-version-'));
     const run = async (args: string[]) => {
       try {
         const result = await promisify(execFile)(
@@ -94,7 +99,7 @@ it.runIf(Boolean(binary))(
       await initializeV3Project({ projectRoot: root });
       for (const option of ['--version', '-V'])
         expect((await run([option])).stdout.trim()).toBe(VERSION);
-      expect((await run(['version'])).stdout).toContain(`mancode/${VERSION}`);
+      expect((await run(['version'])).stdout).toContain(`starcode/${VERSION}`);
       await json([
         'team',
         'identity',
@@ -116,7 +121,7 @@ it.runIf(Boolean(binary))(
       const created = await json([
         'workflow',
         'create',
-        'man',
+        'star',
         'Version argument fixture',
         '--session',
         session,
@@ -179,7 +184,12 @@ it.runIf(Boolean(binary))(
         }),
       );
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   },
   30000,

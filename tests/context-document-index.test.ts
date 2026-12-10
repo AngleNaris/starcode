@@ -13,7 +13,12 @@ import { V3ContextStore } from '../src/context/store.js';
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0))
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
 });
 function document(
   id: string,
@@ -31,11 +36,11 @@ function document(
       { id: 'behavior', title: 'Current behavior', global: false },
     ],
   };
-  return `<!-- mancode:context-document\n${JSON.stringify(metadata)}\n-->\n<!-- mancode:section global -->\n${body}\n<!-- mancode:section behavior -->\nApply atomically.\n`;
+  return `<!-- starcode:context-document\n${JSON.stringify(metadata)}\n-->\n<!-- starcode:section global -->\n${body}\n<!-- starcode:section behavior -->\nApply atomically.\n`;
 }
 describe('document references integrated with bounded context', () => {
   it('finds declared cross-module constraints, preserves global navigation and invalidates cached uncommitted content', async () => {
-    const root = await mkdtemp(path.join(tmpdir(), 'mancode-doc-index-'));
+    const root = await mkdtemp(path.join(tmpdir(), 'starcode-doc-index-'));
     roots.push(root);
     await initializeV3Project({ projectRoot: root });
     await mkdir(path.join(root, 'docs'));
@@ -115,7 +120,7 @@ describe('document references integrated with bounded context', () => {
         snapshot: index.snapshot,
       }).status,
     ).toBe('stale');
-    await rm(path.join(root, '.mancode/local/cache/context-index'), {
+    await rm(path.join(root, '.starcode/local/cache/context-index'), {
       recursive: true,
     });
     expect((await load()).identity).toBe(changed.identity);

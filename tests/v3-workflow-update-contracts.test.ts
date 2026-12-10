@@ -21,13 +21,18 @@ describe('V3 lifecycle-only workflow update', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-workflow-update-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-workflow-update-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('changes only lifecycle status through a journaled revision and blocks terminal shortcuts', async () => {
@@ -56,7 +61,7 @@ describe('V3 lifecycle-only workflow update', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Pause a local workflow without changing its governance fields.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId,
@@ -111,7 +116,7 @@ describe('V3 lifecycle-only workflow update', () => {
         operationId: id(9),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_WORKFLOW_COMPLETE_COMMAND_REQUIRED');
+    ).rejects.toThrow('STARCODE_WORKFLOW_COMPLETE_COMMAND_REQUIRED');
 
     await expect(
       updateV3Workflow({

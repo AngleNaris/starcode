@@ -12,7 +12,14 @@ import { buildCiObserverArgv } from '../src/system/ci-observer.js';
 import { argv, fixture, policy, roots } from './helpers/execution-fixture.js';
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -149,7 +156,7 @@ describe('execution mutation persistence', () => {
     await expect(
       createV3Workflow({
         projectRoot: f.root,
-        workflowMode: 'manba',
+        workflowMode: 'starba',
         task: 'invalid',
         sessionId: f.session.sessionId,
         client: 'vitest',

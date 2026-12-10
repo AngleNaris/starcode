@@ -123,7 +123,7 @@ function localTaskHomeStore(context: EntityHomeStoreContext): EntityHomeStore {
   return {
     kind: 'checkout_local',
     storeId: `checkout:${context.checkoutId}:${context.workspaceId}`,
-    root: path.join(context.projectRoot, '.mancode', 'local', 'runtime'),
+    root: path.join(context.projectRoot, '.starcode', 'local', 'runtime'),
     workspaceId: context.workspaceId,
     checkoutId: context.checkoutId,
     repositoryBindingId: context.repositoryBindingId,
@@ -139,7 +139,7 @@ function coordinationEntityHomeStore(
       storeId: `non-git:${context.workspaceId}`,
       root: path.join(
         context.projectRoot,
-        '.mancode',
+        '.starcode',
         'runtime',
         'non-git',
         context.workspaceId,
@@ -157,7 +157,7 @@ function coordinationEntityHomeStore(
     storeId: `workspace:${context.repositoryBindingId}:${context.workspaceId}`,
     root: path.join(
       context.gitCommonDir,
-      'mancode',
+      'starcode',
       'workspaces',
       context.workspaceId,
     ),

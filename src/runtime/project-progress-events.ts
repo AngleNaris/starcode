@@ -37,7 +37,7 @@ interface ProgressNotification {
   revision: number;
   change: ProgressInvalidation;
 }
-const directory = '.mancode/local/project-progress';
+const directory = '.starcode/local/project-progress';
 
 async function readLocal(root: string, name: string): Promise<string | null> {
   const target = path.join(root, directory, name);
@@ -49,7 +49,7 @@ async function readLocal(root: string, name: string): Promise<string | null> {
       (await realpath(target)) !==
         path.join(await realpath(root), directory, name)
     ) {
-      throw new Error('MANCODE_PROGRESS_PATH_UNSAFE');
+      throw new Error('STARCODE_PROGRESS_PATH_UNSAFE');
     }
     return await readFile(target, 'utf8');
   } catch (error) {
@@ -66,7 +66,7 @@ async function writeLocal(
   const folder = path.join(root, directory);
   await mkdir(folder, { recursive: true });
   if ((await realpath(folder)) !== path.join(await realpath(root), directory)) {
-    throw new Error('MANCODE_PROGRESS_PATH_UNSAFE');
+    throw new Error('STARCODE_PROGRESS_PATH_UNSAFE');
   }
   await readLocal(root, name);
   const temporary = path.join(folder, `.${name}.${randomUUID()}.tmp`);
@@ -94,7 +94,7 @@ async function progressLock(root: string): Promise<LocalLockHandle> {
     } catch (error) {
       if (
         !(error instanceof Error) ||
-        error.message !== 'MANCODE_LOCK_HELD' ||
+        error.message !== 'STARCODE_LOCK_HELD' ||
         attempt === 49
       )
         throw error;
@@ -115,7 +115,7 @@ async function pendingOperations(root: string): Promise<Record<string, true>> {
       ([key, item]) => !/^[0-9A-Z]{26}$/.test(key) || item !== true,
     )
   ) {
-    throw new Error('MANCODE_PROGRESS_PENDING_INVALID');
+    throw new Error('STARCODE_PROGRESS_PENDING_INVALID');
   }
   return value;
 }
@@ -141,9 +141,9 @@ export async function markProgressCommitPending(
     // Corrupt/unreadable marker state makes the preview fail closed; successful notify repairs the page.
     console.error(
       'Project progress commit marker unavailable; authority commit continues.',
-      error instanceof Error && /^MANCODE_[A-Z_]+$/.test(error.message)
+      error instanceof Error && /^STARCODE_[A-Z_]+$/.test(error.message)
         ? error.message
-        : 'MANCODE_PROGRESS_MARKER_FAILED',
+        : 'STARCODE_PROGRESS_MARKER_FAILED',
     );
   }
 }
@@ -153,10 +153,10 @@ export async function readProgressNotification(
   root: string,
 ): Promise<ProgressNotification | null> {
   if (Object.keys(await pendingOperations(root)).length > 0) {
-    throw new Error('MANCODE_PROGRESS_COMMIT_PENDING');
+    throw new Error('STARCODE_PROGRESS_COMMIT_PENDING');
   }
   if ((await readLocal(root, 'repair.json')) !== null) {
-    throw new Error('MANCODE_PROGRESS_REPAIR_REQUIRED');
+    throw new Error('STARCODE_PROGRESS_REPAIR_REQUIRED');
   }
   return readPointer(root);
 }
@@ -171,7 +171,7 @@ async function readPointer(root: string): Promise<ProgressNotification | null> {
     typeof value.change !== 'object' ||
     value.change === null
   ) {
-    throw new Error('MANCODE_PROGRESS_NOTIFICATION_INVALID');
+    throw new Error('STARCODE_PROGRESS_NOTIFICATION_INVALID');
   }
   return value;
 }
@@ -310,9 +310,9 @@ export async function notifyCommittedProgress(
   } catch (error) {
     // stderr preserves machine-readable mutation receipts and explains repair without leaking task content.
     const code =
-      error instanceof Error && /^MANCODE_[A-Z_]+$/.test(error.message)
+      error instanceof Error && /^STARCODE_[A-Z_]+$/.test(error.message)
         ? error.message
-        : 'MANCODE_PROGRESS_UPDATE_FAILED';
+        : 'STARCODE_PROGRESS_UPDATE_FAILED';
     if (bound) {
       try {
         await writeLocal(root, 'repair.json', { nonce: randomUUID(), code });
@@ -324,7 +324,7 @@ export async function notifyCommittedProgress(
       }
     }
     console.error(
-      `Project progress update pending (${code}); run mancode progress refresh.`,
+      `Project progress update pending (${code}); run starcode progress refresh.`,
     );
     return { status: 'pending', code };
   }

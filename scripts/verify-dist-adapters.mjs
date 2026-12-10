@@ -11,7 +11,7 @@ const repoRoot = path.resolve(
 );
 const cliPath = path.join(repoRoot, 'dist', 'cli.js');
 const projectRoot = await mkdtemp(
-  path.join(tmpdir(), 'mancode-dist-adapters-'),
+  path.join(tmpdir(), 'starcode-dist-adapters-'),
 );
 
 try {
@@ -20,35 +20,35 @@ try {
 
   const bootstrapFiles = new Set([
     'CLAUDE.md',
-    '.cursor/rules/mancode-continuity.mdc',
+    '.cursor/rules/starcode-continuity.mdc',
     'AGENTS.md',
     '.github/copilot-instructions.md',
   ]);
-  const manFiles = new Set([
-    '.claude/skills/man/SKILL.md',
-    '.cursor/commands/man.md',
-    '.agents/skills/man/SKILL.md',
-    '.dsh/skills/man/SKILL.md',
-    '.github/prompts/man.prompt.md',
-    '.qoder/commands/man.md',
+  const starFiles = new Set([
+    '.claude/skills/star/SKILL.md',
+    '.cursor/commands/star.md',
+    '.agents/skills/star/SKILL.md',
+    '.dsh/skills/star/SKILL.md',
+    '.github/prompts/star.prompt.md',
+    '.qoder/commands/star.md',
   ]);
-  const manteamFiles = new Set([
-    '.claude/skills/manteam/SKILL.md',
-    '.cursor/commands/manteam.md',
-    '.agents/skills/manteam/SKILL.md',
-    '.dsh/skills/manteam/SKILL.md',
-    '.github/prompts/manteam.prompt.md',
-    '.qoder/commands/manteam.md',
+  const starteamFiles = new Set([
+    '.claude/skills/starteam/SKILL.md',
+    '.cursor/commands/starteam.md',
+    '.agents/skills/starteam/SKILL.md',
+    '.dsh/skills/starteam/SKILL.md',
+    '.github/prompts/starteam.prompt.md',
+    '.qoder/commands/starteam.md',
   ]);
-  const manbaFiles = new Set([
-    '.claude/skills/manba/SKILL.md',
-    '.cursor/commands/manba.md',
-    '.agents/skills/manba/SKILL.md',
-    '.dsh/skills/manba/SKILL.md',
-    '.github/prompts/manba.prompt.md',
-    '.qoder/commands/manba.md',
+  const starbaFiles = new Set([
+    '.claude/skills/starba/SKILL.md',
+    '.cursor/commands/starba.md',
+    '.agents/skills/starba/SKILL.md',
+    '.dsh/skills/starba/SKILL.md',
+    '.github/prompts/starba.prompt.md',
+    '.qoder/commands/starba.md',
   ]);
-  const generatedFiles = [...bootstrapFiles, ...manFiles, ...manteamFiles, ...manbaFiles];
+  const generatedFiles = [...bootstrapFiles, ...starFiles, ...starteamFiles, ...starbaFiles];
 
   for (const relativePath of generatedFiles) {
     const content = await readFile(
@@ -56,18 +56,18 @@ try {
       'utf8',
     );
     assertGeneratedContract(relativePath, content);
-    if (manFiles.has(relativePath) || manbaFiles.has(relativePath)) {
+    if (starFiles.has(relativePath) || starbaFiles.has(relativePath)) {
       assertContainsAll(relativePath, content, [
-        'mancode review inspect --base <approved-base-ref> --json',
+        'starcode review inspect --base <approved-base-ref> --json',
         'Keep every actionable required finding',
         'npm run check',
         'unverified acceptance',
       ]);
     }
-    if (manbaFiles.has(relativePath)) {
+    if (starbaFiles.has(relativePath)) {
       assertContainsAll(relativePath, content, [
         'A standalone audit needs no actor, session, TaskRef or workflow',
-        'An audit of a Man task never changes it into manba',
+        'An audit of a Star task never changes it into starba',
         'does not replace its parent task acceptance',
       ]);
     }
@@ -79,7 +79,7 @@ try {
         'mark them unverified',
       ]);
     }
-    if (manFiles.has(relativePath)) {
+    if (starFiles.has(relativePath)) {
       assertContainsAll(relativePath, content, [
         'completion, a commit, or a PR',
         'accepted requirements and plan',
@@ -88,7 +88,7 @@ try {
         'report it as unverified',
       ]);
     }
-    if (manteamFiles.has(relativePath)) {
+    if (starteamFiles.has(relativePath)) {
       assertContainsAll(relativePath, content, [
         'Before any handoff, commit, or PR',
         'current authoritative task and handoff state plus the task-owned diff',
@@ -101,7 +101,7 @@ try {
   const status = runCli(['status', '--brief', '--json']);
   const parsed = JSON.parse(status.stdout);
   assert(
-    parsed.runtime === 'mancode-continuity' && parsed.state === 'active',
+    parsed.runtime === 'starcode-continuity' && parsed.state === 'active',
     `compiled status returned an unexpected runtime: ${status.stdout}`,
   );
   assert(
@@ -130,9 +130,9 @@ function runCli(args) {
 
 function assertGeneratedContract(relativePath, content) {
   for (const required of [
-    'mancode status --brief --json',
+    'starcode status --brief --json',
     'snapshot already obtained in this conversation',
-    'mancode Continuity',
+    'starcode Continuity',
   ]) {
     assert(
       content.includes(required),
@@ -140,11 +140,11 @@ function assertGeneratedContract(relativePath, content) {
     );
   }
   for (const forbidden of [
-    'mancode status --json',
+    'starcode status --json',
     'authority: "v3"',
     'v3_active',
-    'mancode-v3',
-    'mancode:v3',
+    'starcode-v3',
+    'starcode:v3',
   ]) {
     assert(
       !content.includes(forbidden),

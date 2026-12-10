@@ -43,9 +43,9 @@ import { GitRefTeamManifestStore } from '../src/team/git-ref-transport.js';
 import { resolveGitRefRemoteIdentityHash } from '../src/team/git-ref-transport.js';
 import type { HandoffV1 } from '../src/team/handoff.js';
 import {
-  CONFIRMED_MANTEAM_PLAN,
-  confirmManteamPlan,
-} from './helpers/manteam-plan.js';
+  CONFIRMED_STARTEAM_PLAN,
+  confirmStarteamPlan,
+} from './helpers/starteam-plan.js';
 
 const execFile = promisify(execFileCallback);
 const TASK_REF: TaskRef = { namespace: 'shared', taskId: id(1) };
@@ -61,9 +61,14 @@ const temporaryRoots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    temporaryRoots
-      .splice(0)
-      .map((root) => rm(root, { recursive: true, force: true })),
+    temporaryRoots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -145,7 +150,7 @@ describe('git-ref coordination domain contracts', () => {
         taskBundle: nextBundle,
         now: NOW,
       }),
-    ).toThrow('MANCODE_TASK_BUNDLE_DIVERGED');
+    ).toThrow('STARCODE_TASK_BUNDLE_DIVERGED');
 
     const participantClaim = baseManifest({
       claims: [activeClaim({ ownerActorId: RECEIVER_ID })],
@@ -202,7 +207,7 @@ describe('git-ref coordination domain contracts', () => {
         taskBundle: bundleWithCodeHead(completedBundle, 'def5678'),
         now: NOW,
       }),
-    ).toThrow('MANCODE_REMOTE_COORDINATION_TASK_INVALID');
+    ).toThrow('STARCODE_REMOTE_COORDINATION_TASK_INVALID');
   });
 
   it('materializes remote handoffs as fetched without changing business state', () => {
@@ -250,7 +255,7 @@ describe('git-ref coordination domain contracts', () => {
         expectedClaimRevision: 1,
         now: NOW,
       }),
-    ).toThrow('MANCODE_OWNERSHIP_EPOCH_STALE');
+    ).toThrow('STARCODE_OWNERSHIP_EPOCH_STALE');
 
     expect(() =>
       prepareGitRefCoordinationMutation(current, {
@@ -266,7 +271,7 @@ describe('git-ref coordination domain contracts', () => {
         }),
         now: NOW,
       }),
-    ).toThrow('MANCODE_SCOPE_CONFLICT');
+    ).toThrow('STARCODE_SCOPE_CONFLICT');
 
     expect(() =>
       prepareGitRefCoordinationMutation(current, {
@@ -283,7 +288,7 @@ describe('git-ref coordination domain contracts', () => {
         ),
         now: NOW,
       }),
-    ).toThrow('MANCODE_SPLIT_BRAIN');
+    ).toThrow('STARCODE_SPLIT_BRAIN');
   });
 
   it('prepares the complete remote claim lifecycle', () => {
@@ -591,7 +596,7 @@ describe('git-ref coordination domain contracts', () => {
     const workflow = await createV3Workflow({
       projectRoot: fixture.clone,
       task: 'Exercise a prepared remote coordination mutation.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -600,7 +605,7 @@ describe('git-ref coordination domain contracts', () => {
       operationId: id(83),
       now: NOW,
     });
-    await confirmManteamPlan({
+    await confirmStarteamPlan({
       projectRoot: fixture.clone,
       taskRef: workflow.taskRef,
       sessionId,
@@ -848,7 +853,7 @@ function metadata(
     taskRef: TASK_REF,
     displaySlug: 'remote-auth-change',
     task: 'Coordinate the remote authentication change.',
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     visibility: 'shared',
     coordination: 'team',
     status: 'in_progress',
@@ -920,8 +925,8 @@ function bundle(value: WorkflowMetadataV3): GitRefTaskBundleV1 {
       {
         kind: 'plan' as const,
         relativePath: 'plan.md',
-        content: CONFIRMED_MANTEAM_PLAN,
-        contentDigest: digestCanonicalJson(CONFIRMED_MANTEAM_PLAN),
+        content: CONFIRMED_STARTEAM_PLAN,
+        contentDigest: digestCanonicalJson(CONFIRMED_STARTEAM_PLAN),
       },
     ],
     createdAt: '2026-07-18T09:00:00.000Z',
@@ -1101,7 +1106,7 @@ async function createRemoteFixture(): Promise<{
   clone: string;
   head: string;
 }> {
-  const root = await mkdtemp(path.join(tmpdir(), 'mancode-git-ref-domain-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'starcode-git-ref-domain-'));
   temporaryRoots.push(root);
   const remote = path.join(root, 'remote.git');
   const clone = path.join(root, 'clone');

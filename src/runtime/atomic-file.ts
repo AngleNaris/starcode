@@ -19,10 +19,10 @@ export async function replaceFileAtomically(
   const maxAttempts = options.maxAttempts ?? 12;
   const retryDelayMs = options.retryDelayMs ?? 25;
   if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1) {
-    throw new Error('MANCODE_ATOMIC_REPLACE_ATTEMPTS_INVALID');
+    throw new Error('STARCODE_ATOMIC_REPLACE_ATTEMPTS_INVALID');
   }
   if (!Number.isSafeInteger(retryDelayMs) || retryDelayMs < 0) {
-    throw new Error('MANCODE_ATOMIC_REPLACE_DELAY_INVALID');
+    throw new Error('STARCODE_ATOMIC_REPLACE_DELAY_INVALID');
   }
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {

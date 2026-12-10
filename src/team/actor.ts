@@ -57,7 +57,7 @@ export async function createLocalActor(
       flag: 'wx',
     });
   } catch (error) {
-    if (isAlreadyExists(error)) throw new Error('MANCODE_LOCAL_ACTOR_EXISTS');
+    if (isAlreadyExists(error)) throw new Error('STARCODE_LOCAL_ACTOR_EXISTS');
     throw error;
   }
   return actor;
@@ -137,7 +137,7 @@ async function publishSharedActorProfileUnlocked(
     ) {
       return existing;
     }
-    throw new Error('MANCODE_ACTOR_PROFILE_CONFLICT');
+    throw new Error('STARCODE_ACTOR_PROFILE_CONFLICT');
   }
 }
 
@@ -200,7 +200,7 @@ export function parseSharedActorProfile(value: unknown): SharedActorProfileV1 {
 export function localActorPath(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'actor.json',
   );
@@ -209,7 +209,7 @@ export function localActorPath(projectRoot: string): string {
 export function sharedActorProfileDirectory(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'shared',
     'team',
     'actors',
@@ -239,7 +239,7 @@ async function readJsonOrNull<T>(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError)
-      throw new Error('MANCODE_ACTOR_RECORD_CORRUPT');
+      throw new Error('STARCODE_ACTOR_RECORD_CORRUPT');
     throw error;
   }
 }

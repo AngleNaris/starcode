@@ -53,7 +53,12 @@ describe('model gateway retirement', () => {
       expect(home).not.toHaveBeenCalled();
       expect(fetch).not.toHaveBeenCalled();
     } finally {
-      await fs.rm(root, { recursive: true, force: true });
+      await fs.rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
   it('ignores a live obsolete endpoint and preserves shared errors', async () => {
@@ -68,7 +73,7 @@ describe('model gateway retirement', () => {
     );
     try {
       await initializeV3Project({ projectRoot: root });
-      const old = path.join(root, 'home/.mancode/privacy-gateway/obsolete');
+      const old = path.join(root, 'home/.starcode/privacy-gateway/obsolete');
       await fs.mkdir(old, { recursive: true });
       await fs.writeFile(
         path.join(old, 'runtime.json'),
@@ -78,14 +83,19 @@ describe('model gateway retirement', () => {
       vi.spyOn(console, 'log').mockImplementation(() => {});
       expect(await privacyStatus(root, { json: true })).toBe(0);
       expect(requests).toBe(0);
-      await fs.writeFile(path.join(root, '.mancode/schema.json'), '{}');
+      await fs.writeFile(path.join(root, '.starcode/schema.json'), '{}');
       expect(await privacyStatus(root, { json: true })).toBe(2);
       expect(requests).toBe(0);
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),
       );
-      await fs.rm(root, { recursive: true, force: true });
+      await fs.rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 });

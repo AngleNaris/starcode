@@ -156,7 +156,7 @@ export async function inspectOperationRecovery(
   assertUlid(operationId, 'operation recovery operationId');
   const stores = await knownOperationStores(projectRoot);
   const located = await locateJournal(stores, operationId);
-  if (located === null) throw new Error('MANCODE_OPERATION_JOURNAL_NOT_FOUND');
+  if (located === null) throw new Error('STARCODE_OPERATION_JOURNAL_NOT_FOUND');
   const plan = planOperationRecovery({
     journal: located.journal,
     reservations: await readReservations(located.journal, stores),
@@ -224,18 +224,18 @@ export async function executeOperationRecovery(
   const now = input.now ?? new Date();
   const mode = input.mode ?? 'repair';
   if (mode === 'abort' && input.replacementCheckpointId !== undefined) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
   }
   const stores = await knownOperationStores(input.projectRoot);
   const located = await locateJournal(stores, input.operationId);
-  if (located === null) throw new Error('MANCODE_OPERATION_JOURNAL_NOT_FOUND');
+  if (located === null) throw new Error('STARCODE_OPERATION_JOURNAL_NOT_FOUND');
   const session = await readSession(input.projectRoot, input.sessionId);
   if (
     session === null ||
     session.status !== 'active' ||
     session.actorId !== input.actorId
   ) {
-    throw new Error('MANCODE_SESSION_NOT_FOUND');
+    throw new Error('STARCODE_SESSION_NOT_FOUND');
   }
   const initialPlan = planOperationRecovery({
     journal: located.journal,
@@ -282,7 +282,7 @@ export async function executeOperationRecovery(
   try {
     let journal = await readOperationJournal(located.store, input.operationId);
     if (journal === null)
-      throw new Error('MANCODE_OPERATION_JOURNAL_NOT_FOUND');
+      throw new Error('STARCODE_OPERATION_JOURNAL_NOT_FOUND');
     const plan = planOperationRecovery({
       journal,
       reservations: await readReservations(journal, stores),
@@ -315,12 +315,12 @@ export async function executeOperationRecovery(
           reason: 'no_external_write',
         };
       }
-      if (mode === 'abort') throw new Error('MANCODE_OPERATION_ABORT_UNSAFE');
+      if (mode === 'abort') throw new Error('STARCODE_OPERATION_ABORT_UNSAFE');
       const blocked = await markRepairRequired(located.store, journal, now);
       return {
         state: 'repair_required',
         journal: blocked,
-        reason: 'MANCODE_OPERATION_RECOVERY_PAYLOAD_REQUIRED',
+        reason: 'STARCODE_OPERATION_RECOVERY_PAYLOAD_REQUIRED',
       };
     }
     if (
@@ -332,7 +332,7 @@ export async function executeOperationRecovery(
         payload,
       )) !== null
     ) {
-      throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_REQUIRED');
+      throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_REQUIRED');
     }
     let checkpointReplacement:
       | ExecutedOperationRecovery['checkpointReplacement']
@@ -361,9 +361,9 @@ export async function executeOperationRecovery(
         journal: blocked,
         reason:
           error instanceof Error &&
-          error.message === 'MANCODE_OPERATION_RECOVERY_STAGING_UNSAFE'
-            ? 'MANCODE_OPERATION_RECOVERY_STAGING_UNSAFE'
-            : 'MANCODE_OPERATION_RECOVERY_FAILED',
+          error.message === 'STARCODE_OPERATION_RECOVERY_STAGING_UNSAFE'
+            ? 'STARCODE_OPERATION_RECOVERY_STAGING_UNSAFE'
+            : 'STARCODE_OPERATION_RECOVERY_FAILED',
       };
     }
     if (await allActionsAtInitialState(input.projectRoot, stores, payload)) {
@@ -374,7 +374,7 @@ export async function executeOperationRecovery(
         reason: 'no_external_write',
       };
     }
-    if (mode === 'abort') throw new Error('MANCODE_OPERATION_ABORT_UNSAFE');
+    if (mode === 'abort') throw new Error('STARCODE_OPERATION_ABORT_UNSAFE');
     try {
       await assertReframeRecoveryPlanCurrent(input.projectRoot, payload);
       const repaired = await applyPayload(
@@ -410,9 +410,9 @@ export async function executeOperationRecovery(
         journal: blocked,
         reason:
           error instanceof Error &&
-          error.message === 'MANCODE_OPERATION_RECOVERY_CONFLICT'
-            ? 'MANCODE_OPERATION_RECOVERY_CONFLICT'
-            : 'MANCODE_OPERATION_RECOVERY_FAILED',
+          error.message === 'STARCODE_OPERATION_RECOVERY_CONFLICT'
+            ? 'STARCODE_OPERATION_RECOVERY_CONFLICT'
+            : 'STARCODE_OPERATION_RECOVERY_FAILED',
         ...(checkpointReplacement === undefined
           ? {}
           : { checkpointReplacement }),
@@ -455,7 +455,7 @@ async function locateJournal(
     ): candidate is { store: EntityHomeStore; journal: OperationJournalV1 } =>
       candidate.journal !== null,
   );
-  if (found.length > 1) throw new Error('MANCODE_OPERATION_JOURNAL_CONFLICT');
+  if (found.length > 1) throw new Error('STARCODE_OPERATION_JOURNAL_CONFLICT');
   return found[0] ?? null;
 }
 
@@ -485,7 +485,7 @@ async function acquireRecoveryOperationLocks(
   const secondaryTargets = journal.secondaryReservations.map((reservation) => {
     const store = byId.get(reservation.storeId);
     if (store === undefined) {
-      throw new Error('MANCODE_OPERATION_RESERVATION_STORE_UNAVAILABLE');
+      throw new Error('STARCODE_OPERATION_RESERVATION_STORE_UNAVAILABLE');
     }
     return { store, entityLockKeys: reservation.entityKeys };
   });
@@ -515,7 +515,7 @@ async function loadBoundPayload(
     journal.recoveryPayloadDigest,
   );
   if (payload === null) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_MISSING');
+    throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_MISSING');
   }
   const parsed = parseOperationRecoveryPayload(payload);
   if (
@@ -524,7 +524,7 @@ async function loadBoundPayload(
     parsed.primaryStoreId !== journal.primaryStoreId ||
     operationRecoveryPayloadDigest(parsed) !== journal.recoveryPayloadDigest
   ) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_MISMATCH');
+    throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_MISMATCH');
   }
   return parsed;
 }
@@ -540,7 +540,7 @@ function assertCheckpointReplacementSupported(
     journal.recoveryPayloadDigest === undefined ||
     journal.secondaryReservations.length !== 0
   ) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
   }
 }
 
@@ -556,11 +556,11 @@ async function assertTerminalCheckpointReplacementRetry(
     journal.recoveryPayloadDigest === undefined ||
     journal.secondaryReservations.length !== 0
   ) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
   }
   const payload = await loadBoundPayload(store, journal);
   if (payload === null) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_REQUIRED');
+    throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_REQUIRED');
   }
   assertOperationRecoveryPayloadCoversJournal(journal, payload);
   const replacement = await reframeCheckpointReplacementProvenance(
@@ -569,7 +569,7 @@ async function assertTerminalCheckpointReplacementRetry(
     payload,
   );
   if (replacement?.replacementCheckpointId !== replacementCheckpointId) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
   }
 }
 
@@ -612,7 +612,7 @@ async function replaceReframeRecoveryCheckpoint(input: {
     if (
       priorReplacement.replacementCheckpointId !== input.replacementCheckpointId
     ) {
-      throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
+      throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
     }
     await assertRecoveryPayloadState(
       input.projectRoot,
@@ -626,7 +626,7 @@ async function replaceReframeRecoveryCheckpoint(input: {
     };
   }
   if (previousCheckpointId === input.replacementCheckpointId) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
   }
   const taskRootPath = await taskRoot(
     input.projectRoot,
@@ -648,7 +648,7 @@ async function replaceReframeRecoveryCheckpoint(input: {
     digestCanonicalJson(currentCheckpoint) ===
       digestCanonicalJson(checkpointAction.checkpoint)
   ) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_NOT_APPLICABLE');
   }
 
   await assertRecoveryPayloadState(
@@ -673,7 +673,7 @@ async function replaceReframeRecoveryCheckpoint(input: {
     digestCanonicalJson(existingReplacement) !==
       digestCanonicalJson(replacementAction.checkpoint)
   ) {
-    throw new Error('MANCODE_REPLACEMENT_CHECKPOINT_ID_CONFLICT');
+    throw new Error('STARCODE_REPLACEMENT_CHECKPOINT_ID_CONFLICT');
   }
   await assertRecoveryPayloadState(input.projectRoot, input.stores, payload);
 
@@ -744,7 +744,7 @@ async function reframeCheckpointReplacementProvenance(
     journal.operationId,
   );
   if (canonicalValue === null) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_MISSING');
+    throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_MISSING');
   }
   const canonical = parseOperationRecoveryPayload(canonicalValue);
   if (
@@ -752,7 +752,7 @@ async function reframeCheckpointReplacementProvenance(
     canonical.type !== journal.type ||
     canonical.primaryStoreId !== journal.primaryStoreId
   ) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_MISMATCH');
+    throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_MISMATCH');
   }
   if (
     operationRecoveryPayloadDigest(canonical) ===
@@ -774,7 +774,7 @@ async function reframeCheckpointReplacementProvenance(
     operationRecoveryPayloadDigest(expected) !==
     operationRecoveryPayloadDigest(payload)
   ) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_MISMATCH');
+    throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_MISMATCH');
   }
   return { previousCheckpointId, replacementCheckpointId };
 }
@@ -790,7 +790,7 @@ async function assertReframeRecoveryPlanCurrent(
     checkpointAction.checkpoint.taskRef,
   );
   if ((task.plan?.digest ?? null) !== archiveAction.sourcePlanDigest) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+    throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
   }
 }
 
@@ -829,7 +829,7 @@ function buildReframeCheckpointReplacementPayload(
     metadata.latestCheckpointRef.artifactId !==
       checkpointAction.checkpoint.checkpointId
   ) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
   }
   const checkpoint = parseCheckpoint({
     ...checkpointAction.checkpoint,
@@ -858,7 +858,7 @@ function buildReframeCheckpointReplacementPayload(
     (action) => action.kind === 'task_head_fence',
   );
   if (fenceActions.length > 1) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
   }
   return parseOperationRecoveryPayload({
     ...payload,
@@ -896,7 +896,7 @@ function singleReframeCheckpointAction(
       action.beforeDigest === null,
   );
   if (matches.length !== 1 || matches[0] === undefined) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
   }
   return matches[0];
 }
@@ -913,7 +913,7 @@ function singleTaskAuthorityAction(
       action.fileName === fileName,
   );
   if (matches.length !== 1 || matches[0] === undefined) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
   }
   return matches[0];
 }
@@ -927,7 +927,7 @@ function singleTaskArchiveAction(
       action.stepId === 'archive-requirements-plan',
   );
   if (matches.length !== 1 || matches[0] === undefined) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
   }
   return matches[0];
 }
@@ -951,7 +951,7 @@ async function assertRecoveryPayloadState(
           recoveryActionTargetDigest(candidate) === current,
       );
     if (current !== target && current !== action.beforeDigest && !laterTarget) {
-      throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+      throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
     }
   }
 }
@@ -988,7 +988,7 @@ async function applyPayload(
       (step) => step.id === action.stepId,
     );
     if (stepIndex < 0) {
-      throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_STEP_INVALID');
+      throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_STEP_INVALID');
     }
     const current = await currentActionDigest(projectRoot, stores, action);
     const target = recoveryActionTargetDigest(action);
@@ -1001,7 +1001,7 @@ async function applyPayload(
           recoveryActionTargetDigest(candidate) === current,
       );
     if (current !== target && current !== action.beforeDigest && !laterTarget) {
-      throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+      throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
     }
     journal = await completeJournalThrough(
       primaryStore,
@@ -1174,7 +1174,7 @@ function assertProjectAuthorityTransition(
     action.fileName === 'shared/context/privacy-exclusions.json'
   ) {
     if (operationType !== 'privacy_policy_update')
-      throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+      throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
     if (action.fileName === 'shared/context/privacy-policy.json')
       assertPrivacyPolicyTransition(
         action.beforeContent === null
@@ -1192,7 +1192,7 @@ function assertProjectAuthorityTransition(
     return;
   }
   if (action.beforeContent === null) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+    throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
   }
   switch (action.fileName) {
     case 'schema.json': {
@@ -1226,7 +1226,7 @@ function assertMigrationStageTransition(
   action: Extract<OperationRecoveryActionV1, { kind: 'migration_stage_file' }>,
 ): void {
   if (action.beforeContent === null) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+    throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
   }
   const previous = parseMigrationStage(JSON.parse(action.beforeContent));
   const next = parseMigrationStage(JSON.parse(action.targetContent));
@@ -1241,7 +1241,7 @@ function assertMigrationStageTransition(
     previous.sourceBaseline.workflowIndexDigest !==
       next.sourceBaseline.workflowIndexDigest
   ) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+    throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
   }
 }
 
@@ -1284,7 +1284,7 @@ async function currentActionDigest(
         action.update,
       );
       if (state === 'conflict')
-        throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+        throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
       return state === 'before'
         ? action.beforeDigest
         : recoveryActionTargetDigest(action);
@@ -1339,7 +1339,7 @@ async function currentWorkflowDirectoryDigest(
   try {
     const entry = await lstat(root);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   } catch (error) {
     if (isNotFound(error)) return null;
@@ -1380,7 +1380,7 @@ async function currentMigrationDirectoryDigest(
   try {
     const entry = await lstat(root);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   } catch (error) {
     if (isNotFound(error)) return null;
@@ -1417,7 +1417,7 @@ async function currentMigrationDirectoryDigest(
       !reportDirectoryEntry.isDirectory() ||
       reportDirectoryEntry.isSymbolicLink()
     ) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     const entries = await readdir(reportsDirectory);
     if (
@@ -1455,7 +1455,8 @@ async function publishWorkflowDirectory(
   const parent = await ensureSafeTaskParent(projectRoot, action.taskRef);
   const existing = await currentWorkflowDirectoryDigest(projectRoot, action);
   if (existing === workflowTaskDirectoryDigest(action)) return;
-  if (existing !== null) throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+  if (existing !== null)
+    throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
   const staging = path.join(
     parent,
     `.${action.taskRef.taskId}.${operationId}.recovery.staging`,
@@ -1474,7 +1475,7 @@ async function publishWorkflowDirectory(
     if (isAlreadyExists(error)) {
       const after = await currentWorkflowDirectoryDigest(projectRoot, action);
       if (after === workflowTaskDirectoryDigest(action)) return;
-      throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+      throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
     }
     throw error;
   }
@@ -1492,7 +1493,8 @@ async function publishMigrationDirectory(
   const parent = await ensureSafeTaskParent(projectRoot, action.taskRef);
   const existing = await currentMigrationDirectoryDigest(projectRoot, action);
   if (existing === migrationTaskDirectoryDigest(action)) return;
-  if (existing !== null) throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+  if (existing !== null)
+    throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
   const staging = path.join(
     parent,
     `.${action.taskRef.taskId}.${operationId}.recovery.staging`,
@@ -1522,7 +1524,7 @@ async function publishMigrationDirectory(
     if (isAlreadyExists(error)) {
       const after = await currentMigrationDirectoryDigest(projectRoot, action);
       if (after === migrationTaskDirectoryDigest(action)) return;
-      throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+      throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
     }
     throw error;
   }
@@ -1551,11 +1553,11 @@ async function readMigrationReport(
   try {
     const directory = await lstat(reportsDirectory);
     if (!directory.isDirectory() || directory.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     const before = await lstat(target);
     if (!before.isFile() || before.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     const content = await readFile(target, 'utf8');
     const after = await lstat(target);
@@ -1565,7 +1567,7 @@ async function readMigrationReport(
       before.dev !== after.dev ||
       before.ino !== after.ino
     ) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     return content;
   } catch (error) {
@@ -1627,14 +1629,14 @@ async function ensureSafeTaskParent(
   let current = path.resolve(projectRoot);
   const root = await lstat(current);
   if (!root.isDirectory() || root.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
-  for (const segment of ['.mancode', taskRef.namespace, 'workflows']) {
+  for (const segment of ['.starcode', taskRef.namespace, 'workflows']) {
     current = path.join(current, segment);
     try {
       const entry = await lstat(current);
       if (!entry.isDirectory() || entry.isSymbolicLink()) {
-        throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+        throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
       }
     } catch (error) {
       if (!isNotFound(error)) throw error;
@@ -1662,12 +1664,12 @@ async function readSafeFixedFile(
   projectRoot: string,
   segments: string[],
 ): Promise<string | null> {
-  const target = path.join(projectRoot, '.mancode', ...segments);
+  const target = path.join(projectRoot, '.starcode', ...segments);
   try {
     await assertSafeFixedParent(projectRoot, segments.slice(0, -1), false);
     const before = await lstat(target);
     if (!before.isFile() || before.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     const content = await readFile(target, 'utf8');
     const after = await lstat(target);
@@ -1677,7 +1679,7 @@ async function readSafeFixedFile(
       before.dev !== after.dev ||
       before.ino !== after.ino
     ) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     return content;
   } catch (error) {
@@ -1693,7 +1695,7 @@ async function writeSafeFixedFile(
   content: string,
 ): Promise<void> {
   if (content.includes('\0') || segments.length === 0) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const parent = await assertSafeFixedParent(
     projectRoot,
@@ -1702,7 +1704,7 @@ async function writeSafeFixedFile(
   );
   const fileName = segments.at(-1);
   if (fileName === undefined || !/^[A-Za-z0-9._-]+$/.test(fileName)) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const target = path.join(parent, fileName);
   const temporary = path.join(
@@ -1718,7 +1720,7 @@ async function writeSafeFixedFile(
   }
   const written = await lstat(target);
   if (!written.isFile() || written.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
 }
 
@@ -1727,20 +1729,20 @@ async function assertSafeFixedParent(
   segments: string[],
   create: boolean,
 ): Promise<string> {
-  let current = path.join(projectRoot, '.mancode');
+  let current = path.join(projectRoot, '.starcode');
   const root = await lstat(current);
   if (!root.isDirectory() || root.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   for (const segment of segments) {
     if (!/^[A-Za-z0-9._-]+$/.test(segment)) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     current = path.join(current, segment);
     try {
       const entry = await lstat(current);
       if (!entry.isDirectory() || entry.isSymbolicLink()) {
-        throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+        throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
       }
     } catch (error) {
       if (!isNotFound(error) || !create) throw error;
@@ -1794,7 +1796,7 @@ async function removePrivateTaskDirectoryStaging(
     throw error;
   }
   if (!parentEntry.isDirectory() || parentEntry.isSymbolicLink()) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_STAGING_UNSAFE');
+    throw new Error('STARCODE_OPERATION_RECOVERY_STAGING_UNSAFE');
   }
   for (const suffix of ['staging', 'recovery.staging']) {
     const staging = path.join(
@@ -1809,7 +1811,7 @@ async function removePrivateTaskDirectoryStaging(
       throw error;
     }
     if (!stagingEntry.isDirectory() || stagingEntry.isSymbolicLink()) {
-      throw new Error('MANCODE_OPERATION_RECOVERY_STAGING_UNSAFE');
+      throw new Error('STARCODE_OPERATION_RECOVERY_STAGING_UNSAFE');
     }
     await rm(staging, { recursive: true, force: false });
   }
@@ -1821,7 +1823,7 @@ async function taskRoot(
 ): Promise<string> {
   const location = await new V3ContextStore(projectRoot).locateTask(taskRef);
   if (!sameTaskRef(location.taskRef, taskRef)) {
-    throw new Error('MANCODE_CONTEXT_TASK_LOCATION_MISMATCH');
+    throw new Error('STARCODE_CONTEXT_TASK_LOCATION_MISMATCH');
   }
   return location.taskRoot;
 }
@@ -1837,7 +1839,7 @@ function taskEntityHomeStore(
       : candidate.kind === expectedKind,
   );
   if (store === undefined) {
-    throw new Error('MANCODE_OPERATION_RESERVATION_STORE_UNAVAILABLE');
+    throw new Error('STARCODE_OPERATION_RESERVATION_STORE_UNAVAILABLE');
   }
   return store;
 }
@@ -1847,7 +1849,7 @@ function coordinationEntityHomeStore(
 ): EntityHomeStore {
   const store = stores.find((candidate) => candidate.kind !== 'checkout_local');
   if (store === undefined) {
-    throw new Error('MANCODE_OPERATION_RESERVATION_STORE_UNAVAILABLE');
+    throw new Error('STARCODE_OPERATION_RESERVATION_STORE_UNAVAILABLE');
   }
   return store;
 }
@@ -1896,7 +1898,7 @@ async function removeReservations(
   for (const reservation of journal.secondaryReservations) {
     const store = byId.get(reservation.storeId);
     if (store === undefined) {
-      throw new Error('MANCODE_OPERATION_RESERVATION_STORE_UNAVAILABLE');
+      throw new Error('STARCODE_OPERATION_RESERVATION_STORE_UNAVAILABLE');
     }
     await removeOperationReservation(
       store,

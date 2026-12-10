@@ -94,33 +94,33 @@ export interface AuthorizationRequest {
 }
 
 export type AuthorizationFailureCode =
-  | 'MANCODE_SESSION_REQUIRED'
-  | 'MANCODE_SESSION_ACTOR_MISMATCH'
-  | 'MANCODE_JOIN_REQUIRED'
-  | 'MANCODE_SHARED_WRITE_UNAVAILABLE'
-  | 'MANCODE_EXPECTED_REVISION_CONFLICT'
-  | 'MANCODE_OWNERSHIP_EPOCH_STALE'
-  | 'MANCODE_PRIVACY_CONFIRMATION_REQUIRED'
-  | 'MANCODE_TASK_OWNER_REQUIRED'
-  | 'MANCODE_PARTICIPANT_REQUIRED'
-  | 'MANCODE_CLAIM_OWNER_REQUIRED'
-  | 'MANCODE_SCOPE_OUTSIDE_IMPLEMENTATION_SCOPE'
-  | 'MANCODE_RECLAIM_REASON_REQUIRED'
-  | 'MANCODE_STORE_NOT_FRESH'
-  | 'MANCODE_HANDOFF_ACTOR_MISMATCH'
-  | 'MANCODE_HANDOFF_RECIPIENT_NOT_PARTICIPANT'
-  | 'MANCODE_TASK_UNAVAILABLE'
-  | 'MANCODE_TRANSPORT_UNAVAILABLE'
-  | 'MANCODE_COMPLETION_GATE_BLOCKED'
-  | 'MANCODE_PARENT_OWNER_REQUIRED'
-  | 'MANCODE_GIT_SOURCE_CONFIRMATION_REQUIRED'
-  | 'MANCODE_CLAIM_HANDOFF_INCONSISTENT'
-  | 'MANCODE_LEDGER_ASSIGNMENT_REQUIRED'
-  | 'MANCODE_LEDGER_SCOPE_MUTATION_DENIED'
-  | 'MANCODE_WAIVER_FORBIDDEN'
-  | 'MANCODE_EXPLICIT_CONFIRMATION_REQUIRED'
-  | 'MANCODE_PROFILE_OWNER_REQUIRED'
-  | 'MANCODE_CONFIRMED_DECISIONS_DISABLED';
+  | 'STARCODE_SESSION_REQUIRED'
+  | 'STARCODE_SESSION_ACTOR_MISMATCH'
+  | 'STARCODE_JOIN_REQUIRED'
+  | 'STARCODE_SHARED_WRITE_UNAVAILABLE'
+  | 'STARCODE_EXPECTED_REVISION_CONFLICT'
+  | 'STARCODE_OWNERSHIP_EPOCH_STALE'
+  | 'STARCODE_PRIVACY_CONFIRMATION_REQUIRED'
+  | 'STARCODE_TASK_OWNER_REQUIRED'
+  | 'STARCODE_PARTICIPANT_REQUIRED'
+  | 'STARCODE_CLAIM_OWNER_REQUIRED'
+  | 'STARCODE_SCOPE_OUTSIDE_IMPLEMENTATION_SCOPE'
+  | 'STARCODE_RECLAIM_REASON_REQUIRED'
+  | 'STARCODE_STORE_NOT_FRESH'
+  | 'STARCODE_HANDOFF_ACTOR_MISMATCH'
+  | 'STARCODE_HANDOFF_RECIPIENT_NOT_PARTICIPANT'
+  | 'STARCODE_TASK_UNAVAILABLE'
+  | 'STARCODE_TRANSPORT_UNAVAILABLE'
+  | 'STARCODE_COMPLETION_GATE_BLOCKED'
+  | 'STARCODE_PARENT_OWNER_REQUIRED'
+  | 'STARCODE_GIT_SOURCE_CONFIRMATION_REQUIRED'
+  | 'STARCODE_CLAIM_HANDOFF_INCONSISTENT'
+  | 'STARCODE_LEDGER_ASSIGNMENT_REQUIRED'
+  | 'STARCODE_LEDGER_SCOPE_MUTATION_DENIED'
+  | 'STARCODE_WAIVER_FORBIDDEN'
+  | 'STARCODE_EXPLICIT_CONFIRMATION_REQUIRED'
+  | 'STARCODE_PROFILE_OWNER_REQUIRED'
+  | 'STARCODE_CONFIRMED_DECISIONS_DISABLED';
 
 export interface AuthorizationDecision {
   allowed: boolean;
@@ -263,10 +263,10 @@ export function evaluateAuthorization(
     input.action !== 'project_maintenance'
   ) {
     if (input.action !== 'actor_profile_publish' && !input.joined) {
-      failures.push('MANCODE_JOIN_REQUIRED');
+      failures.push('STARCODE_JOIN_REQUIRED');
     }
     if (input.sharedWriteGuard === 'unavailable') {
-      failures.push('MANCODE_SHARED_WRITE_UNAVAILABLE');
+      failures.push('STARCODE_SHARED_WRITE_UNAVAILABLE');
     }
   }
 
@@ -279,11 +279,11 @@ export function evaluateAuthorization(
       requireCondition(
         input,
         'privacyConfirmed',
-        'MANCODE_PRIVACY_CONFIRMATION_REQUIRED',
+        'STARCODE_PRIVACY_CONFIRMATION_REQUIRED',
         failures,
       );
       if (input.task !== null && input.task.ownerActorId !== input.actorId) {
-        failures.push('MANCODE_TASK_OWNER_REQUIRED');
+        failures.push('STARCODE_TASK_OWNER_REQUIRED');
       }
       break;
     case 'shared_metadata_plan_mutation':
@@ -298,10 +298,10 @@ export function evaluateAuthorization(
         input.task.ownerActorId !== input.actorId &&
         input.evidence?.assignedToActor !== true
       ) {
-        failures.push('MANCODE_LEDGER_ASSIGNMENT_REQUIRED');
+        failures.push('STARCODE_LEDGER_ASSIGNMENT_REQUIRED');
       }
       if (input.evidence?.restrictsWriteToAssignedItem !== true) {
-        failures.push('MANCODE_LEDGER_SCOPE_MUTATION_DENIED');
+        failures.push('STARCODE_LEDGER_SCOPE_MUTATION_DENIED');
       }
       requireExpectedRevision(input, failures);
       requireOwnershipEpoch(input, failures);
@@ -313,13 +313,13 @@ export function evaluateAuthorization(
       requireCondition(
         input,
         'gitSourceConfirmed',
-        'MANCODE_GIT_SOURCE_CONFIRMATION_REQUIRED',
+        'STARCODE_GIT_SOURCE_CONFIRMATION_REQUIRED',
         failures,
       );
       requireCondition(
         input,
         'claimHandoffConsistent',
-        'MANCODE_CLAIM_HANDOFF_INCONSISTENT',
+        'STARCODE_CLAIM_HANDOFF_INCONSISTENT',
         failures,
       );
       break;
@@ -330,14 +330,14 @@ export function evaluateAuthorization(
       requireCondition(
         input,
         'completionGateSatisfied',
-        'MANCODE_COMPLETION_GATE_BLOCKED',
+        'STARCODE_COMPLETION_GATE_BLOCKED',
         failures,
       );
       if (
         input.conditions?.requiresParentOwner === true &&
         input.conditions.parentOwnerActorId !== input.actorId
       ) {
-        failures.push('MANCODE_PARENT_OWNER_REQUIRED');
+        failures.push('STARCODE_PARENT_OWNER_REQUIRED');
       }
       break;
     case 'claim_create':
@@ -347,14 +347,14 @@ export function evaluateAuthorization(
         input.task.ownerActorId !== input.actorId &&
         !isTaskParticipant(input.task, input.actorId)
       ) {
-        failures.push('MANCODE_PARTICIPANT_REQUIRED');
+        failures.push('STARCODE_PARTICIPANT_REQUIRED');
       }
       requireExpectedRevision(input, failures);
       requireOwnershipEpoch(input, failures);
       requireCondition(
         input,
         'implementationScopeContainsClaim',
-        'MANCODE_SCOPE_OUTSIDE_IMPLEMENTATION_SCOPE',
+        'STARCODE_SCOPE_OUTSIDE_IMPLEMENTATION_SCOPE',
         failures,
       );
       break;
@@ -369,7 +369,7 @@ export function evaluateAuthorization(
           input.claim.transferTargetActorId,
         )
       ) {
-        failures.push('MANCODE_PARTICIPANT_REQUIRED');
+        failures.push('STARCODE_PARTICIPANT_REQUIRED');
       }
       break;
     case 'claim_reclaim':
@@ -379,7 +379,7 @@ export function evaluateAuthorization(
       requireCondition(
         input,
         'coordinationStoreFresh',
-        'MANCODE_STORE_NOT_FRESH',
+        'STARCODE_STORE_NOT_FRESH',
         failures,
       );
       requirePrivacySafeReason(input, failures);
@@ -392,9 +392,9 @@ export function evaluateAuthorization(
           input.handoff.fromActorId === input.actorId ||
           (input.handoff.intent === 'cancel' &&
             input.task?.ownerActorId === input.actorId);
-        if (!actorMayAct) failures.push('MANCODE_HANDOFF_ACTOR_MISMATCH');
+        if (!actorMayAct) failures.push('STARCODE_HANDOFF_ACTOR_MISMATCH');
         if (!isTaskParticipantOrMissing(input.task, input.handoff.toActorId)) {
-          failures.push('MANCODE_HANDOFF_RECIPIENT_NOT_PARTICIPANT');
+          failures.push('STARCODE_HANDOFF_RECIPIENT_NOT_PARTICIPANT');
         }
       }
       requireExpectedRevision(input, failures);
@@ -403,20 +403,20 @@ export function evaluateAuthorization(
     case 'handoff_accept_reject':
       requireHandoff(input, failures);
       if (input.handoff !== null && input.handoff.toActorId !== input.actorId) {
-        failures.push('MANCODE_HANDOFF_ACTOR_MISMATCH');
+        failures.push('STARCODE_HANDOFF_ACTOR_MISMATCH');
       }
       requireExpectedRevision(input, failures);
       requireOwnershipEpoch(input, failures);
       requireCondition(
         input,
         'taskContextAvailable',
-        'MANCODE_TASK_UNAVAILABLE',
+        'STARCODE_TASK_UNAVAILABLE',
         failures,
       );
       requireCondition(
         input,
         'transportFresh',
-        'MANCODE_TRANSPORT_UNAVAILABLE',
+        'STARCODE_TRANSPORT_UNAVAILABLE',
         failures,
       );
       break;
@@ -430,7 +430,7 @@ export function evaluateAuthorization(
         (input.conditions.reviewSeverity === 'p0' ||
           input.conditions.reviewSeverity === 'legacy_unknown')
       ) {
-        failures.push('MANCODE_WAIVER_FORBIDDEN');
+        failures.push('STARCODE_WAIVER_FORBIDDEN');
       }
       break;
     case 'project_maintenance':
@@ -438,7 +438,7 @@ export function evaluateAuthorization(
       requireCondition(
         input,
         'explicitConfirmation',
-        'MANCODE_EXPLICIT_CONFIRMATION_REQUIRED',
+        'STARCODE_EXPLICIT_CONFIRMATION_REQUIRED',
         failures,
       );
       break;
@@ -447,18 +447,18 @@ export function evaluateAuthorization(
       requireCondition(
         input,
         'explicitConfirmation',
-        'MANCODE_EXPLICIT_CONFIRMATION_REQUIRED',
+        'STARCODE_EXPLICIT_CONFIRMATION_REQUIRED',
         failures,
       );
       break;
     case 'actor_profile_publish':
       if (input.profileActorId !== input.actorId) {
-        failures.push('MANCODE_PROFILE_OWNER_REQUIRED');
+        failures.push('STARCODE_PROFILE_OWNER_REQUIRED');
       }
       requireCondition(
         input,
         'explicitConfirmation',
-        'MANCODE_EXPLICIT_CONFIRMATION_REQUIRED',
+        'STARCODE_EXPLICIT_CONFIRMATION_REQUIRED',
         failures,
       );
       break;
@@ -466,19 +466,19 @@ export function evaluateAuthorization(
       requireCondition(
         input,
         'confirmedDecisionSharingEnabled',
-        'MANCODE_CONFIRMED_DECISIONS_DISABLED',
+        'STARCODE_CONFIRMED_DECISIONS_DISABLED',
         failures,
       );
       requireCondition(
         input,
         'privacyConfirmed',
-        'MANCODE_PRIVACY_CONFIRMATION_REQUIRED',
+        'STARCODE_PRIVACY_CONFIRMATION_REQUIRED',
         failures,
       );
       requireCondition(
         input,
         'explicitConfirmation',
-        'MANCODE_EXPLICIT_CONFIRMATION_REQUIRED',
+        'STARCODE_EXPLICIT_CONFIRMATION_REQUIRED',
         failures,
       );
       break;
@@ -493,7 +493,7 @@ export function evaluateAuthorization(
 export function assertAuthorized(input: AuthorizationRequest): void {
   const decision = evaluateAuthorization(input);
   if (!decision.allowed) {
-    throw new Error(decision.failures[0] ?? 'MANCODE_AUTHORIZATION_DENIED');
+    throw new Error(decision.failures[0] ?? 'STARCODE_AUTHORIZATION_DENIED');
   }
 }
 
@@ -507,7 +507,7 @@ export function createAuthorizationBasis(
 ): AuthorizationBasisV1 {
   assertAuthorized(input);
   const sessionId = input.session.sessionId;
-  if (sessionId === null) throw new Error('MANCODE_SESSION_REQUIRED');
+  if (sessionId === null) throw new Error('STARCODE_SESSION_REQUIRED');
   return {
     schemaVersion: 1,
     action: input.action,
@@ -583,7 +583,7 @@ export function assertRepairUsesOriginalAuthorization(
   assertUlid(actorId, 'repair actorId');
   assertUlid(sessionId, 'repair sessionId');
   if (parsed.actorId !== actorId || parsed.sessionId !== sessionId) {
-    throw new Error('MANCODE_REPAIR_AUTHORIZATION_MISMATCH');
+    throw new Error('STARCODE_REPAIR_AUTHORIZATION_MISMATCH');
   }
 }
 
@@ -687,10 +687,10 @@ function requireActiveSession(
   failures: AuthorizationFailureCode[],
 ): void {
   if (input.session.status !== 'active' || input.session.sessionId === null) {
-    failures.push('MANCODE_SESSION_REQUIRED');
+    failures.push('STARCODE_SESSION_REQUIRED');
   }
   if (input.session.actorId !== input.actorId) {
-    failures.push('MANCODE_SESSION_ACTOR_MISMATCH');
+    failures.push('STARCODE_SESSION_ACTOR_MISMATCH');
   }
 }
 
@@ -698,7 +698,7 @@ function requireTask(
   input: AuthorizationRequest,
   failures: AuthorizationFailureCode[],
 ): void {
-  if (input.task === null) failures.push('MANCODE_TASK_OWNER_REQUIRED');
+  if (input.task === null) failures.push('STARCODE_TASK_OWNER_REQUIRED');
 }
 
 function requireTaskOwner(
@@ -707,7 +707,7 @@ function requireTaskOwner(
 ): void {
   requireTask(input, failures);
   if (input.task !== null && input.task.ownerActorId !== input.actorId) {
-    failures.push('MANCODE_TASK_OWNER_REQUIRED');
+    failures.push('STARCODE_TASK_OWNER_REQUIRED');
   }
 }
 
@@ -716,7 +716,7 @@ function requireClaimOwner(
   failures: AuthorizationFailureCode[],
 ): void {
   if (input.claim === null || input.claim.ownerActorId !== input.actorId) {
-    failures.push('MANCODE_CLAIM_OWNER_REQUIRED');
+    failures.push('STARCODE_CLAIM_OWNER_REQUIRED');
   }
 }
 
@@ -724,7 +724,7 @@ function requireHandoff(
   input: AuthorizationRequest,
   failures: AuthorizationFailureCode[],
 ): void {
-  if (input.handoff === null) failures.push('MANCODE_HANDOFF_ACTOR_MISMATCH');
+  if (input.handoff === null) failures.push('STARCODE_HANDOFF_ACTOR_MISMATCH');
 }
 
 function requireExpectedRevision(
@@ -734,7 +734,7 @@ function requireExpectedRevision(
   requireCondition(
     input,
     'expectedRevisionMatches',
-    'MANCODE_EXPECTED_REVISION_CONFLICT',
+    'STARCODE_EXPECTED_REVISION_CONFLICT',
     failures,
   );
 }
@@ -746,7 +746,7 @@ function requireOwnershipEpoch(
   requireCondition(
     input,
     'ownershipEpochFresh',
-    'MANCODE_OWNERSHIP_EPOCH_STALE',
+    'STARCODE_OWNERSHIP_EPOCH_STALE',
     failures,
   );
 }
@@ -769,13 +769,13 @@ function requirePrivacySafeReason(
 ): void {
   const reason = input.conditions?.reason;
   if (typeof reason !== 'string' || !reason.trim()) {
-    failures.push('MANCODE_RECLAIM_REASON_REQUIRED');
+    failures.push('STARCODE_RECLAIM_REASON_REQUIRED');
     return;
   }
   try {
     assertSharedTextSafe(reason, 'authorization reason');
   } catch {
-    failures.push('MANCODE_PRIVACY_CONFIRMATION_REQUIRED');
+    failures.push('STARCODE_PRIVACY_CONFIRMATION_REQUIRED');
   }
 }
 

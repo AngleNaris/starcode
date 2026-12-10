@@ -179,7 +179,12 @@ it('updates only one bucket and bounded head with 10000 tasks, without restoring
     }),
   ).rejects.toThrow();
   screen.mockRestore();
-  await rm(root, { recursive: true, force: true });
+  await rm(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 });
 
 it('does not reread the entire decision corpus for an unrelated task-only event', async () => {
@@ -278,6 +283,11 @@ it('does not reread the entire decision corpus for an unrelated task-only event'
     expect(refilled.data().modules[0].name).toBe('other');
     expect(projectReads).toBe(0);
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   }
 });

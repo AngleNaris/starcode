@@ -224,7 +224,7 @@ async function prepareHandoffRepairWhileTaskLocked(
     digestCanonicalJson(current.metadata) !==
       digestCanonicalJson(previousMetadata)
   ) {
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
   const timestamp = new Date().toISOString();
   const journal: GitRefHandoffRepairJournalV1 = {
@@ -262,7 +262,7 @@ function assertRemoteCommitMatches(
     receipt.entityDigests.taskBundle !==
       digestCanonicalJson(prepared.targetBundle)
   ) {
-    throw new Error('MANCODE_REMOTE_RECEIPT_MISMATCH');
+    throw new Error('STARCODE_REMOTE_RECEIPT_MISMATCH');
   }
 }
 
@@ -312,7 +312,7 @@ async function replaceMetadataVerified(
     digestCanonicalJson(current) !== digestCanonicalJson(expected) &&
     digestCanonicalJson(current) !== digestCanonicalJson(alternateExpected)
   ) {
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
   await atomicWrite(target, `${JSON.stringify(targetMetadata, null, 2)}\n`);
 }
@@ -352,7 +352,7 @@ function parsePrepared(
     value.forwardRepair.taskRevision !== targetBundle.taskRevision ||
     value.forwardRepair.ownershipEpoch !== targetBundle.ownershipEpoch
   ) {
-    throw new Error('MANCODE_REMOTE_FORWARD_REPAIR_TARGET_INVALID');
+    throw new Error('STARCODE_REMOTE_FORWARD_REPAIR_TARGET_INVALID');
   }
   return { ...value, predecessorBundle, targetBundle };
 }
@@ -362,7 +362,7 @@ function bundleMetadata(bundle: GitRefTaskBundleV1): WorkflowMetadataV3 {
     (candidate) => candidate.kind === 'metadata',
   );
   if (artifact === undefined) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_ARTIFACT_INVALID');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_ARTIFACT_INVALID');
   }
   return parseWorkflowMetadata(artifact.content);
 }
@@ -376,7 +376,7 @@ function recoveryResult(
     state !== 'aborted' &&
     state !== 'repair_required'
   ) {
-    throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+    throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   }
   return {
     operationId: journal.operationId,
@@ -423,7 +423,7 @@ function parseJournal(value: unknown): GitRefHandoffRepairJournalV1 {
     'git-ref handoff repair journal',
   );
   if (value.schemaVersion !== 1) {
-    throw new Error('MANCODE_HANDOFF_REPAIR_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_HANDOFF_REPAIR_JOURNAL_CORRUPT');
   }
   assertUlid(value.operationId, 'git-ref handoff repair operationId');
   assertUlid(value.workspaceId, 'git-ref handoff repair workspaceId');
@@ -434,13 +434,13 @@ function parseJournal(value: unknown): GitRefHandoffRepairJournalV1 {
     value.state !== 'aborted' &&
     value.state !== 'repair_required'
   ) {
-    throw new Error('MANCODE_HANDOFF_REPAIR_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_HANDOFF_REPAIR_JOURNAL_CORRUPT');
   }
   const prepared = parsePrepared(
     value.prepared as unknown as PreparedGitRefHandoffAcceptV1,
   );
   if (prepared.operationId !== value.operationId) {
-    throw new Error('MANCODE_HANDOFF_REPAIR_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_HANDOFF_REPAIR_JOURNAL_CORRUPT');
   }
   const pendingMetadata = parseWorkflowMetadata(value.pendingMetadata);
   const remoteReceipt =
@@ -453,7 +453,7 @@ function parseJournal(value: unknown): GitRefHandoffRepairJournalV1 {
       !value.transportReceipt.trim() ||
       value.transportReceipt.includes('\0'))
   ) {
-    throw new Error('MANCODE_HANDOFF_REPAIR_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_HANDOFF_REPAIR_JOURNAL_CORRUPT');
   }
   return {
     schemaVersion: 1,
@@ -484,7 +484,7 @@ async function createJournal(
     if (!isAlreadyExists(error)) throw error;
     const existing = await requireJournal(projectRoot, journal.operationId);
     if (digestCanonicalJson(existing) !== digestCanonicalJson(journal)) {
-      throw new Error('MANCODE_HANDOFF_REPAIR_JOURNAL_CONFLICT');
+      throw new Error('STARCODE_HANDOFF_REPAIR_JOURNAL_CONFLICT');
     }
   }
 }
@@ -507,7 +507,7 @@ async function requireJournal(
     );
   } catch (error) {
     if (error instanceof SyntaxError || isNotFound(error)) {
-      throw new Error('MANCODE_HANDOFF_REPAIR_JOURNAL_NOT_FOUND');
+      throw new Error('STARCODE_HANDOFF_REPAIR_JOURNAL_NOT_FOUND');
     }
     throw error;
   }
@@ -543,7 +543,7 @@ async function listJournals(
 async function readSafeFile(target: string): Promise<string> {
   const before = await lstat(target);
   if (!before.isFile() || before.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const content = await readFile(target, 'utf8');
   const after = await lstat(target);
@@ -553,7 +553,7 @@ async function readSafeFile(target: string): Promise<string> {
     before.dev !== after.dev ||
     before.ino !== after.ino
   ) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   return content;
 }
@@ -569,7 +569,7 @@ async function atomicWrite(target: string, content: string): Promise<void> {
 
 async function ensureJournalDirectory(projectRoot: string): Promise<void> {
   let current = path.resolve(projectRoot);
-  for (const segment of ['.mancode', 'local', 'journals', 'git-ref-handoff']) {
+  for (const segment of ['.starcode', 'local', 'journals', 'git-ref-handoff']) {
     current = path.join(current, segment);
     try {
       await mkdir(current);
@@ -578,7 +578,7 @@ async function ensureJournalDirectory(projectRoot: string): Promise<void> {
     }
     const entry = await lstat(current);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   }
 }
@@ -586,7 +586,7 @@ async function ensureJournalDirectory(projectRoot: string): Promise<void> {
 function journalDirectory(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'journals',
     'git-ref-handoff',
@@ -604,7 +604,7 @@ function serialize(value: unknown): string {
 
 function parseTimestamp(value: unknown): string {
   if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
-    throw new Error('MANCODE_HANDOFF_REPAIR_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_HANDOFF_REPAIR_JOURNAL_CORRUPT');
   }
   return value;
 }

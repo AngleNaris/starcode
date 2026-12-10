@@ -4,23 +4,24 @@ import {
   parseArtifactRef,
 } from './artifact-ref.js';
 import { digestCanonicalJson } from './canonical.js';
+import { type DeliveryProof, parseDeliveryProof } from './delivery-proof.js';
 import {
   type ExecutionState,
   parseExecutionState,
 } from './execution-ledger.js';
 import { type Ulid, assertUlid } from './ids.js';
-import {
-  type ManEvidenceSubject,
-  type ManVerificationSurface,
-  parseManEvidenceSubject,
-  parseManVerificationSurface,
-} from './man-delivery-evidence.js';
 import { assertSharedTextSafe } from './privacy.js';
 import type {
   ItemIdentity,
   RequirementsLedgerV1,
   VerificationRequirement,
 } from './requirements-ledger.js';
+import {
+  type StarEvidenceSubject,
+  type StarVerificationSurface,
+  parseStarEvidenceSubject,
+  parseStarVerificationSurface,
+} from './star-delivery-evidence.js';
 import { type TaskRef, parseTaskRefValue, sameTaskRef } from './task-ref.js';
 import { assertKnownKeys, assertRecord } from './validation.js';
 
@@ -45,9 +46,9 @@ export interface VerificationLedgerContext {
 }
 
 export interface VerificationComponentEvidence {
-  subject?: ManEvidenceSubject;
-  /** Optional for historical ledgers; required for passed policy-3 man evidence. */
-  surface?: ManVerificationSurface;
+  subject?: StarEvidenceSubject;
+  /** Optional for historical ledgers; required for passed policy-3 star evidence. */
+  surface?: StarVerificationSurface;
   evidenceId: Ulid;
   status: VerificationComponentStatus;
   summary: string | null;
@@ -60,8 +61,9 @@ export interface VerificationComponentEvidence {
 }
 
 export interface VerificationLedgerV1 {
+  deliveryProof?: DeliveryProof;
   schemaVersion: 1;
-  canonicalizationVersion: 'mancode-jcs-v1';
+  canonicalizationVersion: 'starcode-jcs-v1';
   taskRef: TaskRef;
   revision: number;
   status: VerificationLedgerStatus;
@@ -139,19 +141,23 @@ export function parseVerificationLedgerV1(
       'contentDigest',
       'lastOperationId',
       'updatedAt',
+      'deliveryProof',
     ],
     'verification ledger',
   );
   if (value.schemaVersion !== 1) {
     throw new Error('verification ledger schemaVersion must be 1');
   }
-  if (value.canonicalizationVersion !== 'mancode-jcs-v1') {
+  if (value.canonicalizationVersion !== 'starcode-jcs-v1') {
     throw new Error('verification ledger canonicalizationVersion is invalid');
   }
   const taskRef = parseTaskRefValue(value.taskRef);
   const ledger: VerificationLedgerV1 = {
+    ...(value.deliveryProof === undefined
+      ? {}
+      : { deliveryProof: parseDeliveryProof(value.deliveryProof) }),
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef,
     revision: parsePositiveInteger(
       value.revision,
@@ -238,6 +244,9 @@ export function verificationLedgerDigest(ledger: VerificationLedger): string {
     remediationRound: ledger.remediationRound,
     checks: ledger.checks,
     legacySource: ledger.legacySource,
+    ...(ledger.deliveryProof === undefined
+      ? {}
+      : { deliveryProof: ledger.deliveryProof }),
     ...(ledger.schemaVersion === 2 ? { execution: ledger.execution } : {}),
   });
 }
@@ -585,8 +594,8 @@ function parseEvidence(
   if (taskRef.namespace === 'shared') {
     if (value.subject !== undefined)
       assertSharedTextSafe(
-        parseManEvidenceSubject(value.subject).environment,
-        'man verification environment',
+        parseStarEvidenceSubject(value.subject).environment,
+        'star verification environment',
       );
     if (summary !== null) {
       assertSharedTextSafe(
@@ -605,10 +614,10 @@ function parseEvidence(
     evidenceId: value.evidenceId,
     ...(value.subject === undefined
       ? {}
-      : { subject: parseManEvidenceSubject(value.subject) }),
+      : { subject: parseStarEvidenceSubject(value.subject) }),
     ...(value.surface === undefined
       ? {}
-      : { surface: parseManVerificationSurface(value.surface) }),
+      : { surface: parseStarVerificationSurface(value.surface) }),
     status,
     summary,
     command,

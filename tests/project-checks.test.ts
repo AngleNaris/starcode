@@ -25,15 +25,20 @@ const qualitySteps = [
 
 afterEach(async () => {
   await Promise.all(
-    temporaryRoots
-      .splice(0)
-      .map((directory) => rm(directory, { recursive: true, force: true })),
+    temporaryRoots.splice(0).map((directory) =>
+      rm(directory, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
 async function fixture() {
   const directory = await realpath(
-    await mkdtemp(path.join(tmpdir(), 'mancode project checks ')),
+    await mkdtemp(path.join(tmpdir(), 'starcode project checks ')),
   );
   temporaryRoots.push(directory);
   await mkdir(path.join(directory, 'scripts'));
@@ -47,7 +52,7 @@ async function fixture() {
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 const step = process.argv.slice(2).join(' ');
-appendFileSync(process.env.CHECK_TRACE, JSON.stringify({ step, cwd: process.cwd(), cli: process.env.MANCODE_CLI_BINARY, progressCli: process.env.MANCODE_PROGRESS_CLI_BINARY }) + '\\n');
+appendFileSync(process.env.CHECK_TRACE, JSON.stringify({ step, cwd: process.cwd(), cli: process.env.STARCODE_CLI_BINARY, progressCli: process.env.STARCODE_PROGRESS_CLI_BINARY }) + '\\n');
 console.log('step output: ' + step);
 if (step === process.env.FAIL_STEP) { console.error('fixture failure: ' + step); process.exit(7); }
 if (step === 'run build') {
@@ -55,7 +60,7 @@ if (step === 'run build') {
   writeFileSync(path.join('dist', 'cli.js'), 'fresh build');
 }
 if (step === 'run test:coverage' || step === 'run test:dist') {
-  for (const key of ['MANCODE_CLI_BINARY', 'MANCODE_PROGRESS_CLI_BINARY']) {
+  for (const key of ['STARCODE_CLI_BINARY', 'STARCODE_PROGRESS_CLI_BINARY']) {
     if (readFileSync(process.env[key], 'utf8') !== 'fresh build') process.exit(9);
   }
 }
@@ -65,8 +70,8 @@ if (step === 'run test:coverage' || step === 'run test:dist') {
     ...process.env,
     npm_execpath: npmCli,
     CHECK_TRACE: trace,
-    MANCODE_CLI_BINARY: '/stale/cli.js',
-    MANCODE_PROGRESS_CLI_BINARY: '/stale/progress.js',
+    STARCODE_CLI_BINARY: '/stale/cli.js',
+    STARCODE_PROGRESS_CLI_BINARY: '/stale/progress.js',
   };
   return {
     directory,
@@ -128,7 +133,7 @@ describe('shared project checks', () => {
     expect(result.status, result.stderr).toBe(0);
     expect((await project.readTrace()).map((entry) => entry.step)).toEqual([
       'run build',
-      'exec -- vitest run tests/local-lock.test.ts tests/local-lock-crash.test.ts tests/entity-home-store-contracts.test.ts',
+      'exec -- vitest run tests/local-lock.test.ts tests/local-lock-crash.test.ts tests/entity-home-store-contracts.test.ts tests/execution-worker.test.ts tests/execution-runner.test.ts tests/windows-process-tree.test.ts tests/tdd-evidence.test.ts',
     ]);
   });
 

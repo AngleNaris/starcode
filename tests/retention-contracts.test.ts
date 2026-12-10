@@ -44,7 +44,7 @@ describe('V3 retention and compaction', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-retention-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-retention-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await initializeGitRepository(root);
@@ -73,7 +73,7 @@ describe('V3 retention and compaction', () => {
     await createV3Workflow({
       projectRoot: root,
       task: 'Retain only the latest diagnostic checkpoints.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId,
@@ -83,7 +83,12 @@ describe('V3 retention and compaction', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('deletes only aged closed sessions and unreferenced excess checkpoints', async () => {
@@ -167,7 +172,7 @@ describe('V3 retention and compaction', () => {
     ).rejects.toThrow();
     await expect(
       readFile(
-        path.join(root, '.mancode', 'local', 'sessions', `${sessionId}.json`),
+        path.join(root, '.starcode', 'local', 'sessions', `${sessionId}.json`),
         'utf8',
       ),
     ).rejects.toThrow();
@@ -307,7 +312,7 @@ describe('V3 retention and compaction', () => {
         ...plan,
         candidates: [candidate],
       }),
-    ).rejects.toThrow('MANCODE_RETENTION_PATH_UNSAFE');
+    ).rejects.toThrow('STARCODE_RETENTION_PATH_UNSAFE');
     await expect(readFile(journalTarget, 'utf8')).resolves.toContain(
       operationId,
     );
@@ -349,7 +354,7 @@ describe('V3 retention and compaction', () => {
 
     const sessionTarget = path.join(
       root,
-      '.mancode',
+      '.starcode',
       'local',
       'sessions',
       `${sessionId}.json`,
@@ -382,7 +387,7 @@ describe('V3 retention and compaction', () => {
   it('retains active git-ref workflow repairs and compacts only their aged terminal journals', async () => {
     const directory = path.join(
       root,
-      '.mancode',
+      '.starcode',
       'local',
       'journals',
       'git-ref-workflow',
@@ -428,7 +433,7 @@ describe('V3 retention and compaction', () => {
       activeTarget,
     );
     expect(plan.candidates.map((candidate) => candidate.target)).not.toContain(
-      path.join(root, '.mancode', 'local', 'sessions', `${sessionId}.json`),
+      path.join(root, '.starcode', 'local', 'sessions', `${sessionId}.json`),
     );
 
     await applyContextCompaction(plan);
@@ -449,7 +454,7 @@ describe('V3 retention and compaction', () => {
     const shared = await createV3Workflow({
       projectRoot: root,
       task: 'Compact completed shared checkpoints only after confirmation.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId,
       client: 'vitest',
       taskId: sharedTaskId,

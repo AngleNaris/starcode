@@ -43,7 +43,7 @@ function buildCanonicalRequirements(
   const allocateId = () => createUlid(now.getTime() + allocatedIds++);
   const draft: RequirementsLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef,
     revision: 1,
     status: semantic.blockingUnknowns.length === 0 ? 'confirmed' : 'draft',

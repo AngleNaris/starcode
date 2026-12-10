@@ -11,6 +11,11 @@ import type {
   ExecutionIdentity,
   ExecutionRequest,
 } from './execution-protocol.js';
+import {
+  cancelWindowsJob,
+  spawnWindowsJob,
+  windowsJobResult,
+} from './windows-job.js';
 
 /** A separate process keeps the deadline alive if the invoking CLI disappears. */
 export async function superviseExecution(directory: string): Promise<void> {
@@ -24,7 +29,7 @@ export async function superviseExecution(directory: string): Promise<void> {
     request.timeoutMs < 1 ||
     request.timeoutMs > 2_147_480_000
   )
-    throw new Error('MANCODE_RUN_REQUEST_INVALID');
+    throw new Error('STARCODE_RUN_REQUEST_INVALID');
   const identity: ExecutionIdentity = {
     protocolVersion: 1,
     runId: request.runId,
@@ -36,6 +41,7 @@ export async function superviseExecution(directory: string): Promise<void> {
   };
   const began = performance.now();
   let child: ChildProcess | undefined;
+  let launching: Promise<ChildProcess> | null = null;
   let started = false;
   let startRequested = false;
   let startedAt: string | null = null;
@@ -67,7 +73,19 @@ export async function superviseExecution(directory: string): Promise<void> {
   const pause = (ms: number) =>
     new Promise<void>((resolve) => setTimeout(resolve, ms));
   const cleanup = async (): Promise<boolean> => {
+    if (process.platform === 'win32' && launching) {
+      // Cancellation during helper preparation must fence the future spawn too.
+      await writeFile(path.join(directory, 'cancel'), 'cancel');
+      child = await launching.catch(() => undefined);
+    }
     if (!child?.pid) return true;
+    if (process.platform === 'win32') {
+      const cleaned = await cancelWindowsJob(directory);
+      const receipt = await windowsJobResult(directory).catch(() => null);
+      started = receipt?.started ?? false;
+      exitCode = receipt?.exitCode ?? null;
+      return cleaned;
+    }
     if (!groupAlive()) return true;
     try {
       process.kill(-child.pid, 'SIGTERM');
@@ -139,33 +157,45 @@ export async function superviseExecution(directory: string): Promise<void> {
   const start = async () => {
     if (startRequested || stopping || settled) return;
     startRequested = true;
-    if (process.platform === 'win32') {
-      // A successful root exit does not prove descendant cleanup on Windows.
-      // Until an owned Job Object implementation exists, execute nothing.
-      await finish('failed', 'windows_process_tree_unsupported', true);
-      return;
-    }
     // This receipt means a spawn may have happened: recovery must never replay it.
     await save('spawn-intent.json', {
       identity,
       attemptedAt: new Date().toISOString(),
     });
     if (stopping || settled) return;
-    child = spawn(request.argv[0] as string, request.argv.slice(1), {
-      cwd: request.projectRoot,
-      env: {
-        ...process.env,
-        ...request.env,
-        MANCODE_EXECUTION_RUN_ID: request.runId,
-        MANCODE_EXECUTOR_ID: request.executorId,
-      },
-      detached: true,
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const env = {
+      ...process.env,
+      ...request.env,
+      STARCODE_EXECUTION_RUN_ID: request.runId,
+      STARCODE_EXECUTOR_ID: request.executorId,
+    };
+    if (process.platform === 'win32') {
+      launching = spawnWindowsJob(
+        directory,
+        request.argv,
+        request.projectRoot,
+        env,
+        request.timeoutMs,
+      );
+      child = await launching;
+    } else
+      child = spawn(request.argv[0] as string, request.argv.slice(1), {
+        cwd: request.projectRoot,
+        env,
+        detached: true,
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
     child.once('spawn', () => {
-      started = true;
+      started = process.platform !== 'win32';
       startedAt = new Date().toISOString();
+      void save('owned-process.json', {
+        pid: child?.pid,
+        argv: request.argv,
+        startedAt,
+        ownership:
+          process.platform === 'win32' ? 'windows_job' : 'process_group',
+      });
     });
     child.stdout?.on('data', (data: Buffer) => append('stdout', data));
     child.stderr?.on('data', (data: Buffer) => append('stderr', data));
@@ -176,9 +206,25 @@ export async function superviseExecution(directory: string): Promise<void> {
       exitCode = code;
       exitSignal = signal;
       if (stopping || settled) return;
-      if (groupAlive()) void stop('interrupted', 'descendants_survived');
+      if (process.platform !== 'win32' && groupAlive())
+        void stop('interrupted', 'descendants_survived');
     });
     child.once('close', (code, signal) => {
+      if (process.platform === 'win32') {
+        void (async () => {
+          const receipt = await windowsJobResult(directory).catch(() => null);
+          started = receipt?.started ?? false;
+          exitCode = receipt?.exitCode ?? code;
+          exitSignal = signal;
+          if (!stopping && !settled)
+            await finish(
+              exitCode === 0 ? 'succeeded' : 'failed',
+              exitCode === 0 ? null : 'command_failed',
+              receipt?.cleanupConfirmed === true,
+            );
+        })();
+        return;
+      }
       exitCode = code;
       exitSignal = signal;
       if (!stopping && !settled)
@@ -239,7 +285,7 @@ export async function superviseExecution(directory: string): Promise<void> {
   });
   const address = server.address();
   if (!address || typeof address === 'string')
-    throw new Error('MANCODE_RUN_CONTROL_UNAVAILABLE');
+    throw new Error('STARCODE_RUN_CONTROL_UNAVAILABLE');
   const control: ExecutionControl = {
     identity,
     port: address.port,

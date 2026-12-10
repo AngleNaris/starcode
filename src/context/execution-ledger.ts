@@ -9,13 +9,13 @@ import type {
 import { type ArtifactRef, parseArtifactRef } from './artifact-ref.js';
 import { digestCanonicalJson } from './canonical.js';
 import { assertUlid, createUlid } from './ids.js';
-import {
-  type ManEvidenceSubject,
-  type ManVerificationSurface,
-  parseManEvidenceSubject,
-  parseManVerificationSurface,
-} from './man-delivery-evidence.js';
 import { assertSharedTextSafe } from './privacy.js';
+import {
+  type StarEvidenceSubject,
+  type StarVerificationSurface,
+  parseStarEvidenceSubject,
+  parseStarVerificationSurface,
+} from './star-delivery-evidence.js';
 import { assertKnownKeys, assertRecord } from './validation.js';
 
 export const EXECUTION_CAPABILITY = 'execution-gates:1' as const;
@@ -24,7 +24,7 @@ export interface ExecutionCheck {
   acceptanceIds: string[];
   argv: string[];
   cwd: string;
-  surface: ManVerificationSurface;
+  surface: StarVerificationSurface;
 }
 export interface ExecutionScenario extends VitestScenarioInput {
   acceptanceId: string;
@@ -76,7 +76,7 @@ export interface ExecutionRun {
   runnerArgv: string[];
   cwd: string;
   timeoutMs: number;
-  subject: ManEvidenceSubject;
+  subject: StarEvidenceSubject;
   testIdentity: string | null;
   configurationIdentity: string | null;
   requirementsDigest: string;
@@ -106,7 +106,7 @@ export interface RepairAttempt {
   classification: FailureClassification;
   hypothesis: string;
   evidence: string;
-  subject: ManEvidenceSubject;
+  subject: StarEvidenceSubject;
   reservedAt: string;
   finishedAt: string | null;
   state: 'reserved' | 'succeeded' | 'failed' | 'interrupted' | 'cancelled';
@@ -171,7 +171,7 @@ export interface ExecutionAuthority {
   checkoutId: string;
   requirementsDigest: string;
   planVersion: number;
-  subject: ManEvidenceSubject;
+  subject: StarEvidenceSubject;
   now: string;
 }
 export type ExecutionAction =
@@ -257,13 +257,13 @@ export type ExecutionAction =
   | {
       type: 'manual.confirm';
       acceptanceIds: string[];
-      surface: ManVerificationSurface;
+      surface: StarVerificationSurface;
       summary: string;
       confirmed: true;
     };
 
 export function executionError(code: string): never {
-  throw new Error(`MANCODE_${code}`);
+  throw new Error(`STARCODE_${code}`);
 }
 export function executionText(value: unknown, label: string): string {
   if (
@@ -391,7 +391,7 @@ export function parseExecutionPolicy(value: unknown): ExecutionPolicy {
         ),
         argv: texts(item.argv, 'ARGV', true),
         cwd: relative(item.cwd),
-        surface: parseManVerificationSurface(item.surface),
+        surface: parseStarVerificationSurface(item.surface),
       };
     }),
     (item) => item.id,
@@ -933,7 +933,7 @@ function parseRun(value: unknown): ExecutionRun {
     runnerArgv: texts(value.runnerArgv, 'ARGV', true),
     cwd: relative(value.cwd),
     timeoutMs: timeout(value.timeoutMs),
-    subject: parseManEvidenceSubject(value.subject),
+    subject: parseStarEvidenceSubject(value.subject),
     testIdentity: nullable(value.testIdentity, digest),
     configurationIdentity: nullable(value.configurationIdentity, digest),
     requirementsDigest: digest(value.requirementsDigest),
@@ -1017,7 +1017,7 @@ function parseAttempt(value: unknown): RepairAttempt {
     ]),
     hypothesis: executionText(value.hypothesis, 'HYPOTHESIS'),
     evidence: executionText(value.evidence, 'EVIDENCE'),
-    subject: parseManEvidenceSubject(value.subject),
+    subject: parseStarEvidenceSubject(value.subject),
     reservedAt: timestamp(value.reservedAt),
     finishedAt: nullable(value.finishedAt, timestamp),
     state: enumValue(value.state, [

@@ -166,7 +166,7 @@ export async function upgradeProjectPolicy(
   const now = input.now ?? new Date();
   const operationId = input.operationId;
   if (operationId === undefined) {
-    throw new Error('MANCODE_PROJECT_UPGRADE_PREVIEW_REQUIRED');
+    throw new Error('STARCODE_PROJECT_UPGRADE_PREVIEW_REQUIRED');
   }
   assertUlid(operationId, 'project policy upgrade operationId');
   const runtime = await readProjectRuntimeContext(root);
@@ -176,7 +176,7 @@ export async function upgradeProjectPolicy(
   );
   const session = await readSession(root, input.sessionId);
   if (session === null || session.status !== 'active') {
-    throw new Error('MANCODE_SESSION_NOT_FOUND');
+    throw new Error('STARCODE_SESSION_NOT_FOUND');
   }
   const initial = await store.readProjectSnapshot();
   if (hasPlanningPolicy2(initial.manifest)) {
@@ -298,7 +298,7 @@ export async function upgradeProjectPolicy(
     );
     assertSchemaManifestPolicyUpgrade(project.manifest, verified);
     if (digestManifest(verified) !== digestManifest(target)) {
-      throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+      throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
     }
     journal = await commit(localStore, journal, now);
     return {
@@ -358,7 +358,7 @@ async function recoverInterruptedProjectPolicyUpgrade(input: {
     return null;
   }
   if (journal.type !== UPGRADE_OPERATION) {
-    throw new Error('MANCODE_OPERATION_JOURNAL_CONFLICT');
+    throw new Error('STARCODE_OPERATION_JOURNAL_CONFLICT');
   }
   const recovered = await executeOperationRecovery({
     projectRoot: input.root,
@@ -369,11 +369,11 @@ async function recoverInterruptedProjectPolicyUpgrade(input: {
     now: input.now,
   });
   if (recovered.journal.state !== 'committed') {
-    throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+    throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
   }
   const project = await input.store.readProjectSnapshot();
   if (!hasPlanningPolicy2(project.manifest)) {
-    throw new Error('MANCODE_OPERATION_RECOVERY_CONFLICT');
+    throw new Error('STARCODE_OPERATION_RECOVERY_CONFLICT');
   }
   return {
     schemaVersion: 1,
@@ -403,14 +403,14 @@ async function assertUpgradePreflight(
   project: Awaited<ReturnType<V3ContextStore['readProjectSnapshot']>>,
 ): Promise<void> {
   if (!needsPlanningUpgrade(project.manifest)) {
-    throw new Error('MANCODE_PROJECT_POLICY_ALREADY_UPGRADED');
+    throw new Error('STARCODE_PROJECT_POLICY_ALREADY_UPGRADED');
   }
   if (project.manifest.activationState !== 'v3_active') {
-    throw new Error('MANCODE_V3_WRITE_REQUIRES_ACTIVATION');
+    throw new Error('STARCODE_V3_WRITE_REQUIRES_ACTIVATION');
   }
   const unfinished = await listUnfinishedOperationRecoveries(root);
   if (unfinished.length > 0)
-    throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+    throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   const legacy = await scanLegacyAuthority(root);
   const adapterVersions = await inspectV3AdapterVersions(
     root,
@@ -459,7 +459,7 @@ function needsPlanningUpgrade(manifest: SchemaManifest): boolean {
 }
 
 async function readSchemaContent(root: string): Promise<string> {
-  return readFile(path.join(root, '.mancode', 'schema.json'), 'utf8');
+  return readFile(path.join(root, '.starcode', 'schema.json'), 'utf8');
 }
 
 async function writeSchemaContent(
@@ -467,11 +467,11 @@ async function writeSchemaContent(
   operationId: Ulid,
   content: string,
 ): Promise<void> {
-  const directory = path.join(root, '.mancode');
+  const directory = path.join(root, '.starcode');
   const target = path.join(directory, 'schema.json');
   const stat = await lstat(target);
   if (!stat.isFile() || stat.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const temporary = path.join(
     directory,
@@ -536,10 +536,10 @@ function completeStep(
 ): OperationStep[] {
   const index = steps.findIndex((step) => step.id === requested);
   if (index < 0 || steps[index]?.state === 'completed') {
-    throw new Error('MANCODE_OPERATION_STEP_INVALID');
+    throw new Error('STARCODE_OPERATION_STEP_INVALID');
   }
   if (steps.slice(0, index).some((step) => step.state !== 'completed')) {
-    throw new Error('MANCODE_OPERATION_STEP_ORDER_INVALID');
+    throw new Error('STARCODE_OPERATION_STEP_ORDER_INVALID');
   }
   return steps.map((step, stepIndex) =>
     stepIndex === index ? { ...step, state: 'completed' } : step,
@@ -557,15 +557,15 @@ function maxVersion(left: string, right: string): string {
 function assertPolicyVersion(value: unknown): void {
   if (value !== undefined && value !== 2) {
     throw new Error(
-      `MANCODE_POLICY_VERSION_UNSUPPORTED: component=planning observed=${String(value)} supported=2 requiredWriter=0.4.0`,
+      `STARCODE_POLICY_VERSION_UNSUPPORTED: component=planning observed=${String(value)} supported=2 requiredWriter=0.4.0`,
     );
   }
 }
 
 function errorCode(error: unknown): string {
-  return error instanceof Error && error.message.startsWith('MANCODE_')
-    ? (error.message.split(':', 1)[0] ?? 'MANCODE_PROJECT_UPGRADE_BLOCKED')
-    : 'MANCODE_PROJECT_UPGRADE_BLOCKED';
+  return error instanceof Error && error.message.startsWith('STARCODE_')
+    ? (error.message.split(':', 1)[0] ?? 'STARCODE_PROJECT_UPGRADE_BLOCKED')
+    : 'STARCODE_PROJECT_UPGRADE_BLOCKED';
 }
 
 async function releaseLocks(locks: LocalLockHandle[]): Promise<void> {
@@ -573,7 +573,13 @@ async function releaseLocks(locks: LocalLockHandle[]): Promise<void> {
 }
 
 function projectUpgradePreviewRoot(root: string, operationId: Ulid): string {
-  return path.join(root, '.mancode', 'staging', 'project-upgrade', operationId);
+  return path.join(
+    root,
+    '.starcode',
+    'staging',
+    'project-upgrade',
+    operationId,
+  );
 }
 
 async function stageProjectPolicyUpgrade(
@@ -589,7 +595,7 @@ async function stageProjectPolicyUpgrade(
     await mkdir(directory);
   } catch (error) {
     if (isAlreadyExists(error)) {
-      throw new Error('MANCODE_PROJECT_UPGRADE_PREVIEW_EXISTS');
+      throw new Error('STARCODE_PROJECT_UPGRADE_PREVIEW_EXISTS');
     }
     throw error;
   }
@@ -625,12 +631,12 @@ async function assertProjectPolicyUpgradePreview(
     );
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_PROJECT_UPGRADE_PREVIEW_INVALID');
+      throw new Error('STARCODE_PROJECT_UPGRADE_PREVIEW_INVALID');
     }
     throw error;
   }
   if (!needsPlanningUpgrade(project.manifest)) {
-    throw new Error('MANCODE_PROJECT_UPGRADE_PREVIEW_STALE');
+    throw new Error('STARCODE_PROJECT_UPGRADE_PREVIEW_STALE');
   }
   const target = buildV2Manifest(project.manifest, operationId);
   if (
@@ -640,7 +646,7 @@ async function assertProjectPolicyUpgradePreview(
     receipt.afterDigest !== digestManifest(target) ||
     manifestContent !== serializeSchemaManifest(target)
   ) {
-    throw new Error('MANCODE_PROJECT_UPGRADE_PREVIEW_STALE');
+    throw new Error('STARCODE_PROJECT_UPGRADE_PREVIEW_STALE');
   }
 }
 
@@ -648,12 +654,12 @@ async function readSafePreviewFile(target: string): Promise<string> {
   try {
     const stat = await lstat(target);
     if (!stat.isFile() || stat.isSymbolicLink()) {
-      throw new Error('MANCODE_PROJECT_UPGRADE_PREVIEW_INVALID');
+      throw new Error('STARCODE_PROJECT_UPGRADE_PREVIEW_INVALID');
     }
     return readFile(target, 'utf8');
   } catch (error) {
     if (isNotFound(error)) {
-      throw new Error('MANCODE_PROJECT_UPGRADE_PREVIEW_REQUIRED');
+      throw new Error('STARCODE_PROJECT_UPGRADE_PREVIEW_REQUIRED');
     }
     throw error;
   }
@@ -663,7 +669,7 @@ function parseProjectPolicyUpgradePreviewReceipt(
   value: unknown,
 ): ProjectPolicyUpgradePreviewReceiptV1 {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new Error('MANCODE_PROJECT_UPGRADE_PREVIEW_INVALID');
+    throw new Error('STARCODE_PROJECT_UPGRADE_PREVIEW_INVALID');
   }
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record).sort();
@@ -688,7 +694,7 @@ function parseProjectPolicyUpgradePreviewReceipt(
     typeof record.createdAt !== 'string' ||
     !Number.isFinite(Date.parse(record.createdAt))
   ) {
-    throw new Error('MANCODE_PROJECT_UPGRADE_PREVIEW_INVALID');
+    throw new Error('STARCODE_PROJECT_UPGRADE_PREVIEW_INVALID');
   }
   assertUlid(record.operationId, 'project upgrade preview operationId');
   return {

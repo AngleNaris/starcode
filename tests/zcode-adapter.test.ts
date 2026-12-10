@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { init } from '../src/commands/init.js';
 import {
   EXIT_INSTALL_FAILED,
   EXIT_OK,
@@ -10,17 +9,23 @@ import {
 } from '../src/commands/install.js';
 import { type StatusResult, status } from '../src/commands/status.js';
 import { uninstall } from '../src/commands/uninstall.js';
+import { init } from './helpers/legacy-init.js';
 
 describe('ZCode adapter', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-zcode-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-zcode-'));
     await mkdir(path.join(dir, '.git'), { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('installs AGENTS.md and records zcode in config platforms', async () => {
@@ -30,15 +35,15 @@ describe('ZCode adapter', () => {
 
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('<!-- mancode:zcode:start -->');
-    expect(agents).toContain('# mancode Configuration');
+    expect(agents).toContain('<!-- starcode:zcode:start -->');
+    expect(agents).toContain('# starcode Configuration');
     expect(agents).toContain('Platform adapter: ZCode');
-    expect(agents).toContain('$manba');
+    expect(agents).toContain('$starba');
     expect(agents).toContain('one bounded self-check');
     expect(agents).toContain('Do not start another reviewer');
 
     const config = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     );
     expect(config.platforms).toContain('claude-code');
     expect(config.platforms).toContain('zcode');
@@ -57,24 +62,24 @@ describe('ZCode adapter', () => {
 
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
     expect(agents).toContain('# User Guidance\n\nKeep this.');
-    expect(count(agents, '<!-- mancode:zcode:start -->')).toBe(1);
-    expect(count(agents, '<!-- mancode:zcode:end -->')).toBe(1);
+    expect(count(agents, '<!-- starcode:zcode:start -->')).toBe(1);
+    expect(count(agents, '<!-- starcode:zcode:end -->')).toBe(1);
   });
 
   it('creates .agents/skills/ with 5 mode SKILL.md files', async () => {
     await silentInit(dir);
     await install(dir, 'zcode');
 
-    for (const mode of ['manba', 'man', 'manteam', 'manps', 'mansolo']) {
+    for (const mode of ['starba', 'star', 'starteam', 'starps', 'starsolo']) {
       const skill = await readFile(
         path.join(dir, '.agents', 'skills', mode, 'SKILL.md'),
         'utf-8',
       );
       expect(skill).toContain(`name: ${mode}`);
-      expect(skill).toContain('Managed by mancode:zcode-skill');
+      expect(skill).toContain('Managed by starcode:zcode-skill');
       expect(skill).toContain('Mode Persistence');
       expect(skill).toContain('YAGNI ladder');
-      expect(skill).toContain('$manba');
+      expect(skill).toContain('$starba');
     }
   });
 
@@ -84,7 +89,7 @@ describe('ZCode adapter', () => {
 
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
@@ -94,7 +99,7 @@ describe('ZCode adapter', () => {
     await silentInit(dir);
     await install(dir, 'zcode');
     await readFile(
-      path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+      path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
       'utf-8',
     );
 
@@ -102,7 +107,7 @@ describe('ZCode adapter', () => {
 
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
@@ -164,9 +169,11 @@ describe('ZCode adapter', () => {
   it('status reports ZCode not ready when a generated skill is missing', async () => {
     await silentInit(dir);
     await install(dir, 'zcode');
-    await rm(path.join(dir, '.agents', 'skills', 'manba'), {
+    await rm(path.join(dir, '.agents', 'skills', 'starba'), {
       recursive: true,
       force: true,
+      maxRetries: 10,
+      retryDelay: 100,
     });
 
     const logs = await captureLog(() => status(dir, { json: true }));
@@ -183,6 +190,8 @@ describe('ZCode adapter', () => {
     await rm(path.join(dir, '.agents', 'skills'), {
       recursive: true,
       force: true,
+      maxRetries: 10,
+      retryDelay: 100,
     });
 
     const logs = await captureLog(() => status(dir, { json: true }));
@@ -193,7 +202,7 @@ describe('ZCode adapter', () => {
     expect(result.platformStatus.zcode.detail).toContain('missing');
   });
 
-  it('keeps the managed legacy mamba skill when manba cannot be written', async () => {
+  it('keeps the managed legacy mamba skill when starba cannot be written', async () => {
     await silentInit(dir);
     const skillsDir = path.join(dir, '.agents', 'skills');
     const legacyDir = path.join(skillsDir, 'mamba');
@@ -201,10 +210,10 @@ describe('ZCode adapter', () => {
     await mkdir(legacyDir, { recursive: true });
     await writeFile(
       legacyPath,
-      '<!-- Managed by mancode:zcode-skill. Do not edit this file manually. -->\n---\nname: mamba\n---\n',
+      '<!-- Managed by starcode:zcode-skill. Do not edit this file manually. -->\n---\nname: mamba\n---\n',
       'utf-8',
     );
-    await mkdir(path.join(skillsDir, 'manba', 'SKILL.md'), {
+    await mkdir(path.join(skillsDir, 'starba', 'SKILL.md'), {
       recursive: true,
     });
 
@@ -218,12 +227,12 @@ describe('ZCode adapter', () => {
 
   it('refuses to overwrite user-authored same-name ZCode skills', async () => {
     await silentInit(dir);
-    await mkdir(path.join(dir, '.agents', 'skills', 'manba'), {
+    await mkdir(path.join(dir, '.agents', 'skills', 'starba'), {
       recursive: true,
     });
     await writeFile(
-      path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
-      '# custom manba\n',
+      path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
+      '# custom starba\n',
       'utf-8',
     );
 
@@ -232,20 +241,20 @@ describe('ZCode adapter', () => {
     expect(code).toBe(EXIT_INSTALL_FAILED);
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toBe('# custom manba\n');
+    ).resolves.toBe('# custom starba\n');
   });
 
   it('minimal install preserves user-authored same-name ZCode skills', async () => {
     await silentInit(dir);
-    await mkdir(path.join(dir, '.agents', 'skills', 'manba'), {
+    await mkdir(path.join(dir, '.agents', 'skills', 'starba'), {
       recursive: true,
     });
     await writeFile(
-      path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
-      '# custom manba\n',
+      path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
+      '# custom starba\n',
       'utf-8',
     );
 
@@ -254,10 +263,10 @@ describe('ZCode adapter', () => {
     expect(code).toBe(EXIT_OK);
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toBe('# custom manba\n');
+    ).resolves.toBe('# custom starba\n');
   });
 
   it('coexists with Codex AGENTS.md managed block', async () => {
@@ -266,9 +275,9 @@ describe('ZCode adapter', () => {
     await install(dir, 'zcode');
 
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('<!-- mancode:start -->');
+    expect(agents).toContain('<!-- starcode:start -->');
     expect(agents).toContain('Platform adapter: Codex (ChatGPT desktop/CLI)');
-    expect(agents).toContain('<!-- mancode:zcode:start -->');
+    expect(agents).toContain('<!-- starcode:zcode:start -->');
     expect(agents).toContain('Platform adapter: ZCode');
 
     const logs = await captureLog(() => status(dir, { json: true }));
@@ -286,9 +295,9 @@ describe('ZCode adapter', () => {
 
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('<!-- mancode:start -->');
+    expect(agents).toContain('<!-- starcode:start -->');
     expect(agents).toContain('Platform adapter: Codex (ChatGPT desktop/CLI)');
-    expect(agents).not.toContain('<!-- mancode:zcode:start -->');
+    expect(agents).not.toContain('<!-- starcode:zcode:start -->');
 
     const logs = await captureLog(() => status(dir, { json: true }));
     const result: StatusResult = JSON.parse(logs.join('\n'));
@@ -307,8 +316,8 @@ describe('ZCode adapter', () => {
 
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).not.toContain('<!-- mancode:start -->');
-    expect(agents).toContain('<!-- mancode:zcode:start -->');
+    expect(agents).not.toContain('<!-- starcode:start -->');
+    expect(agents).toContain('<!-- starcode:zcode:start -->');
     expect(agents).toContain('Platform adapter: ZCode');
 
     const logs = await captureLog(() => status(dir, { json: true }));
@@ -324,7 +333,7 @@ describe('ZCode adapter', () => {
     await install(dir, 'zcode');
     await writeFile(
       path.join(dir, 'AGENTS.md'),
-      '# My Project\n\nKeep this.\n\n<!-- mancode:zcode:start -->\nmanaged\n<!-- mancode:zcode:end -->\n',
+      '# My Project\n\nKeep this.\n\n<!-- starcode:zcode:start -->\nmanaged\n<!-- starcode:zcode:end -->\n',
       'utf-8',
     );
     await writeFile(
@@ -338,10 +347,10 @@ describe('ZCode adapter', () => {
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
     expect(agents).toContain('Keep this.');
-    expect(agents).not.toContain('<!-- mancode:zcode:start -->');
+    expect(agents).not.toContain('<!-- starcode:zcode:start -->');
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
@@ -354,8 +363,8 @@ describe('ZCode adapter', () => {
     await silentInit(dir);
     await install(dir, 'zcode');
     await writeFile(
-      path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
-      '# custom manba\n',
+      path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
+      '# custom starba\n',
       'utf-8',
     );
 
@@ -364,10 +373,10 @@ describe('ZCode adapter', () => {
     expect(code).toBe(EXIT_OK);
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toBe('# custom manba\n');
+    ).resolves.toBe('# custom starba\n');
   });
 });
 

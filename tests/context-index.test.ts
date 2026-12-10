@@ -42,13 +42,13 @@ describe('bounded context index', () => {
       revision: 99,
       stage: 4,
       status: 'in_progress',
-      workflowMode: 'man',
+      workflowMode: 'star',
       policyVersions: { planning: 3, review: 1, verification: 1 },
       planDecision: 'governed_execution',
     };
     const result = queryContextIndex(snapshot, request);
     expect(result.task).toMatchObject({
-      workflowMode: 'man',
+      workflowMode: 'star',
       policyVersions: { planning: 3, review: 1, verification: 1 },
     });
     expect(
@@ -194,7 +194,7 @@ describe('bounded context index', () => {
       }) as unknown as StoredProjectSnapshot;
     await expect(
       loadContextIndexSnapshot(store, null, 'orient', 'checkout'),
-    ).rejects.toThrow('MANCODE_CONTEXT_INDEX_SNAPSHOT_CHANGED');
+    ).rejects.toThrow('STARCODE_CONTEXT_INDEX_SNAPSHOT_CHANGED');
     store.readProjectSnapshot = async () =>
       ({
         confirmedDecisions: [],
@@ -213,7 +213,7 @@ describe('bounded context index', () => {
       loadContextIndexSnapshot(store, null, 'orient', async () =>
         String(generation++),
       ),
-    ).rejects.toThrow('MANCODE_CONTEXT_INDEX_SNAPSHOT_CHANGED');
+    ).rejects.toThrow('STARCODE_CONTEXT_INDEX_SNAPSHOT_CHANGED');
   });
   it('keeps reference search bounded and includes required records even without a keyword match', () => {
     const result = queryContextIndex(fixture(1000), {
@@ -367,7 +367,7 @@ describe('bounded context index', () => {
       [{ ...record, extra: 'untrusted' }],
     ])
       expect(() => parseContextBatchRequests(input)).toThrow(
-        'MANCODE_CONTEXT_BATCH_ARGUMENT_INVALID',
+        'STARCODE_CONTEXT_BATCH_ARGUMENT_INVALID',
       );
     expect(parseContextBatchRequests([record])).toEqual([record]);
   });

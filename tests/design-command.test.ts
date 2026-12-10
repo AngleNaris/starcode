@@ -18,7 +18,7 @@ describe('design commands', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), 'mancode-design-command-'));
+    root = await mkdtemp(path.join(tmpdir(), 'starcode-design-command-'));
     await mkdir(path.join(root, '.git'), { recursive: true });
     await writeFile(
       path.join(root, 'package.json'),
@@ -30,7 +30,12 @@ describe('design commands', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('reports the safe built-in policy when no policy is configured', async () => {
@@ -137,7 +142,7 @@ describe('design commands', () => {
     ).toBe(EXIT_DESIGN_ARGUMENT_INVALID);
     expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
       error: {
-        code: 'MANCODE_DESIGN_EXPERIMENTAL_CONFIRMATION_REQUIRED',
+        code: 'STARCODE_DESIGN_EXPERIMENTAL_CONFIRMATION_REQUIRED',
       },
     });
     expect(
@@ -175,7 +180,7 @@ describe('design commands', () => {
   });
 
   it('sanitizes manually edited style cache and keeps output bounded', async () => {
-    const cache = path.join(root, '.mancode', 'local', 'cache');
+    const cache = path.join(root, '.starcode', 'local', 'cache');
     await mkdir(cache, { recursive: true });
     await writeFile(
       path.join(cache, 'style-tokens.json'),
@@ -252,11 +257,13 @@ describe('design commands', () => {
   });
 
   it('keeps legacy context readable but rejects unsupported policy writes', async () => {
-    const legacy = await mkdtemp(path.join(tmpdir(), 'mancode-design-legacy-'));
+    const legacy = await mkdtemp(
+      path.join(tmpdir(), 'starcode-design-legacy-'),
+    );
     try {
-      await mkdir(path.join(legacy, '.mancode'), { recursive: true });
+      await mkdir(path.join(legacy, '.starcode'), { recursive: true });
       await writeFile(
-        path.join(legacy, '.mancode', 'state.json'),
+        path.join(legacy, '.starcode', 'state.json'),
         JSON.stringify({}),
         'utf8',
       );
@@ -275,10 +282,15 @@ describe('design commands', () => {
         }),
       ).toBe(EXIT_DESIGN_FAILED);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_DESIGN_POLICY_REQUIRES_CONTINUITY' },
+        error: { code: 'STARCODE_DESIGN_POLICY_REQUIRES_CONTINUITY' },
       });
     } finally {
-      await rm(legacy, { recursive: true, force: true });
+      await rm(legacy, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 

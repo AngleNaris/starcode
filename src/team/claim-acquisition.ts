@@ -1,6 +1,6 @@
 import { digestCanonicalJson } from '../context/canonical.js';
 import { type Ulid, assertUlid, createUlid } from '../context/ids.js';
-import { assertManteamPlanContent } from '../context/manteam-plan.js';
+import { assertStarteamPlanContent } from '../context/starteam-plan.js';
 import { assertTaskCodeHeadUnchanged } from '../context/task-mutation.js';
 import { type TaskRef, parseTaskRefValue } from '../context/task-ref.js';
 import { createClaim } from '../runtime/claim-store.js';
@@ -62,7 +62,7 @@ export async function acquireV3Claim(
 ): Promise<AcquiredV3Claim> {
   const taskRef = parseTaskRefValue(input.taskRef);
   if (taskRef.namespace !== 'shared') {
-    throw new Error('MANCODE_CLAIM_REQUIRES_SHARED_TASK');
+    throw new Error('STARCODE_CLAIM_REQUIRES_SHARED_TASK');
   }
   const scope = normalizeClaimScope(input.scope);
   const ttlMs = parseClaimTtl(input.ttlMs);
@@ -87,7 +87,7 @@ export async function acquireV3Claim(
       context.task.plan?.content ?? null,
     );
     if (context.project.config.transport.mode !== 'local') {
-      throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+      throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
     }
     assertClaimScopeSubset(scope, {
       source: context.task.metadata.implementationScope.source,
@@ -98,7 +98,7 @@ export async function acquireV3Claim(
     const capabilities = capabilitiesFromProjectConfig(context.project.config);
     const codeHead = context.codeHead;
     if (codeHead === null) {
-      throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+      throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
     }
     const staleClaims = context.coordination.claims.filter(
       (claim) =>
@@ -115,7 +115,7 @@ export async function acquireV3Claim(
         }) !== 'fresh',
     );
     if (staleClaims.length > 0) {
-      throw new Error('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+      throw new Error('STARCODE_CLAIM_REVALIDATION_REQUIRED');
     }
     const conflict = assessClaimConflicts(scope, context.coordination.claims, {
       // `unavailable` describes cross-clone visibility for local transport;
@@ -124,7 +124,7 @@ export async function acquireV3Claim(
       claimAcquisition: capabilities.claimAcquisition,
     });
     if (conflict.acquisition !== 'allow') {
-      throw new Error('MANCODE_SCOPE_CONFLICT');
+      throw new Error('STARCODE_SCOPE_CONFLICT');
     }
     const timestamp = context.now.toISOString();
     const branch = (await readCheckoutBranch(context.projectRoot)) ?? 'HEAD';
@@ -187,7 +187,7 @@ export async function acquireV3Claim(
     const operation = await commitTaskOperation(context, journal);
     return { claim, operation, conflict };
   } catch (error) {
-    if (error instanceof Error && error.message === 'MANCODE_SCOPE_CONFLICT') {
+    if (error instanceof Error && error.message === 'STARCODE_SCOPE_CONFLICT') {
       await recordLocalDiagnostic(input.projectRoot, {
         kind: 'claim_conflict',
         level: 'blocker',
@@ -216,23 +216,23 @@ function assertClaimTaskEligible(
   },
   plan: string | null,
 ): void {
-  if (metadata.workflowMode !== 'manteam') {
-    throw new Error('MANCODE_CLAIM_WORKFLOW_MODE_INVALID');
+  if (metadata.workflowMode !== 'starteam') {
+    throw new Error('STARCODE_CLAIM_WORKFLOW_MODE_INVALID');
   }
   if (metadata.status !== 'in_progress') {
-    throw new Error('MANCODE_CLAIM_WORKFLOW_NOT_ACTIVE');
+    throw new Error('STARCODE_CLAIM_WORKFLOW_NOT_ACTIVE');
   }
   if (metadata.implementationScope.source === 'legacy_unspecified') {
-    throw new Error('MANCODE_SCOPE_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_SCOPE_CONFIRMATION_REQUIRED');
   }
   if (
     metadata.governance.planDecision !== 'governed_execution' ||
     metadata.currentStep < 5 ||
     plan === null
   ) {
-    throw new Error('MANCODE_MANTEAM_PLAN_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_STARTEAM_PLAN_CONFIRMATION_REQUIRED');
   }
-  assertManteamPlanContent(plan);
+  assertStarteamPlanContent(plan);
 }
 
 function coordinationDomainId(
@@ -256,7 +256,7 @@ export function parseClaimTtl(value: number | undefined): number {
     ttl < MIN_CLAIM_TTL_MS ||
     ttl > MAX_CLAIM_TTL_MS
   ) {
-    throw new Error('MANCODE_CLAIM_TTL_INVALID');
+    throw new Error('STARCODE_CLAIM_TTL_INVALID');
   }
   return ttl;
 }

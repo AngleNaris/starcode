@@ -38,6 +38,6 @@
 
 9 月 19 日在指定测试目录中的真实 Keychain/OS 启动六场景、Ticket fixture 和终端验收通过；终端补测包含 9 次值检查，独立子 agent 已接受修复。原始报告保留在 `secrets-startup-fix-20260919-QEYUV9/` 及其 `terminal-echo-fix-Gg19SY/` 子目录，没有把历史失败或当时尚未提交的事实改写掉。
 
-9 月 20 日重新读取远端后，`main`、`develop` 均为 `6b838bc2e172d199377731922b084f99862a6e9f`。[Quality Node22/24](https://github.com/whitelonng/mancode/actions/runs/35450296128) 与 [Windows compatibility](https://github.com/whitelonng/mancode/actions/runs/35450296118) 已通过。Linux 各有 32 项按平台跳过；这些 CI 结果不替代真实 macOS Keychain 锁定、拒绝授权和系统提示期间取消的验收，也不是重跑 Codex/Claude 宿主的证据。
+9 月 20 日重新读取远端后，`main`、`develop` 均为 `6b838bc2e172d199377731922b084f99862a6e9f`。[Quality Node22/24](https://github.com/whitelonng/starcode/actions/runs/35450296128) 与 [Windows compatibility](https://github.com/whitelonng/starcode/actions/runs/35450296118) 已通过。Linux 各有 32 项按平台跳过；这些 CI 结果不替代真实 macOS Keychain 锁定、拒绝授权和系统提示期间取消的验收，也不是重跑 Codex/Claude 宿主的证据。
 
 因此，代码修复和主线集成已完成，EVD-2 的专用环境验收仍未完成。本次没有核验 npm registry 发布产物。

@@ -34,13 +34,18 @@ describe('V3 workflow create operation', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-workflow-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-workflow-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('writes a complete local tuple behind a committed write-ahead journal and resumes only its session', async () => {
@@ -51,7 +56,7 @@ describe('V3 workflow create operation', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Add a deterministic V3 creation contract.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId,
@@ -92,12 +97,12 @@ describe('V3 workflow create operation', () => {
     );
   });
 
-  it('keeps standalone manba on planning Policy 1 in a Policy 2 project', async () => {
+  it('keeps standalone starba on planning Policy 1 in a Policy 2 project', async () => {
     const { sessionId } = await bootstrap(root, false);
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Diagnose an isolated regression.',
-      workflowMode: 'manba',
+      workflowMode: 'starba',
       sessionId,
       client: 'vitest',
       taskId: id(30),
@@ -115,7 +120,7 @@ describe('V3 workflow create operation', () => {
     const request = {
       projectRoot: root,
       task: 'Coordinate shared review responsibilities.',
-      workflowMode: 'manteam' as const,
+      workflowMode: 'starteam' as const,
       sessionId,
       client: 'vitest',
       taskId,
@@ -124,13 +129,13 @@ describe('V3 workflow create operation', () => {
     };
 
     await expect(createV3Workflow(request)).rejects.toThrow(
-      'MANCODE_PRIVACY_CONFIRMATION_REQUIRED',
+      'STARCODE_PRIVACY_CONFIRMATION_REQUIRED',
     );
     await expect(
       readFile(
         path.join(
           root,
-          '.mancode',
+          '.starcode',
           'shared',
           'workflows',
           taskId,
@@ -171,7 +176,7 @@ describe('V3 workflow create operation', () => {
     const parent = await createV3Workflow({
       projectRoot: root,
       task: 'Investigate an intermittent verification failure.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(10),
@@ -194,7 +199,7 @@ describe('V3 workflow create operation', () => {
     const child = await createV3Workflow({
       projectRoot: root,
       task: 'Reproduce the narrow verification failure.',
-      workflowMode: 'manba',
+      workflowMode: 'starba',
       sessionId,
       client: 'vitest',
       parentTaskRef: parent.taskRef,
@@ -233,7 +238,7 @@ describe('V3 workflow create operation', () => {
         operationId: id(14),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_PARENT_STALE');
+    ).rejects.toThrow('STARCODE_PARENT_STALE');
   });
 
   it('repairs or aborts workflow creation at every declared crash point', async () => {
@@ -250,7 +255,7 @@ describe('V3 workflow create operation', () => {
           createV3Workflow({
             projectRoot: caseRoot,
             task: 'Exercise a durable workflow creation boundary.',
-            workflowMode: 'man',
+            workflowMode: 'star',
             sessionId,
             client: 'vitest',
             taskId,
@@ -258,7 +263,7 @@ describe('V3 workflow create operation', () => {
             now: NOW,
           }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       const recovered = await executeOperationRecovery({
         projectRoot: caseRoot,

@@ -111,7 +111,7 @@ export function createQuarantineCandidate(
   assertUlid(input.quarantineId, 'quarantineId');
   const candidateTaskRef = parseTaskRefValue(input.candidateTaskRef);
   if (candidateTaskRef.namespace !== 'local') {
-    throw new Error('MANCODE_QUARANTINE_CANDIDATE_MUST_BE_LOCAL');
+    throw new Error('STARCODE_QUARANTINE_CANDIDATE_MUST_BE_LOCAL');
   }
   const sourceTaskRef =
     input.sourceTaskRef === null
@@ -186,7 +186,7 @@ export function previewQuarantineCandidate(
 ): QuarantineCandidateV1 {
   const parsed = parseQuarantineCandidate(candidate);
   if (parsed.stage === 'privacy_blocked') {
-    throw new Error('MANCODE_PRIVACY_BLOCKED');
+    throw new Error('STARCODE_PRIVACY_BLOCKED');
   }
   requireStage(parsed, 'privacy_scanned');
   const previewDigest = digestCanonicalJson({
@@ -230,19 +230,19 @@ export function preparePromotionFromQuarantine(
 ): PromotionFromQuarantinePlanV1 {
   const parsed = parseQuarantineCandidate(candidate);
   if (parsed.stage === 'privacy_blocked')
-    throw new Error('MANCODE_PRIVACY_BLOCKED');
+    throw new Error('STARCODE_PRIVACY_BLOCKED');
   requireStage(parsed, 'confirmed');
   const destination = parseTaskRefValue(destinationTaskRef);
   assertUlid(operationId, 'promotion operationId');
   if (destination.namespace !== 'shared') {
-    throw new Error('MANCODE_PROMOTION_DESTINATION_MUST_BE_SHARED');
+    throw new Error('STARCODE_PROMOTION_DESTINATION_MUST_BE_SHARED');
   }
   if (
     parsed.previewDigest === null ||
     parsed.confirmedByActorId === null ||
     parsed.confirmedAt === null
   ) {
-    throw new Error('MANCODE_PROMOTION_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_PROMOTION_CONFIRMATION_REQUIRED');
   }
   const includedArtifacts = parsed.artifacts.filter(
     (artifact) => artifact.includeInPromotion,
@@ -281,7 +281,7 @@ export function markQuarantinePromoted(
     promotion.confirmedByActorId !== parsed.confirmedByActorId ||
     promotion.confirmedByActorId === null
   ) {
-    throw new Error('MANCODE_PROMOTION_PLAN_MISMATCH');
+    throw new Error('STARCODE_PROMOTION_PLAN_MISMATCH');
   }
   return parseQuarantineCandidate({
     ...parsed,
@@ -298,7 +298,7 @@ export function quarantineDirectory(
   assertUlid(quarantineId, 'quarantineId');
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'quarantine',
     quarantineId,
@@ -312,7 +312,7 @@ export function publishStagingDirectory(
   assertUlid(operationId, 'promotion operationId');
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'publish',
     operationId,
@@ -397,7 +397,7 @@ export function parseQuarantineCandidate(
     ),
   };
   if (candidate.candidateTaskRef.namespace !== 'local') {
-    throw new Error('MANCODE_QUARANTINE_CANDIDATE_MUST_BE_LOCAL');
+    throw new Error('STARCODE_QUARANTINE_CANDIDATE_MUST_BE_LOCAL');
   }
   assertSourcePlacement(
     candidate.purpose,
@@ -415,7 +415,7 @@ function assertSourcePlacement(
 ): void {
   if (purpose === 'legacy_migration' && sourceTaskRef !== null) {
     throw new Error(
-      'legacy migration quarantine cannot claim a current mancode source TaskRef',
+      'legacy migration quarantine cannot claim a current starcode source TaskRef',
     );
   }
   if (purpose === 'publish_promote') {
@@ -470,7 +470,7 @@ function parseArtifacts(value: unknown): QuarantineArtifact[] {
         classification === 'overlay') &&
       item.includeInPromotion
     ) {
-      throw new Error('MANCODE_RAW_ARTIFACT_CANNOT_BE_PROMOTED');
+      throw new Error('STARCODE_RAW_ARTIFACT_CANNOT_BE_PROMOTED');
     }
     return {
       relativePath,
@@ -589,7 +589,7 @@ function requireStage(
   expected: QuarantineStage,
 ): void {
   if (candidate.stage !== expected) {
-    throw new Error(`MANCODE_QUARANTINE_STAGE_INVALID: expected ${expected}`);
+    throw new Error(`STARCODE_QUARANTINE_STAGE_INVALID: expected ${expected}`);
   }
 }
 

@@ -7,7 +7,7 @@ import type { PrivacyPolicySnapshot } from './privacy-policy.js';
 import { redactSharedText } from './privacy.js';
 import { assertKnownKeys, assertRecord } from './validation.js';
 
-const HEADER = '<!-- mancode:context-document\n';
+const HEADER = '<!-- starcode:context-document\n';
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_FILES = 10_000;
@@ -53,7 +53,7 @@ export interface ContextDocumentsSnapshot {
 }
 
 function fail(): never {
-  throw new Error('MANCODE_CONTEXT_DOCUMENT_CORRUPT');
+  throw new Error('STARCODE_CONTEXT_DOCUMENT_CORRUPT');
 }
 
 function text(value: unknown, max = 128): string {
@@ -186,7 +186,7 @@ function parseDocument(raw: string, source: string): ParsedDocument | null {
     )
       fence = null;
     const marker = !fence
-      ? /^<!-- mancode:section ([a-z][a-z0-9-]{0,63}) -->$/.exec(line)
+      ? /^<!-- starcode:section ([a-z][a-z0-9-]{0,63}) -->$/.exec(line)
       : null;
     const sectionId = marker?.[1];
     if (sectionId) {

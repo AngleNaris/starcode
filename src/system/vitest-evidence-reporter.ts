@@ -1,5 +1,6 @@
 import { realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type {
   Reporter,
   TestModule,
@@ -13,7 +14,7 @@ export default class VitestEvidenceReporter implements Reporter {
   private root = process.cwd();
   private context: Vitest | undefined;
   onInit(context: Vitest): void {
-    this.root = process.env.MANCODE_VITEST_PROJECT_ROOT || context.config.root;
+    this.root = process.env.STARCODE_VITEST_PROJECT_ROOT || context.config.root;
     this.context = context;
   }
   async onTestRunEnd(
@@ -21,12 +22,14 @@ export default class VitestEvidenceReporter implements Reporter {
     unhandledErrors: readonly unknown[],
     reason: TestRunEndReason,
   ): Promise<void> {
-    const output = process.env.MANCODE_VITEST_REPORT;
-    const runId = process.env.MANCODE_EXECUTION_RUN_ID;
-    const executorId = process.env.MANCODE_EXECUTOR_ID;
+    const output = process.env.STARCODE_VITEST_REPORT;
+    const runId = process.env.STARCODE_EXECUTION_RUN_ID;
+    const executorId = process.env.STARCODE_EXECUTOR_ID;
     if (!output || !runId || !executorId)
-      throw new Error('MANCODE_VITEST_REPORT_BINDING_REQUIRED');
+      throw new Error('STARCODE_VITEST_REPORT_BINDING_REQUIRED');
     const report: VitestRunReport = {
+      producer: fileURLToPath(import.meta.url),
+      runner: this.context?.config.runner,
       protocolVersion: 1,
       runId,
       executorId,
@@ -36,7 +39,7 @@ export default class VitestEvidenceReporter implements Reporter {
       tests: [],
     };
     const root = await realpath(
-      process.env.MANCODE_VITEST_PROJECT_ROOT || this.root,
+      process.env.STARCODE_VITEST_PROJECT_ROOT || this.root,
     );
     for (const module of modules) {
       const relative = path.relative(root, await realpath(module.moduleId));
@@ -45,7 +48,7 @@ export default class VitestEvidenceReporter implements Reporter {
         relative.startsWith(`..${path.sep}`) ||
         path.isAbsolute(relative)
       )
-        throw new Error('MANCODE_VITEST_TARGET_OUTSIDE_PROJECT');
+        throw new Error('STARCODE_VITEST_TARGET_OUTSIDE_PROJECT');
       report.collectionErrors += module.errors().length;
       for (const suite of module.children.allSuites())
         report.collectionErrors += suite.errors().length;
@@ -69,6 +72,9 @@ export default class VitestEvidenceReporter implements Reporter {
                 error.expected !== undefined ||
                 error.diff !== undefined),
           ).length,
+          assertionCount: Number(
+            (test.meta() as Record<string, unknown>).starcodeAssertions ?? 0,
+          ),
           retryCount: test.diagnostic()?.retryCount ?? 0,
           expectedFailure: test.options.fails === true,
         });

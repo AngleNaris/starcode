@@ -14,13 +14,18 @@ describe('design policy', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), 'mancode-design-policy-'));
+    root = await mkdtemp(path.join(tmpdir(), 'starcode-design-policy-'));
     await mkdir(path.join(root, '.git'), { recursive: true });
     await initializeV3Project({ projectRoot: root });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('rejects unknown fields and invalid enum values', () => {
@@ -85,7 +90,7 @@ describe('design policy', () => {
         expectedRevision: 0,
         preset: 'experimental',
       }),
-    ).rejects.toThrow('MANCODE_EXPECTED_REVISION_CONFLICT');
+    ).rejects.toThrow('STARCODE_EXPECTED_REVISION_CONFLICT');
     expect(await readDesignPolicy(root)).toEqual(created.policy);
   });
 
@@ -108,7 +113,7 @@ describe('design policy', () => {
         expectedRevision: 2,
         enabled: true,
       }),
-    ).rejects.toThrow('MANCODE_DESIGN_EXPERIMENTAL_CONFIRMATION_REQUIRED');
+    ).rejects.toThrow('STARCODE_DESIGN_EXPERIMENTAL_CONFIRMATION_REQUIRED');
     expect(await readDesignPolicy(root)).toMatchObject({
       revision: 2,
       enabled: false,
@@ -129,11 +134,16 @@ describe('design policy', () => {
 
   it('rejects a symlinked policy directory without writing outside the project', async () => {
     const external = await mkdtemp(
-      path.join(tmpdir(), 'mancode-design-policy-external-'),
+      path.join(tmpdir(), 'starcode-design-policy-external-'),
     );
     try {
       const contextDir = path.dirname(designPolicyPath(root));
-      await rm(contextDir, { recursive: true, force: true });
+      await rm(contextDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
       await symlink(
         external,
         contextDir,
@@ -146,12 +156,17 @@ describe('design policy', () => {
           expectedRevision: 0,
           preset: 'refine',
         }),
-      ).rejects.toThrow('MANCODE_DESIGN_POLICY_PATH_UNSAFE');
+      ).rejects.toThrow('STARCODE_DESIGN_POLICY_PATH_UNSAFE');
       await expect(
         readFile(path.join(external, 'design-policy.json'), 'utf8'),
       ).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
-      await rm(external, { recursive: true, force: true });
+      await rm(external, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 });

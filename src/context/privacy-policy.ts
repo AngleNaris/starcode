@@ -63,9 +63,9 @@ export function parsePrivacyPolicyCandidate(
     'privacy policy candidate',
   );
   if (value.schemaVersion !== 1 || typeof value.enabled !== 'boolean')
-    throw new Error('MANCODE_PRIVACY_POLICY_INVALID');
+    throw new Error('STARCODE_PRIVACY_POLICY_INVALID');
   if (value.rulesetVersion !== RULESET_VERSION)
-    throw new Error('MANCODE_PRIVACY_RULESET_UNSUPPORTED');
+    throw new Error('STARCODE_PRIVACY_RULESET_UNSUPPORTED');
   if (
     !Array.isArray(value.enabledRuleIds) ||
     value.enabledRuleIds.some(
@@ -73,9 +73,9 @@ export function parsePrivacyPolicyCandidate(
     ) ||
     new Set(value.enabledRuleIds).size !== value.enabledRuleIds.length
   )
-    throw new Error('MANCODE_PRIVACY_RULE_UNSUPPORTED');
+    throw new Error('STARCODE_PRIVACY_RULE_UNSUPPORTED');
   if (value.enabled && value.enabledRuleIds.length === 0)
-    throw new Error('MANCODE_PRIVACY_EMPTY_RULESET');
+    throw new Error('STARCODE_PRIVACY_EMPTY_RULESET');
   return {
     schemaVersion: 1,
     enabled: value.enabled,
@@ -116,7 +116,7 @@ export function parsePrivacyPolicy(value: unknown): PrivacyPolicyV1 {
     value.targets[0] !== 'shared_write' ||
     value.targets[1] !== 'context_output'
   )
-    throw new Error('MANCODE_PRIVACY_POLICY_INVALID');
+    throw new Error('STARCODE_PRIVACY_POLICY_INVALID');
   assertRecord(value.exclusions, 'privacy exclusions reference');
   assertKnownKeys(
     value.exclusions,
@@ -152,7 +152,7 @@ export function parsePrivacyExclusions(value: unknown): PrivacyExclusionsV1 {
     'privacy exclusions',
   );
   if (value.schemaVersion !== 1 || !Array.isArray(value.entries))
-    throw new Error('MANCODE_PRIVACY_EXCLUSIONS_INVALID');
+    throw new Error('STARCODE_PRIVACY_EXCLUSIONS_INVALID');
   assertUlid(value.workspaceId, 'privacy exclusions workspaceId');
   assertUlid(value.lastOperationId, 'privacy exclusions operationId');
   const entries: PrivacyExclusionV1[] = value.entries.map((entry) => {
@@ -174,7 +174,7 @@ export function parsePrivacyExclusions(value: unknown): PrivacyExclusionsV1 {
       typeof entry.relativePath !== 'string' ||
       !pattern.test(entry.relativePath)
     )
-      throw new Error('MANCODE_PRIVACY_EXCLUSION_PATH_INVALID');
+      throw new Error('STARCODE_PRIVACY_EXCLUSION_PATH_INVALID');
     return {
       kind: entry.kind as PrivacyExclusionV1['kind'],
       relativePath: entry.relativePath,
@@ -184,7 +184,7 @@ export function parsePrivacyExclusions(value: unknown): PrivacyExclusionsV1 {
   if (
     new Set(entries.map((entry) => entry.relativePath)).size !== entries.length
   )
-    throw new Error('MANCODE_PRIVACY_EXCLUSIONS_DUPLICATE');
+    throw new Error('STARCODE_PRIVACY_EXCLUSIONS_DUPLICATE');
   return {
     schemaVersion: 1,
     revision: revision(value.revision),
@@ -236,7 +236,7 @@ export function assertPrivacyPolicyTransition(
       (previous.workspaceId !== next.workspaceId ||
         previous.lastOperationId === next.lastOperationId))
   )
-    throw new Error('MANCODE_PRIVACY_POLICY_REVISION_CONFLICT');
+    throw new Error('STARCODE_PRIVACY_POLICY_REVISION_CONFLICT');
 }
 
 export function assertPrivacyExclusionsTransition(
@@ -247,7 +247,7 @@ export function assertPrivacyExclusionsTransition(
     next.revision !== (previous?.revision ?? 0) + 1 ||
     (previous !== null && previous.workspaceId !== next.workspaceId)
   )
-    throw new Error('MANCODE_PRIVACY_POLICY_REVISION_CONFLICT');
+    throw new Error('STARCODE_PRIVACY_POLICY_REVISION_CONFLICT');
   // Exclusions remain effective after disabling rules; dropping one must never re-export historical content.
   if (
     previous?.entries.some(
@@ -259,7 +259,7 @@ export function assertPrivacyExclusionsTransition(
         ),
     )
   )
-    throw new Error('MANCODE_PRIVACY_EXCLUSION_REMOVAL_FORBIDDEN');
+    throw new Error('STARCODE_PRIVACY_EXCLUSION_REMOVAL_FORBIDDEN');
 }
 
 /** Read only the manifest-bound pair. Unreferenced files are never effective. */
@@ -287,7 +287,7 @@ export async function readPrivacyPolicySnapshot(
   ]);
   const policyDigest = digestCanonicalJson(policy);
   if (policy.workspaceId !== config.workspaceId)
-    throw new Error('MANCODE_PRIVACY_POLICY_WORKSPACE_MISMATCH');
+    throw new Error('STARCODE_PRIVACY_POLICY_WORKSPACE_MISMATCH');
   if (
     current.privacyPolicy.revision !== policy.revision ||
     current.privacyPolicy.digest !== policyDigest ||
@@ -295,7 +295,7 @@ export async function readPrivacyPolicySnapshot(
     policy.exclusions.revision !== exclusions.revision ||
     policy.exclusions.digest !== digestCanonicalJson(exclusions)
   )
-    throw new Error('MANCODE_PRIVACY_POLICY_DIGEST_MISMATCH');
+    throw new Error('STARCODE_PRIVACY_POLICY_DIGEST_MISMATCH');
   return { policy, exclusions, digest: policyDigest };
 }
 
@@ -305,10 +305,10 @@ async function assertNoPendingPrivacyPolicyOperation(
   const relative = 'local/runtime/operations';
   let entries: string[];
   try {
-    const directory = path.join(root, '.mancode', relative);
+    const directory = path.join(root, '.starcode', relative);
     const stat = await lstat(directory);
     if (!stat.isDirectory() || stat.isSymbolicLink())
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     entries = await readdir(directory);
   } catch (error) {
     if (
@@ -330,7 +330,7 @@ async function assertNoPendingPrivacyPolicyOperation(
       journal.state !== 'committed' &&
       journal.state !== 'aborted'
     )
-      throw new Error('MANCODE_PRIVACY_POLICY_REPAIR_REQUIRED');
+      throw new Error('STARCODE_PRIVACY_POLICY_REPAIR_REQUIRED');
   }
 }
 
@@ -363,7 +363,7 @@ export async function readPrivacyPolicyStatus(root: string) {
       rulesetVersion: null,
       excludedEntities: null,
       scope: 'project' as const,
-      error: 'MANCODE_PRIVACY_POLICY_UNAVAILABLE',
+      error: 'STARCODE_PRIVACY_POLICY_UNAVAILABLE',
     };
   }
 }
@@ -372,31 +372,31 @@ export async function readPrivacyAuthorityFile(
   root: string,
   relative: string,
 ): Promise<string> {
-  let current = path.join(path.resolve(root), '.mancode');
+  let current = path.join(path.resolve(root), '.starcode');
   for (const part of relative.split('/')) {
     const parent = await lstat(current);
     if (!parent.isDirectory() || parent.isSymbolicLink())
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     current = path.join(current, part);
   }
   const stat = await lstat(current);
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 8 * 1024 * 1024)
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   return readFile(current, 'utf8');
 }
 
 function revision(value: unknown): number {
   if (!Number.isSafeInteger(value) || (value as number) < 1)
-    throw new Error('MANCODE_PRIVACY_POLICY_INVALID');
+    throw new Error('STARCODE_PRIVACY_POLICY_INVALID');
   return value as number;
 }
 function digest(value: unknown): string {
   if (typeof value !== 'string' || !/^sha256:[a-f0-9]{64}$/.test(value))
-    throw new Error('MANCODE_PRIVACY_POLICY_INVALID');
+    throw new Error('STARCODE_PRIVACY_POLICY_INVALID');
   return value;
 }
 function timestamp(value: unknown): string {
   if (typeof value !== 'string' || !Number.isFinite(Date.parse(value)))
-    throw new Error('MANCODE_PRIVACY_POLICY_INVALID');
+    throw new Error('STARCODE_PRIVACY_POLICY_INVALID');
   return value;
 }

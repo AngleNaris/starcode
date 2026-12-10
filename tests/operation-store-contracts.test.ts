@@ -149,7 +149,7 @@ function preparedJournal(
 
 async function temporaryRoot(): Promise<string> {
   const root = await mkdtemp(
-    path.join(os.tmpdir(), 'mancode-operation-store-'),
+    path.join(os.tmpdir(), 'starcode-operation-store-'),
   );
   roots.push(root);
   return root;

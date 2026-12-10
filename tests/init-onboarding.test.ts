@@ -18,12 +18,6 @@ import {
   vi,
 } from 'vitest';
 import {
-  EXIT_INIT_FAILED,
-  EXIT_NOT_A_PROJECT_DIR,
-  EXIT_OK,
-  init,
-} from '../src/commands/init.js';
-import {
   EXIT_CORRUPT_STATE as EXIT_REFRESH_CORRUPT_STATE,
   EXIT_REFRESH_FAILED,
   refreshProject,
@@ -35,6 +29,12 @@ import {
   detectPlatformHints,
   parsePlatformSelection,
 } from '../src/system/init-onboarding.js';
+import {
+  EXIT_INIT_FAILED,
+  EXIT_NOT_A_PROJECT_DIR,
+  EXIT_OK,
+  init,
+} from './helpers/legacy-init.js';
 
 const PLATFORM_HINT_ENV_VARS = [
   'CLAUDECODE',
@@ -56,7 +56,14 @@ describe('init onboarding', () => {
 
   afterEach(async () => {
     await Promise.all(
-      dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
+      dirs.splice(0).map((dir) =>
+        rm(dir, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        }),
+      ),
     );
   });
 
@@ -128,7 +135,12 @@ describe('init onboarding', () => {
 
   it('reads the Windows UI culture without a shell pipeline', () => {
     const locale = detectNativeSystemLocale('win32', (command, args) => {
-      expect(command).toBe('powershell.exe');
+      expect(command).toBe(
+        path.join(
+          process.env.SystemRoot ?? 'C:\\Windows',
+          'System32/WindowsPowerShell/v1.0/powershell.exe',
+        ),
+      );
       expect(args).toContain(
         '[System.Globalization.CultureInfo]::CurrentUICulture.Name',
       );
@@ -139,7 +151,7 @@ describe('init onboarding', () => {
   });
 
   it('keeps English init output consistently English', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-locale-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-locale-'));
     dirs.push(dir);
     await mkdir(path.join(dir, '.git'));
 
@@ -171,7 +183,7 @@ describe('init onboarding', () => {
   });
 
   it('treats ambient CLAUDECODE and CLAUDE_CODE as intentional claude-code hints', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-hints-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-hints-'));
     dirs.push(dir);
 
     expect(await detectPlatformHints(dir, { CLAUDECODE: '1' })).toContain(
@@ -184,7 +196,7 @@ describe('init onboarding', () => {
   });
 
   it('detects DeepSeek Harness only from its managed shell or project directory', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-dsh-hints-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-dsh-hints-'));
     dirs.push(dir);
 
     expect(await detectPlatformHints(dir, { DSH_SHELL: '1' })).toContain('dsh');
@@ -196,7 +208,7 @@ describe('init onboarding', () => {
   });
 
   it('initializes a safe empty directory after an explicit confirmation', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-generic-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-generic-'));
     dirs.push(dir);
     const prompt: InitPrompter = {
       confirmGenericProject: async () => true,
@@ -207,10 +219,10 @@ describe('init onboarding', () => {
       EXIT_OK,
     );
     const state = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'state.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'state.json'), 'utf-8'),
     );
     const config = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     );
     expect(state.projectMode).toBe('generic');
     expect(state.platform).toBe('codex');
@@ -218,7 +230,7 @@ describe('init onboarding', () => {
   });
 
   it('initializes an existing source project without Git or a manifest', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-source-project-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-source-project-'));
     dirs.push(dir);
     await Promise.all([
       writeFile(path.join(dir, 'index.html'), '<canvas id="game"></canvas>\n'),
@@ -228,20 +240,20 @@ describe('init onboarding', () => {
 
     expect(await init(dir, { platform: 'codex' })).toBe(EXIT_OK);
     const state = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'state.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'state.json'), 'utf-8'),
     );
     expect(state.projectMode).toBe('detected');
   });
 
   it('force reinstalls an initialized generic project without project markers', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-generic-force-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-generic-force-'));
     dirs.push(dir);
     expect(await init(dir, { empty: true, platform: 'codex' })).toBe(EXIT_OK);
     await writeFile(path.join(dir, 'notes.txt'), 'user content\n');
 
     expect(await init(dir, { force: true })).toBe(EXIT_OK);
     const state = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'state.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'state.json'), 'utf-8'),
     );
     expect(state.projectMode).toBe('generic');
     await expect(readFile(path.join(dir, 'notes.txt'), 'utf-8')).resolves.toBe(
@@ -250,10 +262,10 @@ describe('init onboarding', () => {
   });
 
   it('refuses force reinstallation in home even when state.json exists', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-fake-home-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-fake-home-'));
     dirs.push(dir);
-    await mkdir(path.join(dir, '.mancode'));
-    await writeFile(path.join(dir, '.mancode', 'state.json'), '{}\n');
+    await mkdir(path.join(dir, '.starcode'));
+    await writeFile(path.join(dir, '.starcode', 'state.json'), '{}\n');
     await writeFile(path.join(dir, 'notes.txt'), 'user content\n');
     await writeFile(path.join(dir, 'game.js'), 'console.log("game");\n');
     const homedir = vi.spyOn(os, 'homedir').mockReturnValue(dir);
@@ -274,20 +286,20 @@ describe('init onboarding', () => {
   });
 
   it('uses the single detected platform as primary when all are selected', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-primary-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-primary-'));
     dirs.push(dir);
     await mkdir(path.join(dir, '.git'));
     await mkdir(path.join(dir, '.cursor'));
 
     expect(await init(dir, { platform: 'all' })).toBe(EXIT_OK);
     const state = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'state.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'state.json'), 'utf-8'),
     );
     expect(state.platform).toBe('cursor');
   });
 
   it('ignores malformed files owned by an unselected platform', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-isolation-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-isolation-'));
     dirs.push(dir);
     await mkdir(path.join(dir, '.git'));
     await mkdir(path.join(dir, '.claude', 'settings.json'), {
@@ -301,7 +313,7 @@ describe('init onboarding', () => {
   });
 
   it('does not initialize an empty directory in non-interactive mode without --empty', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-generic-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-generic-'));
     dirs.push(dir);
     expect(await init(dir, { interactive: false, platform: 'codex' })).toBe(
       EXIT_NOT_A_PROJECT_DIR,
@@ -309,14 +321,14 @@ describe('init onboarding', () => {
   });
 
   it('requires a platform for a non-interactive CLI when no agent is detected', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-cli-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-cli-'));
     dirs.push(dir);
     await mkdir(path.join(dir, '.git'));
     expect(await init(dir, { interactive: false })).toBe(EXIT_INIT_FAILED);
   });
 
   it('does not let --yes silently choose an adapter in a CLI', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-cli-yes-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-cli-yes-'));
     dirs.push(dir);
     await mkdir(path.join(dir, '.git'));
     expect(await init(dir, { interactive: false, yes: true })).toBe(
@@ -325,7 +337,7 @@ describe('init onboarding', () => {
   });
 
   it('refreshes a generic project after Git and a manifest are added', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-refresh-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-refresh-'));
     dirs.push(dir);
     expect(await init(dir, { empty: true, platform: 'codex' })).toBe(EXIT_OK);
     await mkdir(path.join(dir, '.git'));
@@ -335,26 +347,26 @@ describe('init onboarding', () => {
     );
     expect(await refreshProject(dir)).toBe(EXIT_OK);
     const state = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'state.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'state.json'), 'utf-8'),
     );
     expect(state.projectMode).toBe('detected');
   });
 
   it('refreshes a generic project after a source file is added', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-refresh-source-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-refresh-source-'));
     dirs.push(dir);
     expect(await init(dir, { empty: true, platform: 'codex' })).toBe(EXIT_OK);
     await writeFile(path.join(dir, 'game.js'), 'console.log("game");\n');
 
     expect(await refreshProject(dir)).toBe(EXIT_OK);
     const state = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'state.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'state.json'), 'utf-8'),
     );
     expect(state.projectMode).toBe('detected');
   });
 
   it('regenerates installed static adapters with refreshed project facts', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-refresh-static-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-refresh-static-'));
     dirs.push(dir);
     expect(await init(dir, { empty: true, platform: 'codex' })).toBe(EXIT_OK);
     const agentsPath = path.join(dir, 'AGENTS.md');
@@ -371,10 +383,10 @@ describe('init onboarding', () => {
   });
 
   it('refuses to overwrite a corrupt state during refresh', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-corrupt-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-corrupt-'));
     dirs.push(dir);
-    await mkdir(path.join(dir, '.mancode'));
-    const statePath = path.join(dir, '.mancode', 'state.json');
+    await mkdir(path.join(dir, '.starcode'));
+    const statePath = path.join(dir, '.starcode', 'state.json');
     await writeFile(statePath, '{broken');
 
     expect(await refreshProject(dir)).toBe(EXIT_REFRESH_CORRUPT_STATE);
@@ -382,12 +394,12 @@ describe('init onboarding', () => {
   });
 
   it('keeps state intact when another refresh target cannot be written', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-refresh-write-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-refresh-write-'));
     dirs.push(dir);
     expect(await init(dir, { empty: true, platform: 'codex' })).toBe(EXIT_OK);
-    const statePath = path.join(dir, '.mancode', 'state.json');
+    const statePath = path.join(dir, '.starcode', 'state.json');
     const stateBefore = await readFile(statePath, 'utf-8');
-    const profilePath = path.join(dir, '.mancode', 'project-profile.json');
+    const profilePath = path.join(dir, '.starcode', 'project-profile.json');
     await rm(profilePath);
     await mkdir(profilePath);
     await writeFile(path.join(dir, 'package.json'), '{"name":"app"}\n');
@@ -397,16 +409,16 @@ describe('init onboarding', () => {
   });
 
   it('preserves an explicit --no-team choice during refresh', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-no-team-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-no-team-'));
     dirs.push(dir);
     await mkdir(path.join(dir, '.git'));
     expect(await init(dir, { platform: 'codex', team: false })).toBe(EXIT_OK);
     const config = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     );
     expect(config.teamMode).toBe('off');
 
-    const statePath = path.join(dir, '.mancode', 'state.json');
+    const statePath = path.join(dir, '.starcode', 'state.json');
     const state = JSON.parse(await readFile(statePath, 'utf-8'));
     state.teamModeAutoDetected = true;
     await writeFile(statePath, `${JSON.stringify(state, null, 2)}\n`);
@@ -417,14 +429,14 @@ describe('init onboarding', () => {
   });
 
   it('rolls back earlier adapters when a later adapter fails', async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), 'mancode-rollback-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'starcode-rollback-'));
     dirs.push(dir);
     await mkdir(path.join(dir, '.git'));
     const customRule = path.join(
       dir,
       '.cursor',
       'rules',
-      'mancode-context.mdc',
+      'starcode-context.mdc',
     );
     await mkdir(path.dirname(customRule), { recursive: true });
     await writeFile(customRule, 'user rule\n');
@@ -436,12 +448,12 @@ describe('init onboarding', () => {
       readFile(path.join(dir, 'AGENTS.md'), 'utf-8'),
     ).rejects.toThrow();
     await expect(
-      readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     ).rejects.toThrow();
     await expect(
-      readFile(path.join(dir, '.mancode', 'state.json'), 'utf-8'),
+      readFile(path.join(dir, '.starcode', 'state.json'), 'utf-8'),
     ).rejects.toThrow();
-    await expect(readdir(path.join(dir, '.mancode'))).rejects.toThrow();
+    await expect(readdir(path.join(dir, '.starcode'))).rejects.toThrow();
     await expect(readdir(path.join(dir, '.agents'))).rejects.toThrow();
     await expect(readFile(customRule, 'utf-8')).resolves.toBe('user rule\n');
   });

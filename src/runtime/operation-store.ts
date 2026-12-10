@@ -47,7 +47,7 @@ export async function createPreparedOperationJournal(
       await listUnfinishedOperationJournals(store)
     ).some((candidate) => candidate.type === 'transport_migrate');
     if (migrationInProgress) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_FROZEN');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_FROZEN');
     }
   }
   const directory = operationDirectory(store);
@@ -68,7 +68,7 @@ export async function createPreparedOperationJournal(
     ) {
       return existing;
     }
-    throw new Error('MANCODE_OPERATION_JOURNAL_CONFLICT');
+    throw new Error('STARCODE_OPERATION_JOURNAL_CONFLICT');
   }
 }
 
@@ -112,7 +112,7 @@ export async function readOperationJournal(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_OPERATION_JOURNAL_CORRUPT');
+      throw new Error('STARCODE_OPERATION_JOURNAL_CORRUPT');
     }
     throw error;
   }
@@ -124,7 +124,8 @@ export async function updateOperationJournal(
   options: OperationTransitionOptions,
 ): Promise<OperationJournalV1> {
   const previous = await readOperationJournal(store, next.operationId);
-  if (previous === null) throw new Error('MANCODE_OPERATION_JOURNAL_NOT_FOUND');
+  if (previous === null)
+    throw new Error('STARCODE_OPERATION_JOURNAL_NOT_FOUND');
   if (
     previous.primaryStoreId !== store.storeId ||
     next.primaryStoreId !== store.storeId
@@ -155,7 +156,7 @@ export async function listUnfinishedOperationJournals(
     try {
       assertUlid(operationId, 'operation journal filename');
     } catch {
-      throw new Error('MANCODE_OPERATION_JOURNAL_CORRUPT');
+      throw new Error('STARCODE_OPERATION_JOURNAL_CORRUPT');
     }
     const journal = await readOperationJournal(store, operationId);
     if (

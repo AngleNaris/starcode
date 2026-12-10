@@ -105,7 +105,7 @@ export async function inspectUpgradeProject(
     const project = await new V3ContextStore(root).readProjectSnapshot();
     if (project.manifest.activationState !== 'v3_active')
       throw new Error(
-        `MANCODE_UPGRADE_PROJECT_NOT_ACTIVE: ${project.manifest.activationState}`,
+        `STARCODE_UPGRADE_PROJECT_NOT_ACTIVE: ${project.manifest.activationState}`,
       );
     const platforms = managedAdapterNames(project.manifest.managedAdapters);
     const states = await Promise.all(
@@ -144,10 +144,13 @@ export async function stageUpgradeProject(
     operationId: preview.operationId,
     platforms: preview.platforms,
     files: preview.filePlans.map((p) =>
-      path.relative(
-        root,
-        v3AdapterTargetPath(root, p.target as V3AdapterFileTarget),
-      ),
+      path
+        .relative(
+          root,
+          v3AdapterTargetPath(root, p.target as V3AdapterFileTarget),
+        )
+        .split(path.sep)
+        .join('/'),
     ),
     changed: preview.filePlans.length > 0 || preview.manifest.changed,
   };
@@ -241,7 +244,7 @@ export async function upgrade(
       (options.projectOnly && options.to) ||
       (options.check && options.yes)
     )
-      throw new Error('MANCODE_UPGRADE_ARGUMENT_INVALID');
+      throw new Error('STARCODE_UPGRADE_ARGUMENT_INVALID');
     let action: UpgradeAction = options.check
       ? 'check'
       : options.projectOnly
@@ -257,7 +260,7 @@ export async function upgrade(
     ) {
       if (!interactive)
         throw new Error(
-          'MANCODE_UPGRADE_INPUT_REQUIRED: use --check --json or --yes with an explicit scope.',
+          'STARCODE_UPGRADE_INPUT_REQUIRED: use --check --json or --yes with an explicit scope.',
         );
       console.log(`${zh ? '当前项目' : 'Project'}: ${root}\nCLI: ${VERSION}`);
       action = await ui.selectAction(options.initializedMenu ?? false);
@@ -318,7 +321,7 @@ export async function upgrade(
     }
     if (action !== 'cli' && !project.available)
       throw new Error(
-        `MANCODE_UPGRADE_PROJECT_UNAVAILABLE: ${project.reason}. Use --cli-only or the existing migration/recovery commands.`,
+        `STARCODE_UPGRADE_PROJECT_UNAVAILABLE: ${project.reason}. Use --cli-only or the existing migration/recovery commands.`,
       );
     const work = async (): Promise<number> => {
       const previous =
@@ -381,7 +384,7 @@ export async function upgrade(
           }
           if (!['npm-global', 'npm-local'].includes(installation.kind))
             throw new Error(
-              `MANCODE_UPGRADE_INSTALLATION_UNSUPPORTED: ${installation.reason} ${installation.guidance}`,
+              `STARCODE_UPGRADE_INSTALLATION_UNSUPPORTED: ${installation.reason} ${installation.guidance}`,
             );
           cliState = { ...installation, status: 'checking' };
           target = await dependencies.resolveTarget({
@@ -422,7 +425,7 @@ export async function upgrade(
               capability.protocol !== 1 ||
               capability.version !== target.version
             )
-              throw new Error('MANCODE_UPGRADE_TARGET_PROTOCOL_UNSUPPORTED');
+              throw new Error('STARCODE_UPGRADE_TARGET_PROTOCOL_UNSUPPORTED');
           }
         }
         if (action !== 'cli') {
@@ -435,7 +438,7 @@ export async function upgrade(
                 controller.signal,
               )
             ).preview;
-            if (!preview) throw new Error('MANCODE_UPGRADE_PREVIEW_INVALID');
+            if (!preview) throw new Error('STARCODE_UPGRADE_PREVIEW_INVALID');
           } else if (!project.ready) preview = await stageUpgradeProject(root);
         }
         if (!candidate && !preview?.changed) {
@@ -468,13 +471,13 @@ export async function upgrade(
         if (!options.yes && (!interactive || !(await ui.confirm(summary)))) {
           if (!interactive)
             throw new Error(
-              'MANCODE_UPGRADE_INPUT_REQUIRED: pass --yes to apply the preview.',
+              'STARCODE_UPGRADE_INPUT_REQUIRED: pass --yes to apply the preview.',
             );
           emit('cancelled');
           return 0;
         }
         if (controller.signal.aborted)
-          throw new Error('MANCODE_UPGRADE_CANCELLED');
+          throw new Error('STARCODE_UPGRADE_CANCELLED');
         let receipt: UpgradeContinuation | undefined;
         if (preview?.changed) {
           const session = await upgradeSession(
@@ -543,7 +546,7 @@ export async function upgrade(
           receiptSaved = false;
           if (!completed)
             throw new Error(
-              'MANCODE_UPGRADE_PREVIEW_STALE: run upgrade again to prepare a fresh preview.',
+              'STARCODE_UPGRADE_PREVIEW_STALE: run upgrade again to prepare a fresh preview.',
             );
           projectState = { ...projectState, ready: true, status: 'updated' };
         } else
@@ -566,11 +569,12 @@ export async function upgrade(
     const message = errorMessage(error);
     const explicitCode = (error as { code?: unknown })?.code;
     const code =
-      typeof explicitCode === 'string' && explicitCode.startsWith('MANCODE_')
+      typeof explicitCode === 'string' && explicitCode.startsWith('STARCODE_')
         ? explicitCode
-        : (message.match(/^MANCODE_[A-Z_]+/)?.[0] ?? 'MANCODE_UPGRADE_FAILED');
+        : (message.match(/^STARCODE_[A-Z_]+/)?.[0] ??
+          'STARCODE_UPGRADE_FAILED');
     const cancelled =
-      controller.signal.aborted || code === 'MANCODE_UPGRADE_CANCELLED';
+      controller.signal.aborted || code === 'STARCODE_UPGRADE_CANCELLED';
     emit(
       cancelled
         ? 'interrupted'
@@ -581,17 +585,17 @@ export async function upgrade(
         code,
         message,
         nextAction:
-          code === 'MANCODE_UPGRADE_PREVIEW_VERSION_CHANGED'
+          code === 'STARCODE_UPGRADE_PREVIEW_VERSION_CHANGED'
             ? zh
-              ? 'CLI 版本已变化。请重新运行 mancode upgrade，查看新预览并确认后再更新。'
-              : 'The CLI version changed. Run mancode upgrade again to review and confirm a fresh preview.'
-            : code === 'MANCODE_UPGRADE_INSTALL_RESULT_UNKNOWN'
+              ? 'CLI 版本已变化。请重新运行 starcode upgrade，查看新预览并确认后再更新。'
+              : 'The CLI version changed. Run starcode upgrade again to review and confirm a fresh preview.'
+            : code === 'STARCODE_UPGRADE_INSTALL_RESULT_UNKNOWN'
               ? zh
-                ? 'CLI 安装结果未验证。请用原包管理器修复该安装，再运行 mancode upgrade --project-only 更新项目入口。'
-                : 'CLI installation is unverified. Repair it with the original package manager, then run mancode upgrade --project-only for project entries.'
+                ? 'CLI 安装结果未验证。请用原包管理器修复该安装，再运行 starcode upgrade --project-only 更新项目入口。'
+                : 'CLI installation is unverified. Repair it with the original package manager, then run starcode upgrade --project-only for project entries.'
               : zh
-                ? '检查上述原因后再次运行 mancode upgrade；项目恢复使用原操作记录。'
-                : 'Resolve the cause and run mancode upgrade again; project recovery retains the original operation.',
+                ? '检查上述原因后再次运行 starcode upgrade；项目恢复使用原操作记录。'
+                : 'Resolve the cause and run starcode upgrade again; project recovery retains the original operation.',
       },
     );
     return cancelled
@@ -614,14 +618,14 @@ async function upgradeSession(
   options: UpgradeOptions,
   ui?: UpgradePrompter,
 ): Promise<{ id: string; client: string; created: boolean } | null> {
-  if (options.session || process.env.MANCODE_SESSION_ID) {
+  if (options.session || process.env.STARCODE_SESSION_ID) {
     const session = await resolveV3CommandSession(
       await readV3CommandProject(root),
       options,
     );
     const actor = await readLocalActor(root);
     if (!actor || session.actorId !== actor.actorId)
-      throw new Error('MANCODE_UPGRADE_SESSION_ACTOR_MISMATCH');
+      throw new Error('STARCODE_UPGRADE_SESSION_ACTOR_MISMATCH');
     return { id: session.sessionId, client: session.client, created: false };
   }
   let actor = await readLocalActor(root);
@@ -630,14 +634,14 @@ async function upgradeSession(
     if (!name) {
       if (ui) return null;
       throw new Error(
-        'MANCODE_UPGRADE_INPUT_REQUIRED: supply --name for the first local identity.',
+        'STARCODE_UPGRADE_INPUT_REQUIRED: supply --name for the first local identity.',
       );
     }
     actor = await createLocalActor(root, { displayName: name });
   }
   const { session } = await createBootstrapSession(root, {
     actorId: actor.actorId,
-    client: 'mancode-cli',
+    client: 'starcode-cli',
   });
   return { id: session.sessionId, client: session.client, created: true };
 }
@@ -649,12 +653,12 @@ async function resumeUpgradeProject(
   dependencies: UpgradeDependencies,
   signal: AbortSignal,
 ): Promise<boolean> {
-  if (signal.aborted) throw new Error('MANCODE_UPGRADE_CANCELLED');
+  if (signal.aborted) throw new Error('STARCODE_UPGRADE_CANCELLED');
   if (
     (options.session && options.session !== receipt.sessionId) ||
     (options.client && options.client !== receipt.client)
   )
-    throw new Error('MANCODE_UPGRADE_SESSION_MISMATCH');
+    throw new Error('STARCODE_UPGRADE_SESSION_MISMATCH');
   const session = await readSession(root, receipt.sessionId);
   const actor = await readLocalActor(root);
   const current = await inspectUpgradeProject(root);
@@ -662,7 +666,7 @@ async function resumeUpgradeProject(
     !current.available ||
     JSON.stringify(current.platforms) !== JSON.stringify(receipt.platforms)
   )
-    throw new Error('MANCODE_UPGRADE_PLATFORM_SELECTION_CHANGED');
+    throw new Error('STARCODE_UPGRADE_PLATFORM_SELECTION_CHANGED');
   if (
     receipt.createdSession &&
     session?.status === 'closed' &&
@@ -681,13 +685,13 @@ async function resumeUpgradeProject(
     session.client !== receipt.client ||
     session.actorId !== actor?.actorId
   )
-    throw new Error('MANCODE_UPGRADE_SESSION_MISMATCH');
+    throw new Error('STARCODE_UPGRADE_SESSION_MISMATCH');
   let journal: Awaited<ReturnType<typeof inspectOperationRecovery>> | null =
     null;
   try {
     journal = await inspectOperationRecovery(root, receipt.operationId);
   } catch (error) {
-    if (errorMessage(error) !== 'MANCODE_OPERATION_JOURNAL_NOT_FOUND')
+    if (errorMessage(error) !== 'STARCODE_OPERATION_JOURNAL_NOT_FOUND')
       throw error;
   }
   if (journal?.journal.state === 'aborted') {
@@ -696,7 +700,7 @@ async function resumeUpgradeProject(
       journal.journal.sessionId !== receipt.sessionId ||
       journal.journal.actorId !== session.actorId
     )
-      throw new Error('MANCODE_UPGRADE_OPERATION_MISMATCH');
+      throw new Error('STARCODE_UPGRADE_OPERATION_MISMATCH');
     // The original transaction proved it had no visible writes. Keep its audit
     // record and create a fresh preview through the ordinary confirmation path.
     await removeAdapterUpgradePreview(root, receipt.operationId);
@@ -716,7 +720,7 @@ async function resumeUpgradeProject(
         installation.entryPath !== receipt.installationEntry
       )
         throw new Error(
-          'MANCODE_UPGRADE_INSTALLATION_UNSUPPORTED: the recorded persistent CLI entry cannot be verified.',
+          'STARCODE_UPGRADE_INSTALLATION_UNSUPPORTED: the recorded persistent CLI entry cannot be verified.',
         );
       const capability = await dependencies.invokeCli(
         receipt.installationEntry,
@@ -736,13 +740,13 @@ async function resumeUpgradeProject(
       }
       if (receipt.phase === 'installing' && !options.projectOnly)
         throw new Error(
-          'MANCODE_UPGRADE_INSTALL_RESULT_UNKNOWN: verify the interrupted CLI installation before continuing project updates.',
+          'STARCODE_UPGRADE_INSTALL_RESULT_UNKNOWN: verify the interrupted CLI installation before continuing project updates.',
         );
       if (capability.version !== receipt.targetVersion) {
         if (receipt.phase === 'project' && !journal)
-          throw new Error('MANCODE_UPGRADE_PREVIEW_VERSION_CHANGED');
+          throw new Error('STARCODE_UPGRADE_PREVIEW_VERSION_CHANGED');
         throw new Error(
-          'MANCODE_UPGRADE_INSTALL_RESULT_UNKNOWN: verify or reinstall the selected CLI before resuming.',
+          'STARCODE_UPGRADE_INSTALL_RESULT_UNKNOWN: verify or reinstall the selected CLI before resuming.',
         );
       }
       await dependencies.invokeCli(
@@ -761,7 +765,7 @@ async function resumeUpgradeProject(
       );
     } else {
       if (VERSION !== receipt.targetVersion)
-        throw new Error('MANCODE_UPGRADE_PREVIEW_VERSION_CHANGED');
+        throw new Error('STARCODE_UPGRADE_PREVIEW_VERSION_CHANGED');
       await commitUpgradeProject(
         root,
         receipt.operationId,
@@ -774,8 +778,8 @@ async function resumeUpgradeProject(
     if (
       !journal &&
       [
-        'MANCODE_ADAPTER_UPGRADE_PREVIEW_STALE',
-        'MANCODE_UPGRADE_PREVIEW_VERSION_CHANGED',
+        'STARCODE_ADAPTER_UPGRADE_PREVIEW_STALE',
+        'STARCODE_UPGRADE_PREVIEW_VERSION_CHANGED',
       ].includes(errorMessage(error))
     ) {
       await removeAdapterUpgradePreview(root, receipt.operationId);
@@ -796,7 +800,7 @@ export async function commitUpgradeProject(
   client: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  if (signal?.aborted) throw new Error('MANCODE_UPGRADE_CANCELLED');
+  if (signal?.aborted) throw new Error('STARCODE_UPGRADE_CANCELLED');
   assertUlid(operationId, 'upgrade operationId');
   const session = await resolveV3CommandSession(
     await readV3CommandProject(root),
@@ -805,15 +809,15 @@ export async function commitUpgradeProject(
   const pending = await listUnfinishedOperationRecoveries(root);
   const own = pending.find((item) => item.journal.operationId === operationId);
   if (pending.some((item) => item.journal.operationId !== operationId))
-    throw new Error('MANCODE_ADAPTER_UPGRADE_OPERATION_PENDING');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_OPERATION_PENDING');
   if (own) {
     if (
       own.journal.type !== 'adapter_upgrade' ||
       own.journal.sessionId !== sessionId ||
       own.journal.actorId !== session.actorId
     )
-      throw new Error('MANCODE_UPGRADE_OPERATION_MISMATCH');
-    if (signal?.aborted) throw new Error('MANCODE_UPGRADE_CANCELLED');
+      throw new Error('STARCODE_UPGRADE_OPERATION_MISMATCH');
+    if (signal?.aborted) throw new Error('STARCODE_UPGRADE_CANCELLED');
     await executeOperationRecovery({
       projectRoot: root,
       operationId,
@@ -824,7 +828,7 @@ export async function commitUpgradeProject(
   } else {
     const state = await inspectUpgradeProject(root);
     if (!state.available) throw new Error(state.reason);
-    if (signal?.aborted) throw new Error('MANCODE_UPGRADE_CANCELLED');
+    if (signal?.aborted) throw new Error('STARCODE_UPGRADE_CANCELLED');
     if (!state.ready)
       await upgradeV3Adapters({
         projectRoot: root,
@@ -836,7 +840,7 @@ export async function commitUpgradeProject(
   }
   const state = await inspectUpgradeProject(root);
   if (!state.available || !state.ready)
-    throw new Error('MANCODE_UPGRADE_PROJECT_VERIFY_FAILED');
+    throw new Error('STARCODE_UPGRADE_PROJECT_VERIFY_FAILED');
 }
 
 export async function upgradeInternal(
@@ -855,12 +859,12 @@ export async function upgradeInternal(
       [options.protocol, options.stage, options.commit].filter(Boolean)
         .length !== 1
     )
-      throw new Error('MANCODE_UPGRADE_ARGUMENT_INVALID');
+      throw new Error('STARCODE_UPGRADE_ARGUMENT_INVALID');
     const result: InternalResult = { protocol: 1, version: VERSION };
     if (options.stage) result.preview = await stageUpgradeProject(root);
     if (options.commit) {
       if (!options.operationId || !options.session || !options.client)
-        throw new Error('MANCODE_UPGRADE_INPUT_REQUIRED');
+        throw new Error('STARCODE_UPGRADE_INPUT_REQUIRED');
       await commitUpgradeProject(
         root,
         options.operationId,
@@ -918,7 +922,7 @@ async function invokeUpgradeCli(
   }
   const value = JSON.parse(result.stdout) as InternalResult;
   if (value.protocol !== 1 || typeof value.version !== 'string')
-    throw new Error('MANCODE_UPGRADE_PROTOCOL_INVALID');
+    throw new Error('STARCODE_UPGRADE_PROTOCOL_INVALID');
   return value;
 }
 function errorMessage(error: unknown): string {

@@ -11,6 +11,7 @@ import {
 import path from 'node:path';
 import { type Ulid, assertUlid } from '../context/ids.js';
 import { assertKnownKeys, assertRecord } from '../context/validation.js';
+import { replaceFileAtomically } from './atomic-file.js';
 import { type EntityHomeStore, lockDirectory } from './entity-home-store.js';
 
 export interface LocalLockOwnerV1 {
@@ -62,10 +63,12 @@ export async function acquireLocalLock(
   store: EntityHomeStore,
   input: AcquireLocalLockInput,
 ): Promise<LocalLockHandle> {
-  const owner = createLockOwner(store, input);
+  const leaseMs = parseLeaseMs(input.leaseMs);
+  const owner = createLockOwner(store, input, leaseMs);
   const target = lockPath(store, owner.entityLockKey);
   await mkdir(lockDirectory(store), { recursive: true });
   const temporary = temporaryOwnerPath(target);
+  let directory: string | undefined;
   try {
     await writeOwnerFile(temporary, owner);
     let acquired = false;
@@ -73,7 +76,21 @@ export async function acquireLocalLock(
       try {
         // The exclusive link publishes complete ownership in one operation.
         // A crash before it leaves only an unclaimed temporary file.
-        await link(temporary, target);
+        if (directory === undefined) {
+          try {
+            await link(temporary, target);
+          } catch (error) {
+            const code = (error as NodeJS.ErrnoException)?.code;
+            if (code !== 'ENOTSUP' && code !== 'ENOSYS' && code !== 'EXDEV')
+              throw error;
+            const staged = `${temporary}.dir`;
+            await mkdir(staged);
+            directory = staged;
+            await rename(temporary, path.join(staged, 'owner.json'));
+          }
+        }
+        if (directory !== undefined)
+          await publishOwnerDirectory(directory, target);
         acquired = true;
         break;
       } catch (error) {
@@ -81,12 +98,17 @@ export async function acquireLocalLock(
         if (
           !(await reclaimExpiredDeadLock(store, owner.entityLockKey, owner))
         ) {
-          throw new Error('MANCODE_LOCK_HELD');
+          throw new Error('STARCODE_LOCK_HELD');
         }
       }
     }
-    if (!acquired) throw new Error('MANCODE_LOCK_HELD');
+    if (!acquired) throw new Error('STARCODE_LOCK_HELD');
   } finally {
+    if (directory !== undefined) {
+      await rm(directory, { recursive: true, force: true }).catch(
+        () => undefined,
+      );
+    }
     // Cleanup cannot undo or misreport an already published lock.
     await rm(temporary, { force: true }).catch(() => undefined);
   }
@@ -99,23 +121,34 @@ export async function acquireLocalLock(
       return currentOwner;
     },
     async renew(now: Date = new Date()): Promise<void> {
-      if (released) throw new Error('MANCODE_LOCK_OWNERSHIP_LOST');
-      const next = renewLockOwner(currentOwner, now);
+      if (released) throw new Error('STARCODE_LOCK_OWNERSHIP_LOST');
+      const next = renewLockOwner(currentOwner, now, leaseMs);
       const current = await readLocalLock(store, currentOwner.entityLockKey);
       if (!sameLockOwner(current, currentOwner)) {
-        throw new Error('MANCODE_LOCK_OWNERSHIP_LOST');
+        throw new Error('STARCODE_LOCK_OWNERSHIP_LOST');
       }
-      await atomicWriteLockOwner(target, next);
+      await atomicWriteLockOwner(
+        directory === undefined ? target : path.join(target, 'owner.json'),
+        next,
+      );
       currentOwner = next;
     },
     async release(): Promise<void> {
       if (released) return;
       const current = await readLocalLock(store, currentOwner.entityLockKey);
       if (!sameLockOwner(current, currentOwner)) {
-        throw new Error('MANCODE_LOCK_OWNERSHIP_LOST');
+        throw new Error('STARCODE_LOCK_OWNERSHIP_LOST');
       }
-      await rm(target, { recursive: true, force: false });
-      released = true;
+      if (directory !== undefined) {
+        // Keep the canonical directory nonempty until the lock disappears.
+        const retired = temporaryOwnerPath(target);
+        await rename(target, retired);
+        released = true;
+        await rm(retired, { recursive: true });
+      } else {
+        await rm(target, { recursive: true, force: false });
+        released = true;
+      }
     },
   };
 }
@@ -205,12 +238,23 @@ export async function readLocalLock(
   entityLockKey: string,
 ): Promise<LocalLockOwnerV1 | null> {
   assertEntityLockKey(entityLockKey);
+  return readLockAtPath(
+    lockPath(store, entityLockKey),
+    store.storeId,
+    entityLockKey,
+  );
+}
+
+async function readLockAtPath(
+  target: string,
+  expectedStoreId: string,
+  expectedEntityLockKey: string,
+): Promise<LocalLockOwnerV1 | null> {
   try {
-    const target = lockPath(store, entityLockKey);
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const entry = await lstat(target);
       if (!entry.isFile() && !entry.isDirectory()) {
-        throw new Error('MANCODE_LOCK_CORRUPT');
+        throw new Error('STARCODE_LOCK_CORRUPT');
       }
       let raw: string;
       try {
@@ -227,17 +271,17 @@ export async function readLocalLock(
       }
       const owner = parseLocalLockOwner(JSON.parse(raw));
       if (
-        owner.storeId !== store.storeId ||
-        owner.entityLockKey !== entityLockKey
+        owner.storeId !== expectedStoreId ||
+        owner.entityLockKey !== expectedEntityLockKey
       ) {
-        throw new Error('MANCODE_LOCK_CORRUPT');
+        throw new Error('STARCODE_LOCK_CORRUPT');
       }
       return owner;
     }
-    throw new Error('MANCODE_LOCK_HELD');
+    throw new Error('STARCODE_LOCK_HELD');
   } catch (error) {
     if (isNotFound(error)) return null;
-    if (error instanceof SyntaxError) throw new Error('MANCODE_LOCK_CORRUPT');
+    if (error instanceof SyntaxError) throw new Error('STARCODE_LOCK_CORRUPT');
     throw error;
   }
 }
@@ -311,6 +355,7 @@ export function normalizeEntityLockKeys(entityLockKeys: string[]): string[] {
 function createLockOwner(
   store: EntityHomeStore,
   input: AcquireLocalLockInput,
+  leaseMs: number,
 ): LocalLockOwnerV1 {
   assertUlid(input.operationId, 'local lock operationId');
   assertEntityLockKey(input.entityLockKey);
@@ -319,7 +364,6 @@ function createLockOwner(
     throw new Error('local lock processId must be a positive integer');
   }
   const now = input.now ?? new Date();
-  const leaseMs = parseLeaseMs(input.leaseMs);
   return {
     schemaVersion: 1,
     operationId: input.operationId,
@@ -331,46 +375,293 @@ function createLockOwner(
   };
 }
 
-function renewLockOwner(owner: LocalLockOwnerV1, now: Date): LocalLockOwnerV1 {
+function renewLockOwner(
+  owner: LocalLockOwnerV1,
+  now: Date,
+  leaseMs: number,
+): LocalLockOwnerV1 {
   if (owner.leaseExpiresAt === null) {
-    throw new Error('MANCODE_LOCK_LEASE_UNAVAILABLE');
+    throw new Error('STARCODE_LOCK_LEASE_UNAVAILABLE');
   }
   return {
     ...owner,
-    leaseExpiresAt: new Date(now.getTime() + lockLeaseMs(owner)).toISOString(),
+    leaseExpiresAt: new Date(now.getTime() + leaseMs).toISOString(),
   };
+}
+
+function isExpiredDeadLock(
+  existing: LocalLockOwnerV1 | null,
+  contenderAcquiredAtMs: number,
+): existing is LocalLockOwnerV1 {
+  return (
+    existing !== null &&
+    existing.leaseExpiresAt !== null &&
+    Date.parse(existing.leaseExpiresAt) < contenderAcquiredAtMs &&
+    !processIsAlive(existing.processId)
+  );
 }
 
 /**
  * Reclaim complete file locks and legacy directory locks after owner death.
- * We reclaim only an expired lease whose process is demonstrably gone. An
- * expired but live process remains protected: stealing it could create two
- * writers during a long operation.
+ * We reclaim only an expired lease whose process is demonstrably gone, and
+ * serialize reclaimers per lock key so a paused reclaimer can never move away
+ * a new live lock published by another winner.
  */
 async function reclaimExpiredDeadLock(
   store: EntityHomeStore,
   entityLockKey: string,
   contender: LocalLockOwnerV1,
 ): Promise<boolean> {
+  const contenderNowMs = Date.parse(contender.acquiredAt);
   const existing = await readLocalLock(store, entityLockKey);
-  if (
-    existing === null ||
-    existing.leaseExpiresAt === null ||
-    Date.parse(existing.leaseExpiresAt) >= Date.parse(contender.acquiredAt) ||
-    processIsAlive(existing.processId)
-  ) {
+  if (!isExpiredDeadLock(existing, contenderNowMs)) {
     return false;
   }
-  const directory = lockPath(store, entityLockKey);
-  const staleDirectory = `${directory}.stale.${process.pid}.${Date.now()}`;
+  const target = lockPath(store, entityLockKey);
+  const guard = await acquireReclaimGuard(store, target, contender);
+  if (guard === null) {
+    return false;
+  }
   try {
-    await rename(directory, staleDirectory);
+    // Re-read after acquiring the per-key reclaim guard so a delayed contender
+    // cannot rename a fresh lock published by an earlier winner.
+    const current = await readLocalLock(store, entityLockKey);
+    if (current === null) {
+      return !(await pathExists(target));
+    }
+    if (
+      !sameLockOwner(current, existing) &&
+      !isExpiredDeadLock(current, contenderNowMs)
+    ) {
+      return false;
+    }
+    const staleDirectory = `${target}.stale.${process.pid}.${randomUUID()}`;
+    try {
+      await rename(target, staleDirectory);
+    } catch (error) {
+      if (isNotFound(error) || isAlreadyExists(error)) return true;
+      throw error;
+    }
+    await rm(staleDirectory, { recursive: true, force: true });
+    return true;
+  } finally {
+    await guard.release();
+  }
+}
+
+async function acquireReclaimGuard(
+  store: EntityHomeStore,
+  target: string,
+  contender: LocalLockOwnerV1,
+): Promise<{ release(): Promise<void> } | null> {
+  const reclaimTarget = `${target}.reclaim`;
+  const reclaimKey = `reclaim:${contender.entityLockKey}`;
+  const contenderNowMs = Date.parse(contender.acquiredAt);
+  const guardOwner: LocalLockOwnerV1 = {
+    schemaVersion: 1,
+    operationId: contender.operationId,
+    processId: contender.processId,
+    storeId: store.storeId,
+    entityLockKey: reclaimKey,
+    acquiredAt: contender.acquiredAt,
+    leaseExpiresAt: new Date(
+      contenderNowMs + DEFAULT_LOCK_LEASE_MS,
+    ).toISOString(),
+  };
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const published = await tryPublishExclusiveOwner(reclaimTarget, guardOwner);
+    if (published !== null) {
+      let released = false;
+      return {
+        async release(): Promise<void> {
+          if (released) return;
+          released = true;
+          await releasePublishedOwner(
+            reclaimTarget,
+            guardOwner,
+            published.mode,
+          );
+        },
+      };
+    }
+    const existingGuard = await readLockAtPath(
+      reclaimTarget,
+      store.storeId,
+      reclaimKey,
+    );
+    if (existingGuard === null) {
+      if (!(await pathExists(reclaimTarget))) continue;
+      return null;
+    }
+    if (!isExpiredDeadLock(existingGuard, contenderNowMs)) {
+      return null;
+    }
+    if (
+      !(await recoverExpiredReclaimGuard(
+        store,
+        reclaimTarget,
+        reclaimKey,
+        existingGuard,
+        contender,
+      ))
+    ) {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function recoverExpiredReclaimGuard(
+  store: EntityHomeStore,
+  reclaimTarget: string,
+  reclaimKey: string,
+  deadGuard: LocalLockOwnerV1,
+  contender: LocalLockOwnerV1,
+): Promise<boolean> {
+  const fingerprint = createHash('sha256')
+    .update(
+      `${deadGuard.operationId}:${deadGuard.processId}:${deadGuard.acquiredAt}:${deadGuard.leaseExpiresAt ?? ''}`,
+      'utf8',
+    )
+    .digest('hex')
+    .slice(0, 16);
+  const recoverTarget = `${reclaimTarget}.recover.${fingerprint}`;
+  const recoverKey = `recover:${contender.entityLockKey}`;
+  const contenderNowMs = Date.parse(contender.acquiredAt);
+  const recoverOwner: LocalLockOwnerV1 = {
+    schemaVersion: 1,
+    operationId: contender.operationId,
+    processId: contender.processId,
+    storeId: store.storeId,
+    entityLockKey: recoverKey,
+    acquiredAt: contender.acquiredAt,
+    leaseExpiresAt: new Date(
+      contenderNowMs + DEFAULT_LOCK_LEASE_MS,
+    ).toISOString(),
+  };
+  const published = await tryPublishExclusiveOwner(recoverTarget, recoverOwner);
+  if (published === null) {
+    const existingRecover = await readLockAtPath(
+      recoverTarget,
+      store.storeId,
+      recoverKey,
+    );
+    if (existingRecover === null) {
+      if (!(await pathExists(recoverTarget))) return false;
+      throw new Error(
+        `STARCODE_LOCK_RECOVERY_REQUIRED: unreadable secondary recovery guard "${path.basename(recoverTarget)}" for "${contender.entityLockKey}"; confirm no active writer is running and inspect or clear stale lock artifacts manually before retrying.`,
+      );
+    }
+    if (!isExpiredDeadLock(existingRecover, contenderNowMs)) {
+      return false;
+    }
+    // Fail-closed: never run an unsynchronized rename on a reusable secondary
+    // recovery path. Preserve on-disk evidence and require explicit manual
+    // recovery rather than opening a multi-layer concurrent lock-steal window.
+    throw new Error(
+      `STARCODE_LOCK_RECOVERY_REQUIRED: expired dead secondary recovery guard "${path.basename(recoverTarget)}" for "${contender.entityLockKey}"; confirm no active writer is running and inspect or clear stale lock artifacts manually before retrying.`,
+    );
+  }
+  try {
+    const currentGuard = await readLockAtPath(
+      reclaimTarget,
+      store.storeId,
+      reclaimKey,
+    );
+    if (currentGuard === null) {
+      return !(await pathExists(reclaimTarget));
+    }
+    if (!sameLockOwner(currentGuard, deadGuard)) {
+      return false;
+    }
+    const staleGuard = `${reclaimTarget}.stale.${process.pid}.${randomUUID()}`;
+    try {
+      await rename(reclaimTarget, staleGuard);
+    } catch (error) {
+      if (isNotFound(error) || isAlreadyExists(error)) return true;
+      throw error;
+    }
+    await rm(staleGuard, { recursive: true, force: true });
+    return true;
+  } finally {
+    await releasePublishedOwner(
+      recoverTarget,
+      recoverOwner,
+      published.mode,
+    ).catch(() => undefined);
+  }
+}
+
+async function tryPublishExclusiveOwner(
+  target: string,
+  owner: LocalLockOwnerV1,
+): Promise<{ mode: 'file' | 'directory' } | null> {
+  const temporary = temporaryOwnerPath(target);
+  let directory: string | undefined;
+  try {
+    await writeOwnerFile(temporary, owner);
+    try {
+      await link(temporary, target);
+      return { mode: 'file' };
+    } catch (error) {
+      if (isAlreadyExists(error)) return null;
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (code !== 'ENOTSUP' && code !== 'ENOSYS' && code !== 'EXDEV') {
+        throw error;
+      }
+      const staged = `${temporary}.dir`;
+      await mkdir(staged);
+      directory = staged;
+      await rename(temporary, path.join(staged, 'owner.json'));
+      try {
+        await publishOwnerDirectory(staged, target);
+        return { mode: 'directory' };
+      } catch (publishError) {
+        if (isAlreadyExists(publishError)) return null;
+        throw publishError;
+      }
+    }
+  } finally {
+    if (directory !== undefined) {
+      await rm(directory, { recursive: true, force: true }).catch(
+        () => undefined,
+      );
+    }
+    await rm(temporary, { force: true }).catch(() => undefined);
+  }
+}
+
+async function releasePublishedOwner(
+  target: string,
+  expectedOwner: LocalLockOwnerV1,
+  mode: 'file' | 'directory',
+): Promise<void> {
+  const current = await readLockAtPath(
+    target,
+    expectedOwner.storeId,
+    expectedOwner.entityLockKey,
+  );
+  if (!sameLockOwner(current, expectedOwner)) {
+    throw new Error('STARCODE_LOCK_OWNERSHIP_LOST');
+  }
+  if (mode === 'directory') {
+    const retired = temporaryOwnerPath(target);
+    await rename(target, retired);
+    await rm(retired, { recursive: true });
+  } else {
+    await rm(target, { recursive: true, force: false });
+  }
+}
+
+async function pathExists(target: string): Promise<boolean> {
+  try {
+    await lstat(target);
+    return true;
   } catch (error) {
-    if (isNotFound(error) || isAlreadyExists(error)) return true;
+    if (isNotFound(error)) return false;
     throw error;
   }
-  await rm(staleDirectory, { recursive: true, force: true });
-  return true;
 }
 
 function processIsAlive(processId: number): boolean {
@@ -395,9 +686,37 @@ async function atomicWriteLockOwner(
   const temporary = temporaryOwnerPath(target);
   try {
     await writeOwnerFile(temporary, owner);
-    await rename(temporary, target);
+    await replaceFileAtomically(temporary, target);
   } finally {
     await rm(temporary, { force: true }).catch(() => undefined);
+  }
+}
+
+async function publishOwnerDirectory(
+  staged: string,
+  target: string,
+): Promise<void> {
+  // POSIX rename can replace an empty directory. Respect existing legacy locks.
+  const occupied = () =>
+    lstat(target).then(
+      () => true,
+      (error) => {
+        if (isNotFound(error)) return false;
+        throw error;
+      },
+    );
+  const conflict = () =>
+    Object.assign(new Error('lock exists'), { code: 'EEXIST' });
+  if (await occupied()) throw conflict();
+  try {
+    await rename(staged, target);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException)?.code;
+    if (code === 'ENOTEMPTY' || code === 'ENOTDIR' || code === 'EISDIR')
+      throw conflict();
+    if ((code === 'EPERM' || code === 'EACCES') && (await occupied()))
+      throw conflict();
+    throw error;
   }
 }
 
@@ -425,15 +744,6 @@ function parseLeaseMs(value: number | undefined): number {
     throw new Error('local lock leaseMs is invalid');
   }
   return value;
-}
-
-function lockLeaseMs(owner: LocalLockOwnerV1): number {
-  if (owner.leaseExpiresAt === null) return DEFAULT_LOCK_LEASE_MS;
-  const duration =
-    Date.parse(owner.leaseExpiresAt) - Date.parse(owner.acquiredAt);
-  return duration >= MINIMUM_LOCK_LEASE_MS && duration <= MAXIMUM_LOCK_LEASE_MS
-    ? duration
-    : DEFAULT_LOCK_LEASE_MS;
 }
 
 function lockPath(store: EntityHomeStore, entityLockKey: string): string {

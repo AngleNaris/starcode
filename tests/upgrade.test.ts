@@ -9,13 +9,13 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { init } from '../src/commands/init.js';
 import {
   type UpgradeDependencies,
   commitUpgradeProject,
   stageUpgradeProject,
   upgrade,
 } from '../src/commands/upgrade.js';
+import { sealModeContent } from '../src/installers/mode-integrity.js';
 import { inspectV3Adapter } from '../src/installers/v3-adapter.js';
 import { withOperationCrashInjectionForTesting } from '../src/runtime/operation-crash-injection.js';
 import { createBootstrapSession, readSession } from '../src/runtime/session.js';
@@ -26,13 +26,14 @@ import {
 import { UpgradePackageError } from '../src/system/upgrade-package.js';
 import { createLocalActor, readLocalActor } from '../src/team/actor.js';
 import { VERSION } from '../src/version.js';
+import { init } from './helpers/legacy-init.js';
 
 let root: string;
 beforeEach(async () => {
   root = await realpath(await mkdtemp(path.join(tmpdir(), 'upgrade-project-')));
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  vi.stubEnv('MANCODE_SESSION_ID', undefined);
+  vi.stubEnv('STARCODE_SESSION_ID', undefined);
   expect(
     await init(root, {
       fromCli: true,
@@ -45,11 +46,19 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  await rm(root, { recursive: true, force: true });
+  await rm(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 });
 async function stale() {
-  const file = path.join(root, '.agents/skills/man/SKILL.md');
-  await writeFile(file, `${await readFile(file, 'utf8')}\nold managed skill`);
+  const file = path.join(root, '.agents/skills/star/SKILL.md');
+  await writeFile(
+    file,
+    sealModeContent(`${await readFile(file, 'utf8')}\nold managed skill`),
+  );
 }
 
 // Exercises command orchestration with real project/session/adapter services.
@@ -124,7 +133,7 @@ describe('one command project update', () => {
     const actor = await createLocalActor(root, { displayName: 'Owner' });
     const { session } = await createBootstrapSession(root, {
       actorId: actor.actorId,
-      client: 'mancode-cli',
+      client: 'starcode-cli',
     });
     await writeUpgradeContinuation(root, {
       schemaVersion: 1,
@@ -177,7 +186,7 @@ describe('one command project update', () => {
       const actor = await createLocalActor(root, { displayName: 'Owner' });
       const { session } = await createBootstrapSession(root, {
         actorId: actor.actorId,
-        client: 'mancode-cli',
+        client: 'starcode-cli',
       });
       const receipt = {
         schemaVersion: 1 as const,
@@ -195,7 +204,7 @@ describe('one command project update', () => {
       await writeUpgradeContinuation(root, receipt);
       const journalFile = path.join(
         root,
-        '.mancode/local/runtime/operations',
+        '.starcode/local/runtime/operations',
         `${preview.operationId}.json`,
       );
       let journalBefore: string | undefined;
@@ -230,8 +239,8 @@ describe('one command project update', () => {
         JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0])).code,
       ).toBe(
         discardPreview
-          ? 'MANCODE_UPGRADE_PREVIEW_VERSION_CHANGED'
-          : 'MANCODE_UPGRADE_INSTALL_RESULT_UNKNOWN',
+          ? 'STARCODE_UPGRADE_PREVIEW_VERSION_CHANGED'
+          : 'STARCODE_UPGRADE_INSTALL_RESULT_UNKNOWN',
       );
       expect(fixture.invokeCli).toHaveBeenCalledOnce();
       expect(fixture.invokeCli.mock.calls[0]?.[2]).toEqual(['--protocol']);
@@ -310,7 +319,7 @@ describe('one command project update', () => {
     fixture.resolveTarget.mockImplementation(async () => {
       process.emit('SIGINT');
       throw new UpgradePackageError(
-        'MANCODE_UPGRADE_NPM_FAILED',
+        'STARCODE_UPGRADE_NPM_FAILED',
         'cancelled registry query',
       );
     });
@@ -320,9 +329,9 @@ describe('one command project update', () => {
     ).toBe('interrupted');
   });
   it.each([
-    ['MANCODE_UPGRADE_INVALID_TARGET', 2],
-    ['MANCODE_UPGRADE_NODE_ENGINE_UNSUPPORTED', 3],
-    ['MANCODE_UPGRADE_DOWNGRADE_BLOCKED', 3],
+    ['STARCODE_UPGRADE_INVALID_TARGET', 2],
+    ['STARCODE_UPGRADE_NODE_ENGINE_UNSUPPORTED', 3],
+    ['STARCODE_UPGRADE_DOWNGRADE_BLOCKED', 3],
   ])('returns the public exit code for %s', async (code, expected) => {
     const fixture = packageFixture();
     fixture.resolveTarget.mockRejectedValue(
@@ -402,7 +411,7 @@ describe('one command project update', () => {
         displayName: async () => 'Owner',
         confirm: async () => {
           await writeFile(
-            path.join(root, '.mancode/local/upgrade'),
+            path.join(root, '.starcode/local/upgrade'),
             'concurrent obstacle',
           );
           return true;
@@ -410,12 +419,12 @@ describe('one command project update', () => {
       },
     });
     expect(code).toBe(4);
-    const files = await readdir(path.join(root, '.mancode/local/sessions'));
+    const files = await readdir(path.join(root, '.starcode/local/sessions'));
     expect(files).toHaveLength(1);
     expect(
       JSON.parse(
         await readFile(
-          path.join(root, '.mancode/local/sessions', files[0] ?? ''),
+          path.join(root, '.starcode/local/sessions', files[0] ?? ''),
           'utf8',
         ),
       ).status,
@@ -463,7 +472,7 @@ describe('one command project update', () => {
       const receipt = await readUpgradeContinuation(root);
       expect(receipt).not.toBeNull();
       const sessionsBefore = await readdir(
-        path.join(root, '.mancode/local/sessions'),
+        path.join(root, '.starcode/local/sessions'),
       );
       const resumed = await upgrade(root, {
         projectOnly: true,
@@ -475,7 +484,7 @@ describe('one command project update', () => {
       );
       expect((await inspectV3Adapter(root, 'codex')).ready).toBe(true);
       const sessionsAfter = await readdir(
-        path.join(root, '.mancode/local/sessions'),
+        path.join(root, '.starcode/local/sessions'),
       );
       expect(sessionsAfter).toHaveLength(
         sessionsBefore.length + (crashAfter === 'prepared' ? 1 : 0),
@@ -520,13 +529,13 @@ describe('one command project update', () => {
       'My own instructions.',
     );
     expect(
-      await readFile(path.join(root, '.mancode/schema.json'), 'utf8'),
+      await readFile(path.join(root, '.starcode/schema.json'), 'utf8'),
     ).not.toContain('claude-code');
     expect(await readUpgradeContinuation(root)).toBeNull();
-    const sessions = await readdir(path.join(root, '.mancode/local/sessions'));
+    const sessions = await readdir(path.join(root, '.starcode/local/sessions'));
     const session = JSON.parse(
       await readFile(
-        path.join(root, '.mancode/local/sessions', sessions[0] ?? ''),
+        path.join(root, '.starcode/local/sessions', sessions[0] ?? ''),
         'utf8',
       ),
     );
@@ -554,7 +563,7 @@ describe('one command project update', () => {
     expect(network).not.toHaveBeenCalled();
     expect(await readLocalActor(root)).toBeNull();
     await expect(
-      readdir(path.join(root, '.mancode/staging/adapters/upgrade')),
+      readdir(path.join(root, '.starcode/staging/adapters/upgrade')),
     ).rejects.toMatchObject({ code: 'ENOENT' });
   });
   it('requires a real first identity and leaves entries unchanged if missing', async () => {
@@ -599,10 +608,12 @@ describe('one command project update', () => {
       }),
     ).toBe(0);
     expect(confirm).toHaveBeenCalledOnce();
-    expect(confirm.mock.calls[0]?.[0]).toContain('.agents/skills/man/SKILL.md');
+    expect(confirm.mock.calls[0]?.[0]).toContain(
+      '.agents/skills/star/SKILL.md',
+    );
     expect(await readLocalActor(root)).toBeNull();
     expect(
-      await readFile(path.join(root, '.agents/skills/man/SKILL.md'), 'utf8'),
+      await readFile(path.join(root, '.agents/skills/star/SKILL.md'), 'utf8'),
     ).toContain('old managed skill');
   });
   it('rejects a preview changed before confirmation', async () => {
@@ -611,10 +622,10 @@ describe('one command project update', () => {
     const actor = await createLocalActor(root, { displayName: 'Owner' });
     const { session } = await createBootstrapSession(root, {
       actorId: actor.actorId,
-      client: 'mancode-cli',
+      client: 'starcode-cli',
     });
     await writeFile(
-      path.join(root, '.agents/skills/man/SKILL.md'),
+      path.join(root, '.agents/skills/star/SKILL.md'),
       'new user change',
     );
     await expect(
@@ -626,7 +637,7 @@ describe('one command project update', () => {
       ),
     ).rejects.toThrow();
     expect(
-      await readFile(path.join(root, '.agents/skills/man/SKILL.md'), 'utf8'),
+      await readFile(path.join(root, '.agents/skills/star/SKILL.md'), 'utf8'),
     ).toBe('new user change');
   });
 });

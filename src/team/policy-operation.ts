@@ -83,7 +83,7 @@ export async function updateTeamPolicy(
   assertUlid(eventId, 'team policy eventId');
   assertPositiveRevision(input.expectedPolicyRevision, 'team policy revision');
   if (!isTeamRecommendationPolicy(input.policy)) {
-    throw new Error('MANCODE_TEAM_POLICY_INVALID');
+    throw new Error('STARCODE_TEAM_POLICY_INVALID');
   }
   const now = input.now ?? new Date();
   const root = path.resolve(input.projectRoot);
@@ -98,7 +98,7 @@ export async function updateTeamPolicy(
     const project = await new V3ContextStore(root).readProjectSnapshot();
     const session = await requireJoinedActiveSession(root, input.sessionId);
     if (project.policy.revision !== input.expectedPolicyRevision) {
-      throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+      throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
     }
     const next = parseTeamPolicy({
       ...project.policy,
@@ -178,7 +178,7 @@ async function applyTeamTransportSet(
     'team transport config revision',
   );
   if (input.mode !== 'local' && input.mode !== 'git-ref') {
-    throw new Error('MANCODE_TRANSPORT_MODE_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MODE_INVALID');
   }
   const remote = transportRemote(input.mode, input.remote);
   const now = input.now ?? new Date();
@@ -195,13 +195,13 @@ async function applyTeamTransportSet(
     const project = await new V3ContextStore(root).readProjectSnapshot();
     const session = await requireJoinedActiveSession(root, input.sessionId);
     if (project.config.revision !== input.expectedConfigRevision) {
-      throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+      throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
     }
     if (project.config.transport.mode === input.mode) {
-      throw new Error('MANCODE_TRANSPORT_MODE_UNCHANGED');
+      throw new Error('STARCODE_TRANSPORT_MODE_UNCHANGED');
     }
     if (project.config.transport.mode === 'git-ref') {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_REQUIRED');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_REQUIRED');
     }
     await assertTransportAuthorityEmpty(root, store);
     const config = parseProjectConfig({
@@ -296,10 +296,10 @@ async function requireJoinedActiveSession(
 ): Promise<{ sessionId: Ulid; actorId: Ulid }> {
   const session = await readSession(projectRoot, sessionId);
   if (session === null || session.status !== 'active') {
-    throw new Error('MANCODE_SESSION_NOT_FOUND');
+    throw new Error('STARCODE_SESSION_NOT_FOUND');
   }
   const profile = await readSharedActorProfile(projectRoot, session.actorId);
-  if (profile === null) throw new Error('MANCODE_JOIN_REQUIRED');
+  if (profile === null) throw new Error('STARCODE_JOIN_REQUIRED');
   return { sessionId: session.sessionId, actorId: session.actorId };
 }
 
@@ -346,7 +346,7 @@ async function assertTransportAuthorityEmpty(
       directoryHasEntries(taskHeadDirectory(store)),
       directoryHasEntries(path.join(store.root, 'transport-migrations')),
       directoryHasEntries(
-        path.join(projectRoot, '.mancode', 'shared', 'team', 'transport'),
+        path.join(projectRoot, '.starcode', 'shared', 'team', 'transport'),
       ),
       pathExists(gitRefCachePath(projectRoot)),
     ]);
@@ -358,7 +358,7 @@ async function assertTransportAuthorityEmpty(
     transportViews ||
     cache
   ) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_REQUIRED');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_REQUIRED');
   }
 }
 
@@ -368,13 +368,13 @@ function transportRemote(
 ): string | null {
   if (mode === 'local') {
     if (requested !== undefined) {
-      throw new Error('MANCODE_TRANSPORT_SET_REMOTE_INVALID');
+      throw new Error('STARCODE_TRANSPORT_SET_REMOTE_INVALID');
     }
     return null;
   }
   const remote = requested ?? 'origin';
   if (!remote.trim() || remote.includes('\0')) {
-    throw new Error('MANCODE_TRANSPORT_REMOTE_REQUIRED');
+    throw new Error('STARCODE_TRANSPORT_REMOTE_REQUIRED');
   }
   return remote;
 }
@@ -387,16 +387,16 @@ function isTeamRecommendationPolicy(
 
 function assertPositiveRevision(value: number, label: string): void {
   if (!Number.isSafeInteger(value) || value < 1) {
-    throw new Error(`MANCODE_EXPECTED_REVISION_CONFLICT:${label}`);
+    throw new Error(`STARCODE_EXPECTED_REVISION_CONFLICT:${label}`);
   }
 }
 
 function teamPolicyPath(projectRoot: string): string {
-  return path.join(projectRoot, '.mancode', 'shared', 'team', 'policy.json');
+  return path.join(projectRoot, '.starcode', 'shared', 'team', 'policy.json');
 }
 
 function projectConfigPath(projectRoot: string): string {
-  return path.join(projectRoot, '.mancode', 'shared', 'config.json');
+  return path.join(projectRoot, '.starcode', 'shared', 'config.json');
 }
 
 async function writeJsonAtomic(target: string, value: unknown): Promise<void> {
@@ -422,7 +422,7 @@ async function writeJsonAtomic(target: string, value: unknown): Promise<void> {
 async function assertPlainDirectory(target: string): Promise<void> {
   const entry = await lstat(target);
   if (!entry.isDirectory() || entry.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
 }
 
@@ -430,7 +430,7 @@ async function assertPlainFileOrMissing(target: string): Promise<void> {
   try {
     const entry = await lstat(target);
     if (!entry.isFile() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   } catch (error) {
     if (isNotFound(error)) return;
@@ -442,7 +442,7 @@ async function directoryHasEntries(target: string): Promise<boolean> {
   try {
     const entry = await lstat(target);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     return (await readdir(target)).length > 0;
   } catch (error) {

@@ -1,0 +1,143 @@
+name: Shadow Skill Release (Starcode)
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+
+permissions:
+  contents: write
+
+jobs:
+  pack-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Verify package.json version matches tag
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $ver = $tag.TrimStart('v')
+          $pkg = Get-Content -LiteralPath "package.json" -Raw | ConvertFrom-Json
+          if ($pkg.version -ne $ver) {
+            throw "package.json version ($($pkg.version)) != tag version ($ver)"
+          }
+
+      - name: Install dependencies, build, pack portable skill & verify empty-PATH self-test
+        shell: pwsh
+        run: |
+          npm ci
+          npm run build
+          npm run pack:skill -- --replace
+          npm run test:portable
+
+      - name: Emit standard shadow-release.json & SHA256SUMS.txt
+        id: emit
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $ver = $tag.TrimStart('v')
+          $outDir = Join-Path $env:RUNNER_TEMP "shadow-starcode-release"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          $releaseRoot = Resolve-Path "output/skill"
+          $summaryPath = Join-Path $releaseRoot "build-summary.json"
+          $summary = Get-Content -LiteralPath $summaryPath -Raw | ConvertFrom-Json
+          $zipSrc = [IO.Path]::GetFullPath(($summary.zipPath ?? $summary.archive), $releaseRoot)
+          $payloadDir = [IO.Path]::GetFullPath(($summary.payloadDir ?? $summary.skillRoot), $releaseRoot)
+          $pkgManifest = Get-Content -LiteralPath (Join-Path $payloadDir "package-manifest.json") -Raw | ConvertFrom-Json
+          if ($summary.buildDirty -eq $true) {
+            throw "Refusing to release dirty Starcode build (buildDirty=true)"
+          }
+          if ($pkgManifest.packageVersion -ne $ver) {
+            throw "package-manifest.json version ($($pkgManifest.packageVersion)) != tag ($ver)"
+          }
+
+          $zipName = Split-Path -Leaf $zipSrc
+          $zipDest = Join-Path $outDir $zipName
+          Copy-Item -LiteralPath $zipSrc -Destination $zipDest -Force
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipDest).Hash.ToLowerInvariant()
+          if ($summary.sha256 -and $sha -ne $summary.sha256.ToLowerInvariant()) {
+            throw "Starcode ZIP SHA-256 mismatch: $sha != $($summary.sha256)"
+          }
+          $size = (Get-Item -LiteralPath $zipDest).Length
+          $unpacked = [int64]0
+          foreach ($f in $pkgManifest.files) { $unpacked += [int64]$f.size }
+
+          $manifest = [ordered]@{
+            schemaVersion = 1
+            kind = 'skill'
+            id = 'starcode'
+            version = $ver
+            tag = $tag
+            arch = 'x64'
+            platform = 'windows'
+            buildCommit = ($summary.buildCommit ?? (git rev-parse HEAD).Trim())
+            buildDirty = $false
+            builtAt = ($pkgManifest.builtAt ?? (Get-Date).ToUniversalTime().ToString('o'))
+            preEncrypted = $false
+            packages = @(
+              [ordered]@{
+                packageId = 'skill'
+                label = 'STC 技能包'
+                packageVersion = $ver
+                required = $true
+                unpackedSize = $unpacked
+                archiveFilename = $zipName
+                archiveSha256 = $sha
+                parts = @([ordered]@{ filename = $zipName; size = $size; sha256 = $sha })
+                portableRuntime = [ordered]@{
+                  hasBundledRuntime = $true
+                  entrypoints = @('runtime/node.exe', 'bin/starcode.exe')
+                }
+              }
+            )
+          }
+          $manifestPath = Join-Path $outDir "shadow-release.json"
+          $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+          $mSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $manifestPath).Hash.ToLowerInvariant()
+          @("$sha *$zipName", "$mSha *shadow-release.json") | Set-Content -LiteralPath (Join-Path $outDir "SHA256SUMS.txt") -Encoding utf8
+
+          "out_dir=$outDir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "is_prerelease=$(if ($ver -match '-') { 'true' } else { 'false' })" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Publish immutable GitHub Release on AngleNaris/starcode
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUT_DIR: ${{ steps.emit.outputs.out_dir }}
+          IS_PRE: ${{ steps.emit.outputs.is_prerelease }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $files = Get-ChildItem -LiteralPath $env:OUT_DIR -File | Select-Object -ExpandProperty FullName
+          $preArg = if ($env:IS_PRE -eq 'true') { @('--prerelease') } else { @() }
+          gh release create $tag @files --title "Starcode $tag" --generate-notes @preArg
+
+      - name: Signal central ShadowManager catalog ingest (optional fast-path)
+        if: env.SHADOW_DISPATCH_TOKEN != ''
+        shell: pwsh
+        env:
+          SHADOW_DISPATCH_TOKEN: ${{ secrets.SHADOW_DISPATCH_TOKEN }}
+          IS_PRE: ${{ steps.emit.outputs.is_prerelease }}
+        run: |
+          $channel = if ($env:IS_PRE -eq 'true') { 'beta' } else { 'stable' }
+          $body = @{
+            event_type = 'shadow-release-published'
+            client_payload = @{
+              repo = $env:GITHUB_REPOSITORY
+              tag = $env:GITHUB_REF_NAME
+              channel = $channel
+            }
+          } | ConvertTo-Json -Compress
+          Invoke-RestMethod `
+            -Method Post `
+            -Uri "https://api.github.com/repos/AngleNaris/ShadowManager/dispatches" `
+            -Headers @{ Authorization = "Bearer $($env:SHADOW_DISPATCH_TOKEN)"; Accept = "application/vnd.github+json" } `
+            -Body $body

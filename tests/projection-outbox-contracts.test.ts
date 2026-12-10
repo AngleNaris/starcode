@@ -29,7 +29,14 @@ const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -90,7 +97,7 @@ describe('durable projection outbox contract', () => {
         },
         NOW,
       ),
-    ).rejects.toThrow('MANCODE_PROJECTION_INTENT_CONFLICT');
+    ).rejects.toThrow('STARCODE_PROJECTION_INTENT_CONFLICT');
   });
 
   it('still detects a missing durable audit event after its intent completed', async () => {
@@ -128,7 +135,7 @@ function actorJoinedEvent(): TeamEventV1 {
 }
 
 async function temporaryRoot(): Promise<string> {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'mancode-projection-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'starcode-projection-'));
   roots.push(root);
   return root;
 }

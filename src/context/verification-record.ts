@@ -19,14 +19,17 @@ import {
   type TaskAggregateManifestV1,
   buildTaskAggregateManifest,
 } from './aggregate.js';
+import { digestCanonicalJson } from './canonical.js';
+import { type DeliveryProof, parseDeliveryProof } from './delivery-proof.js';
 import type { ExecutionAction } from './execution-ledger.js';
 import { buildExecutionVerification } from './execution-mutation.js';
 import type { Ulid } from './ids.js';
 import {
-  assertManVerificationSubjects,
-  captureManSubject,
-  isManDelivery,
-} from './man-delivery-runtime.js';
+  assertStarVerificationSubjects,
+  captureStarSubject,
+  inspectStarDelivery,
+  isStarDelivery,
+} from './star-delivery-runtime.js';
 import {
   assertTaskCodeHeadUnchanged,
   nextTaskHeadFence,
@@ -77,6 +80,17 @@ export function recordV3Verification(
   return recordVerificationMutation(input);
 }
 
+/** Independent reviewer submits through their own live session; not an actor label supplied by the executor. */
+export function recordV3DeliveryProof(
+  input: Omit<RecordV3VerificationInput, 'verification'> & { proof: unknown },
+): Promise<RecordedV3Verification> {
+  return recordVerificationMutation(
+    { ...input, verification: null },
+    undefined,
+    parseDeliveryProof(input.proof),
+  );
+}
+
 export function recordV3Execution(
   input: Omit<RecordV3VerificationInput, 'verification'> & {
     action: ExecutionAction;
@@ -91,14 +105,15 @@ export function recordV3Execution(
 async function recordVerificationMutation(
   input: RecordV3VerificationInput,
   executionAction?: ExecutionAction,
+  proof?: DeliveryProof,
 ): Promise<RecordedV3Verification> {
   const taskRef = parseTaskRefValue(input.taskRef);
   let submitted =
-    executionAction === undefined
+    executionAction === undefined && proof === undefined
       ? parseVerificationLedger(input.verification)
       : null;
   if (submitted !== null && !sameTaskRef(submitted.taskRef, taskRef)) {
-    throw new Error('MANCODE_VERIFICATION_TASK_REF_MISMATCH');
+    throw new Error('STARCODE_VERIFICATION_TASK_REF_MISMATCH');
   }
   const context = await openV3TaskOperation({
     projectRoot: input.projectRoot,
@@ -112,22 +127,49 @@ async function recordVerificationMutation(
   });
   let journal: OperationJournalV1 | null = null;
   try {
-    assertSoloHandoffSession(context.task.metadata, context.session);
+    if (!proof)
+      assertSoloHandoffSession(context.task.metadata, context.session);
     if (
       executionAction === undefined &&
+      proof === undefined &&
       context.task.verification.schemaVersion === 2
     )
-      throw new Error('MANCODE_EXECUTION_MANAGED_EVIDENCE_REQUIRED');
-    const subject = isManDelivery(context.task.metadata)
-      ? await captureManSubject(input.projectRoot, context.task)
+      throw new Error('STARCODE_EXECUTION_MANAGED_EVIDENCE_REQUIRED');
+    const subject = isStarDelivery(context.task.metadata)
+      ? await captureStarSubject(input.projectRoot, context.task)
       : null;
+    if (proof) {
+      if (
+        !subject ||
+        proof.reviewerActorId !== context.session.actorId ||
+        proof.reviewerSessionId !== context.session.sessionId
+      )
+        throw new Error('STARCODE_INDEPENDENT_REVIEW_SESSION_REQUIRED');
+      submitted = { ...context.task.verification, deliveryProof: proof };
+      const inspection = await inspectStarDelivery(input.projectRoot, {
+        ...context.task,
+        verification: submitted,
+      });
+      const blocker = inspection.finalization.blockers.find(
+        (item) => item.code === 'delivery_proof_incomplete',
+      );
+      if (blocker) throw new Error(blocker.status);
+    }
     if (executionAction !== undefined) {
       if (subject === null)
-        throw new Error('MANCODE_EXECUTION_DELIVERY_REQUIRED');
+        throw new Error('STARCODE_EXECUTION_DELIVERY_REQUIRED');
       submitted = buildExecutionVerification(context, executionAction, subject);
     }
-    if (submitted === null) throw new Error('MANCODE_EXECUTION_INPUT_REQUIRED');
-    assertManVerificationSubjects(
+    if (submitted === null)
+      throw new Error('STARCODE_EXECUTION_INPUT_REQUIRED');
+    if (
+      !proof &&
+      submitted.deliveryProof &&
+      digestCanonicalJson(submitted.deliveryProof) !==
+        digestCanonicalJson(context.task.verification.deliveryProof ?? null)
+    )
+      throw new Error('STARCODE_INDEPENDENT_REVIEW_SESSION_REQUIRED');
+    assertStarVerificationSubjects(
       context.task,
       submitted,
       subject ?? { contentDigest: '', environment: '' },
@@ -277,15 +319,15 @@ function assertVerificationEligible(
 ): void {
   if (isActiveSoloHandoff(metadata) && hasPlan) return;
   if (metadata.status !== 'in_progress' && metadata.status !== 'blocked') {
-    throw new Error('MANCODE_VERIFICATION_WORKFLOW_NOT_ACTIVE');
+    throw new Error('STARCODE_VERIFICATION_WORKFLOW_NOT_ACTIVE');
   }
-  if (metadata.workflowMode === 'manba') return;
+  if (metadata.workflowMode === 'starba') return;
   if (
     metadata.governance.planDecision !== 'governed_execution' ||
     metadata.currentStep < 5 ||
     !hasPlan
   ) {
-    throw new Error('MANCODE_VERIFICATION_PLAN_GATE_REQUIRED');
+    throw new Error('STARCODE_VERIFICATION_PLAN_GATE_REQUIRED');
   }
 }
 
@@ -304,7 +346,7 @@ function createCurrentVerification(
     submitted.planVersion !== metadata.governance.planVersion ||
     submitted.remediationRound !== remediationRound
   ) {
-    throw new Error('MANCODE_VERIFICATION_CONTEXT_STALE');
+    throw new Error('STARCODE_VERIFICATION_CONTEXT_STALE');
   }
   const draft: VerificationLedger = {
     ...submitted,

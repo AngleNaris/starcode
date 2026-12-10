@@ -20,10 +20,15 @@ const roots: string[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
   for (const root of roots.splice(0))
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
 });
 async function fixture(git = false) {
-  const root = await mkdtemp(path.join(tmpdir(), 'mancode-progress-storage-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'starcode-progress-storage-'));
   roots.push(root);
   if (git) await promisify(execFile)('git', ['init'], { cwd: root });
   await initializeV3Project({ projectRoot: root });
@@ -40,7 +45,7 @@ describe('progress snapshot storage', () => {
     const first = await writeProjectProgressSnapshot(root, controller, null);
     expect(first.status).toBe('updated');
     const html = await readFile(path.join(root, '项目进度.html'), 'utf8');
-    expect(html).toContain('mancode-progress-data');
+    expect(html).toContain('starcode-progress-data');
     const second = await writeProjectProgressSnapshot(
       root,
       controller,
@@ -59,7 +64,7 @@ describe('progress snapshot storage', () => {
     expect(await readProjectProgressSnapshotVersion(root)).toBe(first.version);
     await expect(
       writeProjectProgressSnapshot(root, controller, null),
-    ).rejects.toThrow('MANCODE_PROGRESS_PUBLICATION_STALE');
+    ).rejects.toThrow('STARCODE_PROGRESS_PUBLICATION_STALE');
   });
   it('holds the Git index writer lock through final publication', async () => {
     const root = await fixture(true);
@@ -95,7 +100,7 @@ describe('progress snapshot storage', () => {
     vi.spyOn(atomicFile, 'replaceFileAtomically').mockImplementation(
       async (source, target) => {
         if (target === path.join(root, '项目进度.html')) {
-          expect(path.dirname(source)).toBe(path.join(root, '.mancode/local'));
+          expect(path.dirname(source)).toBe(path.join(root, '.starcode/local'));
           await promisify(execFile)(
             'git',
             ['check-ignore', '-q', '--', path.relative(root, source)],
@@ -110,16 +115,16 @@ describe('progress snapshot storage', () => {
     expect(checked).toBe(true);
     await expect(
       rebuildSharedProjectProgress(root, controller, null),
-    ).rejects.toThrow('MANCODE_PROGRESS_PUBLICATION_STALE');
+    ).rejects.toThrow('STARCODE_PROGRESS_PUBLICATION_STALE');
     expect(await readProjectProgressSnapshotVersion(root)).toBe(first.version);
   });
   it('preserves an existing custom page including legacy JSON contracts', async () => {
     const root = await fixture();
     const html =
-      '<h1>Owned by user</h1><script type="application/json" id="mancode-progress-data">{"schemaVersion":1,"tasks":[]}</script>';
+      '<h1>Owned by user</h1><script type="application/json" id="starcode-progress-data">{"schemaVersion":1,"tasks":[]}</script>';
     await writeFile(path.join(root, '项目进度.html'), html);
     await expect(bindProjectProgress(root)).rejects.toThrow(
-      'MANCODE_PROGRESS_MANUAL_SYNC_REQUIRED',
+      'STARCODE_PROGRESS_MANUAL_SYNC_REQUIRED',
     );
     expect(await readFile(path.join(root, '项目进度.html'), 'utf8')).toBe(html);
     expect(await readProjectProgressBinding(root)).toBeNull();
@@ -135,7 +140,7 @@ describe('progress snapshot storage', () => {
     });
     await expect(
       writeProjectProgressSnapshot(root, controller, first.version),
-    ).rejects.toThrow('MANCODE_PROGRESS_SHARED_REBUILD_REQUIRED');
+    ).rejects.toThrow('STARCODE_PROGRESS_SHARED_REBUILD_REQUIRED');
     await rebuildSharedProjectProgress(root, controller, first.version);
     expect((await readProjectProgressBinding(root))?.visibility).toBe(
       'shared-snapshot',

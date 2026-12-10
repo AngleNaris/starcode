@@ -75,12 +75,17 @@ beforeEach(async () => {
   writes.afterStat = null;
   writes.failCleanup = false;
   writes.linkError = null;
-  root = await mkdtemp(path.join(os.tmpdir(), 'mancode-lock-publication-'));
+  root = await mkdtemp(path.join(os.tmpdir(), 'starcode-lock-publication-'));
 });
 
 afterEach(async () => {
   writes.afterPartial = null;
-  await rm(root, { recursive: true, force: true });
+  await rm(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 });
 
 function store() {
@@ -128,7 +133,7 @@ describe('local lock owner publication', () => {
       finish.resolve();
       const result = await acquisition;
       expect('error' in result && result.error.message).toBe(
-        'MANCODE_LOCK_HELD',
+        'STARCODE_LOCK_HELD',
       );
       await expect(readLocalLock(home, entityLockKey)).resolves.toEqual(
         winner.owner,
@@ -174,14 +179,14 @@ describe('local lock owner publication', () => {
     const ownerPath = entityLockPath(home, entityLockKey);
     await writeFile(ownerPath, '{broken');
     await expect(readLocalLock(home, entityLockKey)).rejects.toThrow(
-      'MANCODE_LOCK_CORRUPT',
+      'STARCODE_LOCK_CORRUPT',
     );
     await expect(
       acquireLocalLock(home, {
         operationId: NEXT_OPERATION_ID,
         entityLockKey,
       }),
-    ).rejects.toThrow('MANCODE_LOCK_CORRUPT');
+    ).rejects.toThrow('STARCODE_LOCK_CORRUPT');
     expect(await readFile(ownerPath, 'utf8')).toBe('{broken');
     await writeFile(ownerPath, JSON.stringify(first.owner));
     await first.release();
@@ -208,7 +213,7 @@ describe('local lock owner publication', () => {
         entityLockKey,
         now,
       }),
-    ).rejects.toThrow('MANCODE_LOCK_HELD');
+    ).rejects.toThrow('STARCODE_LOCK_HELD');
     await writeFile(
       ownerPath,
       JSON.stringify({ ...first.owner, processId: 999_999 }),
@@ -228,7 +233,7 @@ describe('local lock owner publication', () => {
     await mkdir(target, { recursive: true });
     await expect(
       acquireLocalLock(home, { operationId: OPERATION_ID, entityLockKey }),
-    ).rejects.toThrow('MANCODE_LOCK_HELD');
+    ).rejects.toThrow('STARCODE_LOCK_HELD');
     expect((await lstat(target)).isDirectory()).toBe(true);
   });
 
@@ -244,14 +249,71 @@ describe('local lock owner publication', () => {
     );
     await expect(
       acquireLocalLock(home, { operationId: NEXT_OPERATION_ID, entityLockKey }),
-    ).rejects.toThrow('MANCODE_LOCK_HELD');
+    ).rejects.toThrow('STARCODE_LOCK_HELD');
     await first.release();
   });
 
-  it('fails closed when exclusive publication is unsupported', async () => {
+  it.each(['ENOTSUP', 'ENOSYS', 'EXDEV'])(
+    'publishes one complete owner after %s',
+    async (code) => {
+      writes.linkError = Object.assign(new Error(code), { code });
+      const home = store();
+      const results = await Promise.allSettled(
+        [OPERATION_ID, NEXT_OPERATION_ID].map((operationId) =>
+          acquireLocalLock(home, { operationId, entityLockKey }),
+        ),
+      );
+      const winners = results.filter((result) => result.status === 'fulfilled');
+      expect(winners).toHaveLength(1);
+      expect(
+        results.find((result) => result.status === 'rejected')?.reason.message,
+      ).toBe('STARCODE_LOCK_HELD');
+      const [winner] = winners;
+      if (!winner) throw new Error('expected one lock owner');
+      const lock = winner.value;
+      expect(
+        (await lstat(entityLockPath(home, entityLockKey))).isDirectory(),
+      ).toBe(true);
+      await expect(readLocalLock(home, entityLockKey)).resolves.toEqual(
+        lock.owner,
+      );
+      await lock.renew(new Date(Date.now() + 1000));
+      await expect(readLocalLock(home, entityLockKey)).resolves.toEqual(
+        lock.owner,
+      );
+      await lock.release();
+      await expect(readLocalLock(home, entityLockKey)).resolves.toBeNull();
+    },
+  );
+
+  it('recovers an expired directory owner while hard links remain unavailable', async () => {
+    writes.linkError = Object.assign(new Error('unsupported'), {
+      code: 'ENOTSUP',
+    });
+    const home = store();
+    const abandoned = await acquireLocalLock(home, {
+      operationId: OPERATION_ID,
+      entityLockKey,
+      processId: 999_999,
+    });
+    const next = await acquireLocalLock(home, {
+      operationId: NEXT_OPERATION_ID,
+      entityLockKey,
+      now: new Date(Date.parse(abandoned.owner.leaseExpiresAt ?? '') + 1),
+    });
+    await expect(abandoned.release()).rejects.toThrow(
+      'STARCODE_LOCK_OWNERSHIP_LOST',
+    );
+    await expect(readLocalLock(home, entityLockKey)).resolves.toEqual(
+      next.owner,
+    );
+    await next.release();
+  });
+
+  it('propagates hard link permission failures', async () => {
     const home = store();
     const failure = Object.assign(new Error('hard links unsupported'), {
-      code: 'ENOTSUP',
+      code: 'EPERM',
     });
     writes.linkError = failure;
     await expect(

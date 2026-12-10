@@ -143,7 +143,7 @@ describe('read-only loopback progress preview', () => {
           .status,
       ).toBe(403);
       expect(
-        (await http(`${preview.url}/.mancode/local/actor.json`)).status,
+        (await http(`${preview.url}/.starcode/local/actor.json`)).status,
       ).toBe(404);
       expect((await http(`${preview.url}/%2e%2e/secret`)).status).toBe(404);
       expect(

@@ -158,7 +158,7 @@ export class V3ContextStore {
     const location = await this.locateTask(taskRef);
     const expectedTaskRef = parseTaskRefValue(taskRef);
     if (!sameTaskRef(location.taskRef, expectedTaskRef)) {
-      throw new Error('MANCODE_CONTEXT_TASK_LOCATION_MISMATCH');
+      throw new Error('STARCODE_CONTEXT_TASK_LOCATION_MISMATCH');
     }
     const taskRoot = location.taskRoot;
     const [metadata, requirements, review, verification, plan] =
@@ -226,22 +226,22 @@ export class V3ContextStore {
     const [manifest, config, policy, projectFacts, confirmedDecisions] =
       await Promise.all([
         this.readRequiredJson(
-          this.mancodeRoot(),
+          this.starcodeRoot(),
           'schema.json',
           parseSchemaManifest,
         ),
         this.readRequiredJson(
-          this.mancodeRoot(),
+          this.starcodeRoot(),
           path.join('shared', 'config.json'),
           parseProjectConfig,
         ),
         this.readRequiredJson(
-          this.mancodeRoot(),
+          this.starcodeRoot(),
           path.join('shared', 'team', 'policy.json'),
           parseTeamPolicy,
         ),
         readOptionalJsonWithin(
-          this.mancodeRoot(),
+          this.starcodeRoot(),
           path.join('shared', 'context', 'project.json'),
           parseProjectFacts,
         ),
@@ -249,16 +249,16 @@ export class V3ContextStore {
       ]);
     const privacy = await readPrivacyPolicySnapshot(this.projectRoot, manifest);
     if (privacy !== null && privacy.policy.workspaceId !== config.workspaceId)
-      throw new Error('MANCODE_PRIVACY_POLICY_WORKSPACE_MISMATCH');
+      throw new Error('STARCODE_PRIVACY_POLICY_WORKSPACE_MISMATCH');
     // Bind content and policy to one manifest generation; activation can race
     // any of the parallel reads above, including a previously unconfigured read.
     const verifiedManifest = await this.readRequiredJson(
-      this.mancodeRoot(),
+      this.starcodeRoot(),
       'schema.json',
       parseSchemaManifest,
     );
     if (digestCanonicalJson(manifest) !== digestCanonicalJson(verifiedManifest))
-      throw new Error('MANCODE_PROJECT_SNAPSHOT_CHANGED');
+      throw new Error('STARCODE_PROJECT_SNAPSHOT_CHANGED');
     return {
       manifest,
       config,
@@ -357,7 +357,7 @@ export class V3ContextStore {
   async listWorkflowMetadata(): Promise<WorkflowMetadataV3[]> {
     const workflows: WorkflowMetadataV3[] = [];
     for (const namespace of ['local', 'shared'] as const) {
-      const directory = path.join('.mancode', namespace, 'workflows');
+      const directory = path.join('.starcode', namespace, 'workflows');
       const entries = await readDirectoryEntriesWithin(
         this.projectRoot,
         directory,
@@ -366,7 +366,7 @@ export class V3ContextStore {
         try {
           assertUlid(taskId, 'workflow directory');
         } catch {
-          throw new Error('MANCODE_CONTEXT_COLLECTION_ENTRY_INVALID');
+          throw new Error('STARCODE_CONTEXT_COLLECTION_ENTRY_INVALID');
         }
         const taskRef: TaskRef = { namespace, taskId };
         const taskRoot = taskRootPath(this.projectRoot, taskRef);
@@ -380,7 +380,7 @@ export class V3ContextStore {
           parseWorkflowMetadata,
         );
         if (!sameTaskRef(metadata.taskRef, taskRef)) {
-          throw new Error('MANCODE_CONTEXT_TASK_LOCATION_MISMATCH');
+          throw new Error('STARCODE_CONTEXT_TASK_LOCATION_MISMATCH');
         }
         workflows.push(metadata);
       }
@@ -415,8 +415,8 @@ export class V3ContextStore {
       );
   }
 
-  private mancodeRoot(): string {
-    return path.join(this.projectRoot, '.mancode');
+  private starcodeRoot(): string {
+    return path.join(this.projectRoot, '.starcode');
   }
 
   private async readOptionalPlan(
@@ -440,7 +440,7 @@ export class V3ContextStore {
     const ref = metadata.latestCheckpointRef;
     if (ref === null) return null;
     if (ref.kind !== 'checkpoint' || ref.artifactId === undefined) {
-      throw new Error('MANCODE_CONTEXT_CHECKPOINT_REFERENCE_INVALID');
+      throw new Error('STARCODE_CONTEXT_CHECKPOINT_REFERENCE_INVALID');
     }
     const checkpoint = await this.readRequiredJson(
       taskRoot,
@@ -448,7 +448,7 @@ export class V3ContextStore {
       parseCheckpoint,
     );
     if (!sameTaskRef(checkpoint.taskRef, metadata.taskRef)) {
-      throw new Error('MANCODE_CONTEXT_CHECKPOINT_TASK_MISMATCH');
+      throw new Error('STARCODE_CONTEXT_CHECKPOINT_TASK_MISMATCH');
     }
     return checkpoint;
   }
@@ -467,7 +467,7 @@ export class V3ContextStore {
     );
     if (value === null) return null;
     if (!sameTaskRef(value.taskRef, taskRef)) {
-      throw new Error('MANCODE_CONTEXT_TASK_HEAD_TASK_MISMATCH');
+      throw new Error('STARCODE_CONTEXT_TASK_HEAD_TASK_MISMATCH');
     }
     return value;
   }
@@ -572,10 +572,10 @@ export class V3ContextStore {
       return parser(JSON.parse(await readTextWithin(root, relativePath)));
     } catch (error) {
       if (isNotFound(error)) {
-        throw new Error(`MANCODE_CONTEXT_ENTITY_UNAVAILABLE: ${relativePath}`);
+        throw new Error(`STARCODE_CONTEXT_ENTITY_UNAVAILABLE: ${relativePath}`);
       }
       if (error instanceof SyntaxError) {
-        throw new Error(`MANCODE_CONTEXT_ENTITY_CORRUPT: ${relativePath}`);
+        throw new Error(`STARCODE_CONTEXT_ENTITY_CORRUPT: ${relativePath}`);
       }
       throw error;
     }
@@ -594,7 +594,7 @@ function tryBuildAggregate(input: TaskAggregateInput): {
       error:
         error instanceof Error
           ? error.message
-          : 'MANCODE_CONTEXT_AGGREGATE_INVALID',
+          : 'STARCODE_CONTEXT_AGGREGATE_INVALID',
     };
   }
 }
@@ -613,7 +613,7 @@ function assertSnapshotTaskRefs(
     input.verification.taskRef,
   ];
   if (refs.some((ref) => !sameTaskRef(ref, expected))) {
-    throw new Error('MANCODE_CONTEXT_TASK_REFERENCE_MISMATCH');
+    throw new Error('STARCODE_CONTEXT_TASK_REFERENCE_MISMATCH');
   }
 }
 
@@ -627,7 +627,7 @@ async function readOptionalJsonWithin<T>(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error(`MANCODE_CONTEXT_ENTITY_CORRUPT: ${relativePath}`);
+      throw new Error(`STARCODE_CONTEXT_ENTITY_CORRUPT: ${relativePath}`);
     }
     throw error;
   }
@@ -644,7 +644,7 @@ async function readJsonCollectionWithin<T>(
   for (const entry of jsonEntries.sort(compareUtf8)) {
     const stem = entry.slice(0, -JSON_SUFFIX.length);
     if (!/^[0-7][0-9A-HJKMNPQRSTVWXYZ]{25}$/.test(stem)) {
-      throw new Error('MANCODE_CONTEXT_COLLECTION_ENTRY_INVALID');
+      throw new Error('STARCODE_CONTEXT_COLLECTION_ENTRY_INVALID');
     }
     const value = await readOptionalJsonWithin(
       root,
@@ -652,7 +652,7 @@ async function readJsonCollectionWithin<T>(
       parser,
     );
     if (value === null) {
-      throw new Error('MANCODE_CONTEXT_COLLECTION_CHANGED_DURING_READ');
+      throw new Error('STARCODE_CONTEXT_COLLECTION_CHANGED_DURING_READ');
     }
     values.push(value);
   }
@@ -692,7 +692,7 @@ async function readTextWithin(
   const target = path.join(absoluteRoot, ...segments);
   const before = await lstat(target);
   if (!before.isFile() || before.isSymbolicLink()) {
-    throw new Error('MANCODE_CONTEXT_PATH_UNSAFE');
+    throw new Error('STARCODE_CONTEXT_PATH_UNSAFE');
   }
   const content = await readFile(target, 'utf8');
   await assertSafeDirectoryWithin(
@@ -706,7 +706,7 @@ async function readTextWithin(
     before.dev !== after.dev ||
     before.ino !== after.ino
   ) {
-    throw new Error('MANCODE_CONTEXT_PATH_UNSAFE');
+    throw new Error('STARCODE_CONTEXT_PATH_UNSAFE');
   }
   return content;
 }
@@ -743,7 +743,7 @@ async function assertSafeDirectoryWithin(
 async function assertSafeDirectoryAt(target: string): Promise<void> {
   const stat = await lstat(target);
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
-    throw new Error('MANCODE_CONTEXT_PATH_UNSAFE');
+    throw new Error('STARCODE_CONTEXT_PATH_UNSAFE');
   }
 }
 
@@ -754,13 +754,13 @@ function safeRelativeSegments(relativePath: string): string[] {
     relativePath.includes('\0') ||
     path.isAbsolute(relativePath)
   ) {
-    throw new Error('MANCODE_CONTEXT_PATH_UNSAFE');
+    throw new Error('STARCODE_CONTEXT_PATH_UNSAFE');
   }
   const segments = relativePath.split(path.sep);
   if (
     segments.some((segment) => !segment || segment === '.' || segment === '..')
   ) {
-    throw new Error('MANCODE_CONTEXT_PATH_UNSAFE');
+    throw new Error('STARCODE_CONTEXT_PATH_UNSAFE');
   }
   return segments;
 }

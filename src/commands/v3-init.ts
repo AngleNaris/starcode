@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import {
   type GreenfieldInitializationJournalV1,
   initializeGreenfield,
@@ -9,6 +11,11 @@ import {
   type ProjectRuntimeContext,
   ensureProjectRuntimeContext,
 } from '../runtime/project-runtime.js';
+import {
+  type ProjectDocumentMap,
+  checkPreviousGovernance,
+  discoverProjectDocuments,
+} from '../system/document-onboarding.js';
 import { detectProjectProfile } from '../system/project-profile.js';
 import type {
   ProjectConfigV1,
@@ -31,6 +38,7 @@ export interface InitializeV3ProjectInput {
 }
 
 export interface InitializeV3ProjectResult {
+  documents: ProjectDocumentMap;
   journal: GreenfieldInitializationJournalV1;
   runtime: ProjectRuntimeContext;
 }
@@ -43,7 +51,9 @@ export interface InitializeV3ProjectResult {
 export async function initializeV3Project(
   input: InitializeV3ProjectInput,
 ): Promise<InitializeV3ProjectResult> {
+  await checkPreviousGovernance(input.projectRoot);
   const now = input.now ?? new Date();
+  const documents = await discoverProjectDocuments(input.projectRoot);
   const workspaceId = input.workspaceId ?? createUlid();
   const operationId = input.operationId ?? createUlid();
   const schemaEpoch = input.schemaEpoch ?? createUlid();
@@ -100,7 +110,15 @@ export async function initializeV3Project(
     },
   );
   if (runtime === null) {
-    throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+    throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   }
-  return { journal, runtime };
+  await mkdir(path.join(input.projectRoot, '.starcode/local'), {
+    recursive: true,
+  });
+  await writeFile(
+    path.join(input.projectRoot, '.starcode/local/document-map.json'),
+    JSON.stringify(documents, null, 2),
+    'utf8',
+  );
+  return { journal, runtime, documents };
 }

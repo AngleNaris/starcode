@@ -25,14 +25,6 @@ import {
 } from './aggregate.js';
 import { digestCanonicalJson } from './canonical.js';
 import type { Ulid } from './ids.js';
-import { parseManDeliveryPlan } from './man-delivery-plan.js';
-import {
-  assertManPlanInScope,
-  bindManPlan,
-  isManDelivery,
-  readBoundManPlan,
-} from './man-delivery-runtime.js';
-import { assertManteamPlanContent } from './manteam-plan.js';
 import { assertSharedTextSafe } from './privacy.js';
 import {
   type RequirementsLedgerV1,
@@ -41,6 +33,14 @@ import {
 } from './requirements-ledger.js';
 import type { ReviewLedgerV1 } from './review-ledger.js';
 import { normalizeImplementationScope } from './scope-change.js';
+import { parseStarDeliveryPlan } from './star-delivery-plan.js';
+import {
+  assertStarPlanInScope,
+  bindStarPlan,
+  isStarDelivery,
+  readBoundStarPlan,
+} from './star-delivery-runtime.js';
+import { assertStarteamPlanContent } from './starteam-plan.js';
 import {
   assertTaskCodeHeadUnchanged,
   markTaskReviewStale,
@@ -115,21 +115,21 @@ export async function reviseV3Plan(
   });
   let journal: OperationJournalV1 | null = null;
   try {
-    if (isManDelivery(context.task.metadata)) {
+    if (isStarDelivery(context.task.metadata)) {
       if (input.planSource) {
-        plan = await bindManPlan(
+        plan = await bindStarPlan(
           input.projectRoot,
           input.planSource,
           plan,
           context.task.plan?.content ?? null,
         );
       } else {
-        await readBoundManPlan(input.projectRoot, context.task);
+        await readBoundStarPlan(input.projectRoot, context.task);
         if (plan !== context.task.plan?.content)
-          throw new Error('MANCODE_MAN_PLAN_SOURCE_REQUIRED');
+          throw new Error('STARCODE_STAR_PLAN_SOURCE_REQUIRED');
       }
     } else if (input.planSource)
-      throw new Error('MANCODE_MAN_DELIVERY_MODE_REQUIRED');
+      throw new Error('STARCODE_STAR_DELIVERY_MODE_REQUIRED');
     const planChanged = context.task.plan?.content !== plan;
     const executionScopeBinding = assertExecutionScopeBindingAttempt({
       metadata: context.task.metadata,
@@ -158,13 +158,13 @@ export async function reviseV3Plan(
     );
     if (planDecision === 'governed_execution') {
       assertExecutableImplementationScope(implementationScope);
-      if (isManDelivery(context.task.metadata)) {
-        const source = parseManDeliveryPlan(plan)?.source;
+      if (isStarDelivery(context.task.metadata)) {
+        const source = parseStarDeliveryPlan(plan)?.source;
         if (!source)
           throw new Error(
-            'MANCODE_MAN_PLAN_OUTSIDE_SCOPE: bound plan source path is missing; provide a repo-relative plan path',
+            'STARCODE_STAR_PLAN_OUTSIDE_SCOPE: bound plan source path is missing; provide a repo-relative plan path',
           );
-        assertManPlanInScope(
+        assertStarPlanInScope(
           { ...context.task.metadata, implementationScope },
           source.path,
         );
@@ -174,17 +174,17 @@ export async function reviseV3Plan(
       assertExecutableImplementationScope(implementationScope);
     }
     if (
-      context.task.metadata.workflowMode === 'manteam' &&
+      context.task.metadata.workflowMode === 'starteam' &&
       planDecision === 'governed_execution'
     ) {
-      assertManteamPlanContent(plan);
+      assertStarteamPlanContent(plan);
     }
     if (
       context.task.plan?.content === plan &&
       planDecision === null &&
       !scopeChanged
     ) {
-      throw new Error('MANCODE_PLAN_CONTENT_UNCHANGED');
+      throw new Error('STARCODE_PLAN_CONTENT_UNCHANGED');
     }
     const authorityChanged = planChanged || scopeChanged;
     const timestamp = context.now.toISOString();
@@ -195,7 +195,7 @@ export async function reviseV3Plan(
         })
       : context.task.plan?.digest;
     if (planDigest === undefined) {
-      throw new Error('MANCODE_PLAN_FILE_REQUIRED');
+      throw new Error('STARCODE_PLAN_FILE_REQUIRED');
     }
     const review = authorityChanged
       ? markTaskReviewStale(context.task.review, context.operationId, timestamp)
@@ -395,7 +395,7 @@ export async function reviseV3Plan(
 
 function requirePlan(value: unknown): string {
   if (typeof value !== 'string' || !value.trim() || value.includes('\0')) {
-    throw new Error('MANCODE_PLAN_CONTENT_REQUIRED');
+    throw new Error('STARCODE_PLAN_CONTENT_REQUIRED');
   }
   return value;
 }
@@ -403,7 +403,7 @@ function requirePlan(value: unknown): string {
 function parsePlanDecision(value: unknown): V3PlanDecision | null {
   if (value === undefined) return null;
   if (value !== 'plan_only' && value !== 'governed_execution') {
-    throw new Error('MANCODE_PLAN_DECISION_INVALID');
+    throw new Error('STARCODE_PLAN_DECISION_INVALID');
   }
   return value;
 }
@@ -417,17 +417,20 @@ function assertPlanRevisionEligible(
     assertReadyPlanRequirements(metadata, requirements);
     return;
   }
-  if (metadata.workflowMode !== 'man' && metadata.workflowMode !== 'manteam') {
-    throw new Error('MANCODE_PLAN_WORKFLOW_MODE_INVALID');
+  if (
+    metadata.workflowMode !== 'star' &&
+    metadata.workflowMode !== 'starteam'
+  ) {
+    throw new Error('STARCODE_PLAN_WORKFLOW_MODE_INVALID');
   }
   if (metadata.status !== 'in_progress') {
-    throw new Error('MANCODE_PLAN_WORKFLOW_NOT_ACTIVE');
+    throw new Error('STARCODE_PLAN_WORKFLOW_NOT_ACTIVE');
   }
   if (metadata.currentStep < 2 || metadata.currentStep > 4) {
-    throw new Error('MANCODE_PLAN_STEP_INVALID');
+    throw new Error('STARCODE_PLAN_STEP_INVALID');
   }
   if (metadata.governance.planDecision !== null) {
-    throw new Error('MANCODE_PLAN_REQUIREMENTS_OR_DECISION_INVALID');
+    throw new Error('STARCODE_PLAN_REQUIREMENTS_OR_DECISION_INVALID');
   }
   assertReadyPlanRequirements(metadata, requirements);
 }
@@ -447,11 +450,11 @@ function assertPlanOnlyExecutionResumption(input: {
     return false;
   }
   if (
-    metadata.workflowMode !== 'man' ||
+    metadata.workflowMode !== 'star' ||
     metadata.taskRef.namespace !== 'local' ||
     metadata.coordination !== 'single'
   ) {
-    throw new Error('MANCODE_PLAN_RESUME_LOCAL_MAN_ONLY');
+    throw new Error('STARCODE_PLAN_RESUME_LOCAL_STAR_ONLY');
   }
   if (
     !['planned', 'in_progress'].includes(metadata.status) ||
@@ -459,13 +462,13 @@ function assertPlanOnlyExecutionResumption(input: {
     metadata.governance.planVersion < 1 ||
     metadata.soloExecution !== null
   ) {
-    throw new Error('MANCODE_PLAN_RESUME_NOT_ELIGIBLE');
+    throw new Error('STARCODE_PLAN_RESUME_NOT_ELIGIBLE');
   }
   if (metadata.ownerActorId !== input.sessionActorId) {
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   }
   if (input.authorityChanged) {
-    throw new Error('MANCODE_PLAN_RESUME_AUTHORITY_CHANGED');
+    throw new Error('STARCODE_PLAN_RESUME_AUTHORITY_CHANGED');
   }
   return true;
 }
@@ -480,7 +483,7 @@ function assertReadyPlanRequirements(
     requirements.status !== 'confirmed' ||
     !requirementsAreReady(requirements)
   ) {
-    throw new Error('MANCODE_PLAN_REQUIREMENTS_OR_DECISION_INVALID');
+    throw new Error('STARCODE_PLAN_REQUIREMENTS_OR_DECISION_INVALID');
   }
   assertRequirementsScopeConsistent(requirements);
 }
@@ -498,11 +501,11 @@ function assertExecutionScopeBindingAttempt(input: {
     return false;
   }
   if (
-    input.metadata.workflowMode !== 'man' ||
+    input.metadata.workflowMode !== 'star' ||
     input.metadata.coordination !== 'single' ||
     input.metadata.taskRef.namespace !== 'local'
   ) {
-    throw new Error('MANCODE_EXECUTION_SCOPE_BINDING_LOCAL_MAN_ONLY');
+    throw new Error('STARCODE_EXECUTION_SCOPE_BINDING_LOCAL_STAR_ONLY');
   }
   const activeExecution =
     (decision === 'governed_execution' &&
@@ -513,22 +516,22 @@ function assertExecutionScopeBindingAttempt(input: {
       input.metadata.currentStep === 4 &&
       input.metadata.soloExecution?.state === 'active');
   if (!activeExecution) {
-    throw new Error('MANCODE_EXECUTION_SCOPE_BINDING_NOT_ACTIVE');
+    throw new Error('STARCODE_EXECUTION_SCOPE_BINDING_NOT_ACTIVE');
   }
   if (input.metadata.ownerActorId !== input.sessionActorId) {
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   }
   if (implementationScopeIsExecutable(input.metadata.implementationScope)) {
-    throw new Error('MANCODE_EXECUTION_SCOPE_ALREADY_BOUND');
+    throw new Error('STARCODE_EXECUTION_SCOPE_ALREADY_BOUND');
   }
   if (input.submittedScope === null) {
-    throw new Error('MANCODE_IMPLEMENTATION_SCOPE_REQUIRED');
+    throw new Error('STARCODE_IMPLEMENTATION_SCOPE_REQUIRED');
   }
   if (input.currentPlan === null || input.currentPlan !== input.submittedPlan) {
-    throw new Error('MANCODE_EXECUTION_SCOPE_BINDING_PLAN_CHANGED');
+    throw new Error('STARCODE_EXECUTION_SCOPE_BINDING_PLAN_CHANGED');
   }
   if (input.planDecisionSupplied) {
-    throw new Error('MANCODE_EXECUTION_SCOPE_BINDING_DECISION_INVALID');
+    throw new Error('STARCODE_EXECUTION_SCOPE_BINDING_DECISION_INVALID');
   }
   assertExecutableImplementationScope(input.submittedScope);
   return true;

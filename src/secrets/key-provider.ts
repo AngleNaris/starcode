@@ -9,7 +9,7 @@ export class MacKeyProvider implements KeyProvider {
     if (process.platform !== 'darwin') fail('CAPABILITY_UNAVAILABLE');
     try {
       const { Entry } = await import('@napi-rs/keyring');
-      const entry = new Entry('mancode.secrets.v1', keyId);
+      const entry = new Entry('starcode.secrets.v1', keyId);
       const existing = entry.getSecret();
       if (existing !== null) {
         const key = Buffer.from(existing);

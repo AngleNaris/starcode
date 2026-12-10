@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export const CANONICALIZATION_VERSION = 'mancode-jcs-v1';
+export const CANONICALIZATION_VERSION = 'starcode-jcs-v1';
 
 export type CanonicalNumberPolicy = 'safe-integer' | 'finite';
 

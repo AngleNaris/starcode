@@ -60,7 +60,7 @@ describe('machine-readable operation definitions', () => {
           action: 'claim_create',
         },
       }),
-    ).toThrow('MANCODE_OPERATION_AUTHORIZATION_ACTION_MISMATCH');
+    ).toThrow('STARCODE_OPERATION_AUTHORIZATION_ACTION_MISMATCH');
   });
 
   it('requires the task-head fence only when a fenced shared task is mutated', () => {

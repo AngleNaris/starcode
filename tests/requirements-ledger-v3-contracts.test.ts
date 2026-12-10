@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type RequirementsLedgerV1,
-  assertManDeliveryVerificationSurfaces,
+  assertStarDeliveryVerificationSurfaces,
   parseRequirementsLedger,
   requirementsAreReady,
   requirementsLedgerDigest,
@@ -72,7 +72,7 @@ describe('requirements ledger V3 contract', () => {
           goal: 'Send the token=super-secret-value to the deployment service.',
         }),
       ),
-    ).toThrow(/MANCODE_PRIVACY_BLOCKED/);
+    ).toThrow(/STARCODE_PRIVACY_BLOCKED/);
   });
 
   it('keeps previously persisted contradictory scope readable for migration or repair', () => {
@@ -92,7 +92,7 @@ describe('requirements ledger V3 contract', () => {
     });
   });
 
-  it('keeps historical criteria readable but requires explicit slot surfaces for new man delivery', () => {
+  it('keeps historical criteria readable but requires explicit slot surfaces for new star delivery', () => {
     const current = ledger();
     const [criterion] = current.acceptanceCriteria;
     if (!criterion) throw new Error('missing fixture criterion');
@@ -108,12 +108,12 @@ describe('requirements ledger V3 contract', () => {
         ?.verificationSurfaces,
     ).toBeUndefined();
     expect(() =>
-      assertManDeliveryVerificationSurfaces(
+      assertStarDeliveryVerificationSurfaces(
         parseRequirementsLedger(historical),
       ),
-    ).toThrow('MANCODE_MAN_ACCEPTANCE_SURFACE_REQUIRED: AC-1');
+    ).toThrow('STARCODE_STAR_ACCEPTANCE_SURFACE_REQUIRED: AC-1');
     expect(() =>
-      assertManDeliveryVerificationSurfaces(parseRequirementsLedger(current)),
+      assertStarDeliveryVerificationSurfaces(parseRequirementsLedger(current)),
     ).not.toThrow();
   });
 
@@ -141,7 +141,7 @@ describe('requirements ledger V3 contract', () => {
       /verificationSurfaces must match verificationRequirement slots/,
     );
     expect(() => parseRequirementsLedger(withDigest(invalid))).toThrow(
-      'MANCODE_MAN_VERIFICATION_SURFACE_INVALID',
+      'STARCODE_STAR_VERIFICATION_SURFACE_INVALID',
     );
   });
 });
@@ -149,7 +149,7 @@ describe('requirements ledger V3 contract', () => {
 function ledger(): RequirementsLedgerV1 {
   const draft: RequirementsLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     revision: 1,
     status: 'confirmed',

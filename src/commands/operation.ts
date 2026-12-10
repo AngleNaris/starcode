@@ -30,7 +30,7 @@ export async function operationShow(
   if (operationId === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_OPERATION_ID_REQUIRED',
+      'STARCODE_OPERATION_ID_REQUIRED',
       'operation show requires an operation ULID.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -46,7 +46,7 @@ export async function operationShow(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_OPERATION_SHOW_FAILED'),
+      v3ErrorCode(error, 'STARCODE_OPERATION_SHOW_FAILED'),
       error instanceof Error ? error.message : 'Unable to inspect operation.',
     );
   }
@@ -77,7 +77,7 @@ async function runOperationMutation(
   if (operationId === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_OPERATION_ID_REQUIRED',
+      'STARCODE_OPERATION_ID_REQUIRED',
       `operation ${mode} requires an operation ULID.`,
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -88,7 +88,7 @@ async function runOperationMutation(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_REPLACEMENT_CHECKPOINT_ID_INVALID',
+      'STARCODE_REPLACEMENT_CHECKPOINT_ID_INVALID',
       'replacement checkpoint ID must be a canonical ULID.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -115,8 +115,8 @@ async function runOperationMutation(
       v3ErrorCode(
         error,
         mode === 'repair'
-          ? 'MANCODE_OPERATION_REPAIR_FAILED'
-          : 'MANCODE_OPERATION_ABORT_FAILED',
+          ? 'STARCODE_OPERATION_REPAIR_FAILED'
+          : 'STARCODE_OPERATION_ABORT_FAILED',
       ),
       error instanceof Error ? error.message : 'Unable to recover operation.',
     );

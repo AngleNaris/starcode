@@ -46,16 +46,16 @@ describe('entity home stores and canonical local locks', () => {
     });
     expect(local.storeId).toBe(`checkout:${CHECKOUT_ID}:${WORKSPACE_ID}`);
     expect(local.root).toBe(
-      path.join(context.projectRoot, '.mancode', 'local', 'runtime'),
+      path.join(context.projectRoot, '.starcode', 'local', 'runtime'),
     );
     expect(shared.storeId).toBe(`workspace:${BINDING_ID}:${WORKSPACE_ID}`);
     expect(shared.root).toBe(
-      path.join(context.gitCommonDir, 'mancode', 'workspaces', WORKSPACE_ID),
+      path.join(context.gitCommonDir, 'starcode', 'workspaces', WORKSPACE_ID),
     );
     expect(claimDirectory(shared)).toBe(
       path.join(
         context.gitCommonDir,
-        'mancode',
+        'starcode',
         'workspaces',
         WORKSPACE_ID,
         'claims',
@@ -72,7 +72,7 @@ describe('entity home stores and canonical local locks', () => {
     expect(nonGit.root).toBe(
       path.join(
         context.projectRoot,
-        '.mancode',
+        '.starcode',
         'runtime',
         'non-git',
         WORKSPACE_ID,
@@ -103,7 +103,7 @@ describe('entity home stores and canonical local locks', () => {
         processId: 456,
         now: new Date('2026-07-17T10:00:01.000Z'),
       }),
-    ).rejects.toThrow('MANCODE_LOCK_HELD');
+    ).rejects.toThrow('STARCODE_LOCK_HELD');
     await expect(
       readLocalLock(store, `task:shared:${TASK_ID}`),
     ).resolves.toMatchObject({ operationId: OPERATION_ID, processId: 123 });
@@ -150,7 +150,7 @@ describe('entity home stores and canonical local locks', () => {
         processId: 456,
         now: new Date('2026-07-17T10:00:01.200Z'),
       }),
-    ).rejects.toThrow('MANCODE_LOCK_HELD');
+    ).rejects.toThrow('STARCODE_LOCK_HELD');
 
     const replacement = await acquireLocalLock(store, {
       operationId: NEXT_OPERATION_ID,
@@ -159,14 +159,14 @@ describe('entity home stores and canonical local locks', () => {
       now: new Date('2026-07-17T10:00:01.600Z'),
     });
     await expect(abandoned.release()).rejects.toThrow(
-      'MANCODE_LOCK_OWNERSHIP_LOST',
+      'STARCODE_LOCK_OWNERSHIP_LOST',
     );
     await replacement.release();
   });
 });
 
 async function temporaryRoot(): Promise<string> {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'mancode-home-store-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'starcode-home-store-'));
   roots.push(root);
   return root;
 }

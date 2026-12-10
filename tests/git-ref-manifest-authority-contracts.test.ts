@@ -24,7 +24,14 @@ const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -66,7 +73,7 @@ describe('git-ref remote manifest contracts', () => {
         ...legacy,
         updatedAt: 'x'.repeat(1_000_001),
       }),
-    ).toThrow('MANCODE_TRANSPORT_MANIFEST_TOO_LARGE');
+    ).toThrow('STARCODE_TRANSPORT_MANIFEST_TOO_LARGE');
   });
 
   it('rejects unsafe paths, private content, and invalid artifact digests before materialization', () => {
@@ -74,7 +81,7 @@ describe('git-ref remote manifest contracts', () => {
       parseGitRefTaskBundle(
         bundleWithArtifact('../metadata.json', {}, digest({})),
       ),
-    ).toThrow('MANCODE_ARTIFACT_PATH_UNSAFE');
+    ).toThrow('STARCODE_ARTIFACT_PATH_UNSAFE');
     expect(() =>
       parseGitRefTaskBundle(
         bundleWithArtifact(
@@ -83,17 +90,17 @@ describe('git-ref remote manifest contracts', () => {
           digest('api_key=do-not-publish'),
         ),
       ),
-    ).toThrow('MANCODE_PRIVACY_BLOCKED');
+    ).toThrow('STARCODE_PRIVACY_BLOCKED');
     expect(() =>
       parseGitRefTaskBundle(
         bundleWithArtifact('metadata.json', {}, digest({ different: true })),
       ),
-    ).toThrow('MANCODE_TRANSPORT_BUNDLE_ARTIFACT_DIGEST_MISMATCH');
+    ).toThrow('STARCODE_TRANSPORT_BUNDLE_ARTIFACT_DIGEST_MISMATCH');
     expect(() =>
       parseGitRefTaskBundle(
         bundleWithArtifact('nested/metadata.json', {}, digest({})),
       ),
-    ).toThrow('MANCODE_TRANSPORT_BUNDLE_ARTIFACT_PATH_MISMATCH');
+    ).toThrow('STARCODE_TRANSPORT_BUNDLE_ARTIFACT_PATH_MISMATCH');
   });
 
   it('fences task mutations, leaves a read-only tombstone, and establishes a new epoch', async () => {
@@ -131,7 +138,7 @@ describe('git-ref remote manifest contracts', () => {
         handoffs: [],
         taskBundle: null,
       }),
-    ).rejects.toThrow('MANCODE_TRANSPORT_REVISION_CONFLICT');
+    ).rejects.toThrow('STARCODE_TRANSPORT_REVISION_CONFLICT');
     await expect(
       epochOne.mutateCoordination({
         operationId: id(23),
@@ -145,7 +152,7 @@ describe('git-ref remote manifest contracts', () => {
         handoffs: [],
         taskBundle: null,
       }),
-    ).rejects.toThrow('MANCODE_TRANSPORT_ACTOR_NOT_JOINED');
+    ).rejects.toThrow('STARCODE_TRANSPORT_ACTOR_NOT_JOINED');
     await expect(
       epochOne.freezeCoordinationAuthority({
         operationId: id(24),
@@ -162,7 +169,7 @@ describe('git-ref remote manifest contracts', () => {
         expectedRemoteRevision: 3,
         profile: profile(id(5)),
       }),
-    ).rejects.toThrow('MANCODE_TRANSPORT_AUTHORITY_NOT_ACTIVE');
+    ).rejects.toThrow('STARCODE_TRANSPORT_AUTHORITY_NOT_ACTIVE');
     await expect(
       epochOne.unfreezeCoordinationAuthority({
         operationId: id(25),
@@ -208,7 +215,7 @@ describe('git-ref remote manifest contracts', () => {
         expectedRemoteRevision: 6,
         profile: profile(id(5)),
       }),
-    ).rejects.toThrow('MANCODE_TRANSPORT_AUTHORITY_NOT_ACTIVE');
+    ).rejects.toThrow('STARCODE_TRANSPORT_AUTHORITY_NOT_ACTIVE');
 
     const epochTwo = store(fixture.clone, 2, 2);
     await expect(
@@ -313,17 +320,17 @@ describe('git-ref remote manifest contracts', () => {
     const mismatches: Array<
       [
         Partial<GitRefTeamManifestStoreOptions>,
-        `MANCODE_TRANSPORT_${string}_MISMATCH`,
+        `STARCODE_TRANSPORT_${string}_MISMATCH`,
       ]
     > = [
-      [{ schemaEpoch: id(99) }, 'MANCODE_TRANSPORT_SCHEMA_EPOCH_MISMATCH'],
+      [{ schemaEpoch: id(99) }, 'STARCODE_TRANSPORT_SCHEMA_EPOCH_MISMATCH'],
       [
         { minReaderVersion: '0.4.0' },
-        'MANCODE_TRANSPORT_MIN_READER_VERSION_MISMATCH',
+        'STARCODE_TRANSPORT_MIN_READER_VERSION_MISMATCH',
       ],
       [
         { minWriterVersion: '0.4.0' },
-        'MANCODE_TRANSPORT_MIN_WRITER_VERSION_MISMATCH',
+        'STARCODE_TRANSPORT_MIN_WRITER_VERSION_MISMATCH',
       ],
     ];
     for (const [overrides, errorCode] of mismatches) {
@@ -437,7 +444,7 @@ async function createFixture(): Promise<{
   clone: string;
 }> {
   const root = await mkdtemp(
-    path.join(os.tmpdir(), 'mancode-git-ref-authority-'),
+    path.join(os.tmpdir(), 'starcode-git-ref-authority-'),
   );
   roots.push(root);
   const remote = path.join(root, 'remote.git');

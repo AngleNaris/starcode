@@ -41,7 +41,7 @@ describe('V3 local-to-shared publish/promote', () => {
     crashRoots = [];
     root = path.join(
       tmpdir(),
-      `mancode-v3-promote-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-promote-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await execFile('git', ['init'], { cwd: root });
@@ -57,7 +57,12 @@ describe('V3 local-to-shared publish/promote', () => {
   afterEach(async () => {
     await Promise.all(
       [root, ...crashRoots].map((target) =>
-        rm(target, { recursive: true, force: true }),
+        rm(target, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        }),
       ),
     );
   });
@@ -67,7 +72,7 @@ describe('V3 local-to-shared publish/promote', () => {
     const source = await createV3Workflow({
       projectRoot: root,
       task: 'Preview a privacy-safe shared implementation plan.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(8),
@@ -80,7 +85,7 @@ describe('V3 local-to-shared publish/promote', () => {
       sourceTaskRef: source.taskRef,
       sessionActorId: actorId,
       expectedSourceRevision: source.metadata.revision,
-      destinationWorkflowMode: 'manteam',
+      destinationWorkflowMode: 'starteam',
       client: 'vitest',
       now: NOW,
     });
@@ -88,7 +93,7 @@ describe('V3 local-to-shared publish/promote', () => {
     expect(preview).toMatchObject({
       sourceMetadata: { revision: source.metadata.revision },
       destination: {
-        workflowMode: 'manteam',
+        workflowMode: 'starteam',
         visibility: 'shared',
         coordination: 'team',
       },
@@ -104,12 +109,12 @@ describe('V3 local-to-shared publish/promote', () => {
     });
   });
 
-  it('publishes a new shared man successor and supersedes the local source', async () => {
+  it('publishes a new shared star successor and supersedes the local source', async () => {
     const { sessionId } = await bootstrap(root);
     const source = await createV3Workflow({
       projectRoot: root,
       task: 'Prepare a privacy-safe shared implementation plan.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(10),
@@ -122,7 +127,7 @@ describe('V3 local-to-shared publish/promote', () => {
       sourceTaskRef: source.taskRef,
       sessionId,
       expectedSourceRevision: source.metadata.revision,
-      destinationWorkflowMode: 'man',
+      destinationWorkflowMode: 'star',
       sharedPrivacyConfirmed: true,
       client: 'vitest',
       destinationTaskId: id(12),
@@ -137,7 +142,7 @@ describe('V3 local-to-shared publish/promote', () => {
     });
     expect(promoted.destinationMetadata).toMatchObject({
       taskRef: { namespace: 'shared', taskId: id(12) },
-      workflowMode: 'man',
+      workflowMode: 'star',
       visibility: 'shared',
       coordination: 'single',
       revision: 1,
@@ -203,7 +208,7 @@ describe('V3 local-to-shared publish/promote', () => {
     const source = await createV3Workflow({
       projectRoot: root,
       task: 'Keep a local task private until it can be safely summarized.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(20),
@@ -233,14 +238,14 @@ describe('V3 local-to-shared publish/promote', () => {
         sourceTaskRef: source.taskRef,
         sessionId,
         expectedSourceRevision: source.metadata.revision,
-        destinationWorkflowMode: 'manteam',
+        destinationWorkflowMode: 'starteam',
         sharedPrivacyConfirmed: true,
         client: 'vitest',
         destinationTaskId: id(22),
         operationId: id(23),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_PRIVACY_BLOCKED');
+    ).rejects.toThrow('STARCODE_PRIVACY_BLOCKED');
     await expect(readFile(sourceMetadataPath, 'utf8')).resolves.toBe(
       blockedSource,
     );
@@ -254,7 +259,7 @@ describe('V3 local-to-shared publish/promote', () => {
       readFile(
         path.join(
           root,
-          '.mancode',
+          '.starcode',
           'shared',
           'workflows',
           id(22),
@@ -270,7 +275,7 @@ describe('V3 local-to-shared publish/promote', () => {
     const source = await createV3Workflow({
       projectRoot: root,
       task: 'Diagnose a local issue before publishing team work.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(30),
@@ -294,7 +299,7 @@ describe('V3 local-to-shared publish/promote', () => {
     await createV3Workflow({
       projectRoot: root,
       task: 'Collect a local diagnostic result.',
-      workflowMode: 'manba',
+      workflowMode: 'starba',
       parentTaskRef: source.taskRef,
       sessionId,
       client: 'vitest',
@@ -309,14 +314,14 @@ describe('V3 local-to-shared publish/promote', () => {
         sourceTaskRef: source.taskRef,
         sessionId,
         expectedSourceRevision: parentAtVerification.revision,
-        destinationWorkflowMode: 'man',
+        destinationWorkflowMode: 'star',
         sharedPrivacyConfirmed: true,
         client: 'vitest',
         destinationTaskId: id(34),
         operationId: id(35),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_PROMOTION_ACTIVE_CHILDREN');
+    ).rejects.toThrow('STARCODE_PROMOTION_ACTIVE_CHILDREN');
   });
 
   it('repairs or aborts a real publish/promote operation at every crash point', async () => {
@@ -325,7 +330,7 @@ describe('V3 local-to-shared publish/promote', () => {
       fixture,
     ] of OPERATION_CRASH_FIXTURES.publish_promote.entries()) {
       const caseRoot = await mkdtemp(
-        path.join(tmpdir(), `mancode-v3-promote-crash-${index}-`),
+        path.join(tmpdir(), `starcode-v3-promote-crash-${index}-`),
       );
       crashRoots.push(caseRoot);
       await initializeGitFixture(caseRoot);
@@ -333,7 +338,7 @@ describe('V3 local-to-shared publish/promote', () => {
       const source = await createV3Workflow({
         projectRoot: caseRoot,
         task: 'Exercise publish/promote recovery across every durable boundary.',
-        workflowMode: 'man',
+        workflowMode: 'star',
         sessionId,
         client: 'vitest',
         taskId: id(100 + index),
@@ -349,7 +354,7 @@ describe('V3 local-to-shared publish/promote', () => {
             sourceTaskRef: source.taskRef,
             sessionId,
             expectedSourceRevision: source.metadata.revision,
-            destinationWorkflowMode: 'man',
+            destinationWorkflowMode: 'star',
             sharedPrivacyConfirmed: true,
             client: 'vitest',
             destinationTaskId: id(160 + index),
@@ -357,7 +362,7 @@ describe('V3 local-to-shared publish/promote', () => {
             now: NOW,
           }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       const recovered = await executeOperationRecovery({
         projectRoot: caseRoot,

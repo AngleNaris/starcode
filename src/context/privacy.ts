@@ -88,7 +88,7 @@ export function redactSharedText(value: string): SharedTextRedaction {
   }
   redacted += value.slice(cursor);
   if (scanSharedText(redacted).length > 0) {
-    throw new Error('MANCODE_PRIVACY_BLOCKED');
+    throw new Error('STARCODE_PRIVACY_BLOCKED');
   }
   return {
     text: redacted,
@@ -101,7 +101,7 @@ export function redactSharedText(value: string): SharedTextRedaction {
 export function assertSharedTextSafe(value: string, label: string): void {
   assertText(value, label);
   if (scanSharedText(value).length > 0) {
-    throw new Error(`MANCODE_PRIVACY_BLOCKED: ${label}`);
+    throw new Error(`STARCODE_PRIVACY_BLOCKED: ${label}`);
   }
 }
 
@@ -114,7 +114,7 @@ export function assertSafeSharedRelativePath(value: string): string {
     path.isAbsolute(value) ||
     /^[A-Za-z][A-Za-z0-9+.-]*:/.test(value)
   ) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const normalized = value.split(/[\\/]/);
   if (
@@ -122,7 +122,7 @@ export function assertSafeSharedRelativePath(value: string): string {
       (segment) => segment === '' || segment === '.' || segment === '..',
     )
   ) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   return normalized.join('/');
 }

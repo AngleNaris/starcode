@@ -41,7 +41,7 @@ const bucketFor = (id: string) => digestCanonicalJson(id).slice(7, 9);
 function verify<T extends { digest: string }>(value: T): T {
   const { digest, ...payload } = value;
   if (digest !== digestCanonicalJson(payload))
-    throw new Error('MANCODE_PROGRESS_CACHE_INVALID');
+    throw new Error('STARCODE_PROGRESS_CACHE_INVALID');
   return value;
 }
 const checked = (value: unknown): ProgressTask => {
@@ -72,7 +72,7 @@ const checked = (value: unknown): ProgressTask => {
       '需核对',
     ].includes(row.state)
   )
-    throw new Error('MANCODE_PROGRESS_CACHE_INVALID');
+    throw new Error('STARCODE_PROGRESS_CACHE_INVALID');
   return row;
 };
 async function readHead(
@@ -82,7 +82,7 @@ async function readHead(
   revision: number,
 ): Promise<CacheHead> {
   const raw = await io.read('cache.json');
-  if (raw === null) throw new Error('MANCODE_PROGRESS_CACHE_MISSING');
+  if (raw === null) throw new Error('STARCODE_PROGRESS_CACHE_MISSING');
   const head = verify(JSON.parse(raw) as CacheHead);
   if (
     head.schemaVersion !== 3 ||
@@ -96,7 +96,7 @@ async function readHead(
     !head.projectView ||
     !head.views
   )
-    throw new Error('MANCODE_PROGRESS_CACHE_INVALID');
+    throw new Error('STARCODE_PROGRESS_CACHE_INVALID');
   for (const mode of [
     'local-preview',
     'local-snapshot',
@@ -123,7 +123,7 @@ async function readHead(
         view.pitfalls.length > 100 ||
         !Number.isFinite(Date.parse(view.generatedAt))
       )
-        throw new Error('MANCODE_PROGRESS_CACHE_INVALID');
+        throw new Error('STARCODE_PROGRESS_CACHE_INVALID');
     }
   }
   if (
@@ -131,7 +131,7 @@ async function readHead(
     head.projectView.modules.length ||
     head.projectView.totals.registered !== 0
   )
-    throw new Error('MANCODE_PROGRESS_CACHE_INVALID');
+    throw new Error('STARCODE_PROGRESS_CACHE_INVALID');
   return head;
 }
 async function rowsIn(
@@ -142,13 +142,13 @@ async function rowsIn(
   const digest = head.buckets[bucket];
   if (!digest) return [];
   const raw = await io.read(`rows-${head.generation}-${bucket}.json`);
-  if (raw === null) throw new Error('MANCODE_PROGRESS_CACHE_MISSING');
+  if (raw === null) throw new Error('STARCODE_PROGRESS_CACHE_MISSING');
   const rows = JSON.parse(raw) as unknown[];
   if (!Array.isArray(rows) || digest !== digestCanonicalJson(rows))
-    throw new Error('MANCODE_PROGRESS_CACHE_INVALID');
+    throw new Error('STARCODE_PROGRESS_CACHE_INVALID');
   const result = rows.map(checked);
   if (result.some((row) => bucketFor(row.id) !== bucket))
-    throw new Error('MANCODE_PROGRESS_CACHE_INVALID');
+    throw new Error('STARCODE_PROGRESS_CACHE_INVALID');
   return result;
 }
 async function saveHead(
@@ -204,7 +204,7 @@ export async function updateProgressProjectionCache(
   change: ProgressInvalidation,
 ): Promise<ProjectProgressController> {
   if (change.full || change.project)
-    throw new Error('MANCODE_PROGRESS_CACHE_REBUILD');
+    throw new Error('STARCODE_PROGRESS_CACHE_REBUILD');
   const head = await readHead(io, root, identity, previousRevision);
   // This object supplies screening/configuration only; raw project authority is never cached here.
   const project = {
@@ -223,7 +223,7 @@ export async function updateProgressProjectionCache(
     const first = await store.readTaskSnapshot(ref);
     const task = await store.readTaskSnapshot(ref);
     if (first.fingerprint !== task.fingerprint)
-      throw new Error('MANCODE_PROGRESS_SNAPSHOT_CHANGED');
+      throw new Error('STARCODE_PROGRESS_SNAPSHOT_CHANGED');
     const row = screenProgressTask(project, task, change.currentSubjects?.[id]);
     const updated = rows.filter((item) => item.id !== id);
     if (row) updated.push(row);

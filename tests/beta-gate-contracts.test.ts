@@ -24,7 +24,7 @@ describe('V3 Beta gate', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-beta-gate-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-beta-gate-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await initializeV3Project({
@@ -47,11 +47,16 @@ describe('V3 Beta gate', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('refuses Beta while real-host spike evidence and adapters are missing', async () => {
-    await rm(path.join(root, '.cursor', 'rules', 'mancode-continuity.mdc'));
+    await rm(path.join(root, '.cursor', 'rules', 'starcode-continuity.mdc'));
     const logs = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       expect(
@@ -63,8 +68,8 @@ describe('V3 Beta gate', () => {
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
         ready: false,
         blockers: expect.arrayContaining([
-          'MANCODE_BETA_PLATFORM_SESSION_SPIKE_REQUIRED',
-          'MANCODE_BETA_ADAPTER_SHADOW_OR_INSTALL_REQUIRED',
+          'STARCODE_BETA_PLATFORM_SESSION_SPIKE_REQUIRED',
+          'STARCODE_BETA_ADAPTER_SHADOW_OR_INSTALL_REQUIRED',
         ]),
         sessionEvidence: {
           missingPlatforms: expect.arrayContaining(['codex']),
@@ -109,7 +114,7 @@ describe('V3 Beta gate', () => {
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
         ready: false,
         blockers: expect.arrayContaining([
-          'MANCODE_BETA_PLATFORM_SESSION_SPIKE_REQUIRED',
+          'STARCODE_BETA_PLATFORM_SESSION_SPIKE_REQUIRED',
         ]),
         sessionEvidence: {
           explicitRequiredPlatforms: expect.arrayContaining(['codex']),
@@ -145,7 +150,7 @@ describe('V3 Beta gate', () => {
     await makeBetaReady(root);
     const directory = path.join(
       root,
-      '.mancode',
+      '.starcode',
       'local',
       'journals',
       'git-ref-workflow',
@@ -185,7 +190,7 @@ describe('V3 Beta gate', () => {
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
         ready: false,
         blockers: expect.arrayContaining([
-          'MANCODE_BETA_OPERATION_RECOVERY_REQUIRED',
+          'STARCODE_BETA_OPERATION_RECOVERY_REQUIRED',
         ]),
         unfinishedGitRefWorkflowRepairs: [
           {
@@ -225,7 +230,7 @@ async function makeBetaReady(
           hookApproval: 'not_applicable',
           evidence: {
             releaseCandidate,
-            mancodeVersion: VERSION,
+            starcodeVersion: VERSION,
             hostVersion: 'fixture-host-1.0.0',
             nodeVersion: process.version,
             runtimePlatform: `${process.platform}-${process.arch}`,

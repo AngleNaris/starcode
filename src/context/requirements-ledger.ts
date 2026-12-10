@@ -1,10 +1,10 @@
 import { digestCanonicalJson, sortUtf8StringSet } from './canonical.js';
 import { type Ulid, assertUlid } from './ids.js';
-import {
-  type ManVerificationSurface,
-  parseManVerificationSurface,
-} from './man-delivery-evidence.js';
 import { assertSharedTextSafe } from './privacy.js';
+import {
+  type StarVerificationSurface,
+  parseStarVerificationSurface,
+} from './star-delivery-evidence.js';
 import { type TaskRef, parseTaskRefValue, sameTaskRef } from './task-ref.js';
 import { assertKnownKeys, assertRecord } from './validation.js';
 
@@ -29,7 +29,7 @@ export interface ItemIdentity {
 
 export interface RequirementsLedgerV1 {
   schemaVersion: 1;
-  canonicalizationVersion: 'mancode-jcs-v1';
+  canonicalizationVersion: 'starcode-jcs-v1';
   taskRef: TaskRef;
   revision: number;
   status: 'draft' | 'confirmed';
@@ -63,8 +63,8 @@ export interface RequirementsLedgerV1 {
       required: boolean;
       verificationRequirement: VerificationRequirement;
       verificationSurfaces?: {
-        automated?: ManVerificationSurface;
-        manual?: ManVerificationSurface;
+        automated?: StarVerificationSurface;
+        manual?: StarVerificationSurface;
       };
     }
   >;
@@ -135,7 +135,7 @@ export function parseRequirementsLedger(value: unknown): RequirementsLedgerV1 {
   if (value.schemaVersion !== 1) {
     throw new Error('requirements ledger schemaVersion must be 1');
   }
-  if (value.canonicalizationVersion !== 'mancode-jcs-v1') {
+  if (value.canonicalizationVersion !== 'starcode-jcs-v1') {
     throw new Error('requirements ledger canonicalizationVersion is invalid');
   }
   if (value.status !== 'draft' && value.status !== 'confirmed') {
@@ -143,7 +143,7 @@ export function parseRequirementsLedger(value: unknown): RequirementsLedgerV1 {
   }
   const ledger: RequirementsLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: parseTaskRefValue(value.taskRef),
     revision: parsePositiveInteger(
       value.revision,
@@ -349,7 +349,7 @@ export function assertRequirementsScopeConsistent(
   if (
     ledger.functionalScope.outOfScope.some((item) => inScope.has(item.trim()))
   ) {
-    throw new Error('MANCODE_REQUIREMENTS_SCOPE_CONFLICT');
+    throw new Error('STARCODE_REQUIREMENTS_SCOPE_CONFLICT');
   }
 }
 
@@ -539,13 +539,13 @@ function parseAcceptanceCriteria(
   });
 }
 
-export function assertManDeliveryVerificationSurfaces(
+export function assertStarDeliveryVerificationSurfaces(
   ledger: RequirementsLedgerV1,
 ): void {
   for (const criterion of ledger.acceptanceCriteria) {
     if (criterion.required && criterion.verificationSurfaces === undefined) {
       throw new Error(
-        `MANCODE_MAN_ACCEPTANCE_SURFACE_REQUIRED: ${criterion.displayId}`,
+        `STARCODE_STAR_ACCEPTANCE_SURFACE_REQUIRED: ${criterion.displayId}`,
       );
     }
   }
@@ -565,11 +565,11 @@ function parseVerificationSurfaces(
   const automated =
     value.automated === undefined
       ? undefined
-      : parseManVerificationSurface(value.automated);
+      : parseStarVerificationSurface(value.automated);
   const manual =
     value.manual === undefined
       ? undefined
-      : parseManVerificationSurface(value.manual);
+      : parseStarVerificationSurface(value.manual);
   if (
     (requirement === 'automated' &&
       (automated === undefined || manual !== undefined)) ||

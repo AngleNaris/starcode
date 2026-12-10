@@ -22,7 +22,7 @@ import {
   readLocalActor,
 } from '../src/team/actor.js';
 import { acquireV3Claim } from '../src/team/claim-acquisition.js';
-import { confirmManteamPlan } from './helpers/manteam-plan.js';
+import { confirmStarteamPlan } from './helpers/starteam-plan.js';
 
 const execFile = promisify(execFileCallback);
 const NOW = new Date('2026-07-17T15:00:00.000Z');
@@ -33,7 +33,7 @@ describe('V3 journaled workflow scope change and re-claim', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-scope-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-scope-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await execFile('git', ['init'], { cwd: root });
@@ -47,7 +47,12 @@ describe('V3 journaled workflow scope change and re-claim', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('rejects an exact path as both included and excluded in new scope input', () => {
@@ -57,7 +62,7 @@ describe('V3 journaled workflow scope change and re-claim', () => {
         exclude: ['src/auth/**'],
         modules: [],
       }),
-    ).toThrow('MANCODE_SCOPE_INCLUDE_EXCLUDE_CONFLICT');
+    ).toThrow('STARCODE_SCOPE_INCLUDE_EXCLUDE_CONFLICT');
   });
 
   it('checkpoints the change, terminates old claims, and activates only compatible successors', async () => {
@@ -65,7 +70,7 @@ describe('V3 journaled workflow scope change and re-claim', () => {
     const workflow = await createV3Workflow({
       projectRoot: root,
       task: 'Narrow the shared implementation boundary.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: actors.ownerSessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -79,7 +84,7 @@ describe('V3 journaled workflow scope change and re-claim', () => {
       operationId: id(11),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: workflow.taskRef,
       sessionId: actors.ownerSessionId,
@@ -250,7 +255,7 @@ describe('V3 journaled workflow scope change and re-claim', () => {
     const workflow = await createV3Workflow({
       projectRoot: root,
       task: 'Reject a no-op scope change.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: actors.ownerSessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -276,7 +281,7 @@ describe('V3 journaled workflow scope change and re-claim', () => {
         operationId: id(33),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_SCOPE_CHANGE_NOOP');
+    ).rejects.toThrow('STARCODE_SCOPE_CHANGE_NOOP');
   });
 
   it('routes a scope-file replacement through the V3 workflow command', async () => {
@@ -284,7 +289,7 @@ describe('V3 journaled workflow scope change and re-claim', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Change scope through the workflow command.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId: actors.ownerSessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -298,7 +303,7 @@ describe('V3 journaled workflow scope change and re-claim', () => {
       operationId: id(41),
       now: NOW,
     });
-    const confirmed = await confirmManteamPlan({
+    const confirmed = await confirmStarteamPlan({
       projectRoot: root,
       taskRef: created.taskRef,
       sessionId: actors.ownerSessionId,

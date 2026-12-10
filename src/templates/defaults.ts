@@ -1,12 +1,12 @@
 /**
- * 默认的 .mancode/config.json 内容。
+ * 默认的 .starcode/config.json 内容。
  *
  * 见 docs/workflows.md。
  */
 export const DEFAULT_CONFIG = {
   version: '1.0.0',
   platforms: ['claude-code'],
-  cliCommand: 'mancode',
+  cliCommand: 'starcode',
   cliArgs: [],
   teamMode: 'auto',
   forceTeamMode: false,
@@ -17,7 +17,7 @@ export const DEFAULT_CONFIG = {
   },
   logging: {
     level: 'info',
-    file: '.mancode/logs/hooks.log',
+    file: '.starcode/logs/hooks.log',
   },
 };
 

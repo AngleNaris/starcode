@@ -287,7 +287,7 @@ function requirementsPath(projectRoot: string, taskId: string): string {
 }
 
 function workflowDir(projectRoot: string, taskId: string): string {
-  return path.join(projectRoot, '.mancode', 'workflows', taskId);
+  return path.join(projectRoot, '.starcode', 'workflows', taskId);
 }
 
 function normalizeStrings(value: unknown): string[] {

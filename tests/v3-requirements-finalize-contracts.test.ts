@@ -52,7 +52,7 @@ import {
   readLocalActor,
 } from '../src/team/actor.js';
 import { acquireV3Claim } from '../src/team/claim-acquisition.js';
-import { CONFIRMED_MANTEAM_PLAN } from './helpers/manteam-plan.js';
+import { CONFIRMED_STARTEAM_PLAN } from './helpers/starteam-plan.js';
 
 const execFile = promisify(execFileCallback);
 const NOW = new Date('2026-07-17T10:00:00.000Z');
@@ -63,13 +63,18 @@ describe('V3 requirements finalization operation', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-requirements-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-requirements-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('updates the local ledger tuple atomically through a committed journal', async () => {
@@ -77,7 +82,7 @@ describe('V3 requirements finalization operation', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Define a durable V3 requirements contract.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(10),
@@ -132,7 +137,7 @@ describe('V3 requirements finalization operation', () => {
     expect(persisted.aggregateError).toBeNull();
     await expect(readSession(root, sessionId)).resolves.toMatchObject({
       activeTaskRef: created.taskRef,
-      activeMode: 'man',
+      activeMode: 'star',
       lastSeenRevision: 2,
     });
 
@@ -165,15 +170,15 @@ describe('V3 requirements finalization operation', () => {
         operationId: id(13),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_EXPECTED_REVISION_CONFLICT');
+    ).rejects.toThrow('STARCODE_EXPECTED_REVISION_CONFLICT');
   });
 
-  it('requires explicit verification slot surfaces for policy-3 man delivery', async () => {
+  it('requires explicit verification slot surfaces for policy-3 star delivery', async () => {
     const { sessionId } = await bootstrap(root, false, false);
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Require declared delivery observation boundaries.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       delivery: true,
       sessionId,
       client: 'vitest',
@@ -195,7 +200,7 @@ describe('V3 requirements finalization operation', () => {
         operationId: id(16),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_MAN_ACCEPTANCE_SURFACE_REQUIRED: AC-1');
+    ).rejects.toThrow('STARCODE_STAR_ACCEPTANCE_SURFACE_REQUIRED: AC-1');
   });
 
   it('rejects a newly confirmed exact scope contradiction without making old ledgers unreadable', async () => {
@@ -203,7 +208,7 @@ describe('V3 requirements finalization operation', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Reject contradictory confirmed scope.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(130),
@@ -236,7 +241,7 @@ describe('V3 requirements finalization operation', () => {
         operationId: id(132),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_REQUIREMENTS_SCOPE_CONFLICT');
+    ).rejects.toThrow('STARCODE_REQUIREMENTS_SCOPE_CONFLICT');
   });
 
   it('binds governed execution to an explicit implementation scope in the plan authority', async () => {
@@ -244,7 +249,7 @@ describe('V3 requirements finalization operation', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Persist an executable path boundary with the plan.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(133),
@@ -280,7 +285,7 @@ describe('V3 requirements finalization operation', () => {
         operationId: id(136),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_IMPLEMENTATION_SCOPE_REQUIRED');
+    ).rejects.toThrow('STARCODE_IMPLEMENTATION_SCOPE_REQUIRED');
 
     const firstPlan = await reviseV3Plan({
       projectRoot: root,
@@ -349,12 +354,12 @@ describe('V3 requirements finalization operation', () => {
     });
   });
 
-  it('binds a missing scope to an already-running local Man plan without changing the plan', async () => {
+  it('binds a missing scope to an already-running local Star plan without changing the plan', async () => {
     const { sessionId } = await bootstrap(root, false, false);
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Bind a legacy execution boundary without changing behavior.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       implementationScope: { include: [], exclude: [], modules: [] },
@@ -415,7 +420,7 @@ describe('V3 requirements finalization operation', () => {
           activeClaimCount: 0,
         },
       ),
-    ).toThrow('MANCODE_IMPLEMENTATION_SCOPE_REQUIRED');
+    ).toThrow('STARCODE_IMPLEMENTATION_SCOPE_REQUIRED');
 
     await expect(
       reviseV3Plan({
@@ -432,7 +437,7 @@ describe('V3 requirements finalization operation', () => {
         operationId: id(144),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_EXECUTION_SCOPE_BINDING_PLAN_CHANGED');
+    ).rejects.toThrow('STARCODE_EXECUTION_SCOPE_BINDING_PLAN_CHANGED');
 
     const bound = await reviseV3Plan({
       projectRoot: root,
@@ -489,7 +494,7 @@ describe('V3 requirements finalization operation', () => {
         operationId: id(146),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_EXECUTION_SCOPE_ALREADY_BOUND');
+    ).rejects.toThrow('STARCODE_EXECUTION_SCOPE_ALREADY_BOUND');
   });
 
   it('requires an open blocker for an incomplete clarification draft', async () => {
@@ -497,7 +502,7 @@ describe('V3 requirements finalization operation', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Persist an incomplete clarification safely.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(14),
@@ -522,7 +527,7 @@ describe('V3 requirements finalization operation', () => {
         operationId: id(16),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_REQUIREMENTS_DRAFT_BLOCKER_REQUIRED');
+    ).rejects.toThrow('STARCODE_REQUIREMENTS_DRAFT_BLOCKER_REQUIRED');
   });
 
   it('repairs or aborts an actual requirements draft at every declared crash point', async () => {
@@ -534,7 +539,7 @@ describe('V3 requirements finalization operation', () => {
       const created = await createV3Workflow({
         projectRoot: caseRoot,
         task: 'Resume clarification after an interrupted draft write.',
-        workflowMode: 'man',
+        workflowMode: 'star',
         sessionId,
         client: 'vitest',
         taskId: id(17),
@@ -558,7 +563,7 @@ describe('V3 requirements finalization operation', () => {
             now: NOW,
           }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       const recovered = await executeOperationRecovery({
         projectRoot: caseRoot,
@@ -607,7 +612,7 @@ describe('V3 requirements finalization operation', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Coordinate requirements for a shared V3 workflow.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -659,7 +664,7 @@ describe('V3 requirements finalization operation', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Prepare a V3 plan revision contract.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(70),
@@ -820,7 +825,7 @@ describe('V3 requirements finalization operation', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Confirm an existing plan without invalidating its evidence.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(100),
@@ -906,7 +911,7 @@ describe('V3 requirements finalization operation', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Complete a shared task without leaving an active claim behind.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -932,7 +937,7 @@ describe('V3 requirements finalization operation', () => {
       taskRef: created.taskRef,
       sessionId,
       expectedTaskRevision: finalized.metadata.revision,
-      plan: CONFIRMED_MANTEAM_PLAN,
+      plan: CONFIRMED_STARTEAM_PLAN,
       planDecision: 'governed_execution',
       operationId: id(93),
       now: NOW,
@@ -1045,7 +1050,7 @@ describe('V3 requirements finalization operation', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Record a local V3 checkpoint.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: id(80),
@@ -1113,7 +1118,7 @@ describe('V3 requirements finalization operation', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Record a shared V3 checkpoint.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -1158,7 +1163,7 @@ describe('V3 requirements finalization operation', () => {
       const created = await createV3Workflow({
         projectRoot: caseRoot,
         task: 'Exercise a real plan revision crash boundary.',
-        workflowMode: 'man',
+        workflowMode: 'star',
         sessionId,
         client: 'vitest',
         taskId: id(10),
@@ -1197,7 +1202,7 @@ describe('V3 requirements finalization operation', () => {
             now: NOW,
           }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       const recovered = await executeOperationRecovery({
         projectRoot: caseRoot,

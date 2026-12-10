@@ -72,7 +72,7 @@ export async function writeOperationRecoveryPayload(
     ) {
       return existing;
     }
-    throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_CONFLICT');
+    throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_CONFLICT');
   }
 }
 
@@ -110,7 +110,7 @@ export async function writeOperationRecoveryPayloadVersion(
     ) {
       return existing;
     }
-    throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_CONFLICT');
+    throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_CONFLICT');
   }
 }
 
@@ -144,7 +144,7 @@ async function readOperationRecoveryPayloadAtPath(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_OPERATION_RECOVERY_PAYLOAD_CORRUPT');
+      throw new Error('STARCODE_OPERATION_RECOVERY_PAYLOAD_CORRUPT');
     }
     throw error;
   }

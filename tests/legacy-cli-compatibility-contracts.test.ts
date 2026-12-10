@@ -30,17 +30,24 @@ import { VERSION } from '../src/version.js';
 
 const NOW = new Date('2026-07-22T08:00:00.000Z');
 const LEGACY_FIXTURE = fileURLToPath(
-  new URL('./fixtures/legacy-cli/mancode-0.3.18.tgz', import.meta.url),
+  new URL('./fixtures/legacy-cli/starcode-0.3.18.tgz', import.meta.url),
 );
 const LEGACY_INTEGRITY =
-  'sha512-7jqphIAgW+XlTZWFwK06ekPOt//g4q9A+3KZJeSjZCdh3d4Rsb0Akgn3ku5Ayc1URZAtPJVPqLdqgxfCaszlWg==';
+  'sha512-Pr4rr9Ws2BzkIRw59QzGdct45g51h6MG5MnivJzNY28C3zHlDS+xtZFzgAHxolzUVoX+YrBw2Gd1iUGc7ttxaw==';
 
-describe('published 0.3.18 CLI compatibility boundary', () => {
+describe('derived 0.3.18 format compatibility boundary', () => {
   const roots: string[] = [];
 
   afterEach(async () => {
     await Promise.all(
-      roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+      roots.splice(0).map((root) =>
+        rm(root, {
+          recursive: true,
+          force: true,
+          maxRetries: 10,
+          retryDelay: 100,
+        }),
+      ),
     );
   });
 
@@ -53,7 +60,7 @@ describe('published 0.3.18 CLI compatibility boundary', () => {
       `sha512-${createHash('sha512').update(fixture).digest('base64')}`,
     ).toBe(LEGACY_INTEGRITY);
     const extractionRoot = await mkdtemp(
-      path.join(process.cwd(), 'node_modules', '.mancode-legacy-cli-'),
+      path.join(process.cwd(), 'node_modules', '.starcode-legacy-cli-'),
     );
     roots.push(extractionRoot);
     const legacyPackageRoot = path.join(extractionRoot, 'package');
@@ -68,13 +75,13 @@ describe('published 0.3.18 CLI compatibility boundary', () => {
       exports: Record<string, string>;
     };
     expect(packageMetadata).toMatchObject({
-      name: 'mancode',
+      name: 'starcode',
       version: '0.3.18',
-      bin: { mancode: 'dist/cli.js' },
+      bin: { starcode: 'dist/cli.js' },
       exports: { '.': './dist/index.js' },
     });
     expect(legacyCli).toBe(
-      path.join(legacyPackageRoot, packageMetadata.bin.mancode),
+      path.join(legacyPackageRoot, packageMetadata.bin.starcode),
     );
     await expect(
       readFile(path.join(legacyPackageRoot, 'dist', 'index.js'), 'utf8'),
@@ -88,7 +95,7 @@ describe('published 0.3.18 CLI compatibility boundary', () => {
     expect(version.stdout.trim()).toBe('0.3.18');
 
     const root = await mkdtemp(
-      path.join(tmpdir(), 'mancode-legacy-cli-compatibility-'),
+      path.join(tmpdir(), 'starcode-legacy-cli-compatibility-'),
     );
     roots.push(root);
     await initializeV3Project({
@@ -115,13 +122,13 @@ describe('published 0.3.18 CLI compatibility boundary', () => {
     });
 
     const manifest = JSON.parse(
-      await readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+      await readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
     ) as { manifestVersion: number; minWriterVersion: string };
     expect(manifest).toMatchObject({
       manifestVersion: 2,
       minWriterVersion: VERSION,
     });
-    const authorityBefore = await snapshotTree(path.join(root, '.mancode'));
+    const authorityBefore = await snapshotTree(path.join(root, '.starcode'));
 
     const result = await runLegacyCli(
       legacyCli,
@@ -144,12 +151,12 @@ describe('published 0.3.18 CLI compatibility boundary', () => {
     expect(JSON.parse(result.stdout)).toEqual({
       schemaVersion: 1,
       error: {
-        code: 'MANCODE_TEAM_POLICY_UPDATE_FAILED',
+        code: 'STARCODE_TEAM_POLICY_UPDATE_FAILED',
         message:
           'schema manifest contains unknown field(s): workflowPolicyDefaults',
       },
     });
-    expect(await snapshotTree(path.join(root, '.mancode'))).toEqual(
+    expect(await snapshotTree(path.join(root, '.starcode'))).toEqual(
       authorityBefore,
     );
     expect(await snapshotTree(rootBin)).toEqual(rootBinBefore);

@@ -33,10 +33,10 @@ export function createGitRefTaskBundle(
 ): GitRefTaskBundleV1 {
   const { task } = input;
   if (task.metadata.taskRef.namespace !== 'shared') {
-    throw new Error('MANCODE_REMOTE_COORDINATION_REQUIRES_SHARED_TASK');
+    throw new Error('STARCODE_REMOTE_COORDINATION_REQUIRES_SHARED_TASK');
   }
   if (task.aggregate === null) {
-    throw new Error('MANCODE_TASK_UNAVAILABLE');
+    throw new Error('STARCODE_TASK_UNAVAILABLE');
   }
   const artifacts: GitRefTaskBundleArtifactV1[] = [
     artifact('metadata', 'metadata.json', task.metadata),
@@ -101,7 +101,7 @@ export async function assertGitRefBundleCodeReachable(
       },
     );
   } catch {
-    throw new Error('MANCODE_TASK_BUNDLE_CODE_UNREACHABLE');
+    throw new Error('STARCODE_TASK_BUNDLE_CODE_UNREACHABLE');
   }
 }
 
@@ -112,12 +112,12 @@ export async function quarantineGitRefTaskBundle(
   bundle: GitRefTaskBundleV1,
 ): Promise<string> {
   if (!Number.isSafeInteger(remoteRevision) || remoteRevision < 1) {
-    throw new Error('MANCODE_TRANSPORT_REVISION_INVALID');
+    throw new Error('STARCODE_TRANSPORT_REVISION_INVALID');
   }
   const parsed = parseGitRefTaskBundle(bundle);
   const directory = path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'quarantine',
     'git-ref',
@@ -125,7 +125,7 @@ export async function quarantineGitRefTaskBundle(
     String(remoteRevision),
   );
   await ensureFixedDirectory(projectRoot, [
-    '.mancode',
+    '.starcode',
     'local',
     'quarantine',
     'git-ref',
@@ -156,12 +156,12 @@ export async function readQuarantinedGitRefTaskBundle(
   },
 ): Promise<GitRefTaskBundleV1 | null> {
   if (!Number.isSafeInteger(remoteRevision) || remoteRevision < 1) {
-    throw new Error('MANCODE_TRANSPORT_REVISION_INVALID');
+    throw new Error('STARCODE_TRANSPORT_REVISION_INVALID');
   }
   const parsedTaskRef = parseTaskRefValue(taskRef);
   const directory = path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'quarantine',
     'git-ref',
@@ -171,7 +171,7 @@ export async function readQuarantinedGitRefTaskBundle(
   let entries: string[];
   try {
     await assertFixedDirectory(projectRoot, [
-      '.mancode',
+      '.starcode',
       'local',
       'quarantine',
       'git-ref',
@@ -189,7 +189,7 @@ export async function readQuarantinedGitRefTaskBundle(
     const target = path.join(directory, entry);
     const before = await lstat(target);
     if (!before.isFile() || before.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     const bundle = parseGitRefTaskBundle(
       JSON.parse(await readFile(target, 'utf8')),
@@ -201,7 +201,7 @@ export async function readQuarantinedGitRefTaskBundle(
       before.dev !== after.dev ||
       before.ino !== after.ino
     ) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     if (
       sameTaskRef(bundle.taskRef, parsedTaskRef) &&
@@ -214,7 +214,7 @@ export async function readQuarantinedGitRefTaskBundle(
     }
   }
   if (matches.length > 1) {
-    throw new Error('MANCODE_TRANSPORT_CACHE_CORRUPT');
+    throw new Error('STARCODE_TRANSPORT_CACHE_CORRUPT');
   }
   return matches[0] ?? null;
 }
@@ -241,7 +241,7 @@ function parseCodeRef(value: { branch: string; head: string }) {
     typeof value.head !== 'string' ||
     !/^[0-9a-f]{40,64}$/.test(value.head)
   ) {
-    throw new Error('MANCODE_TASK_BUNDLE_CODE_REF_INVALID');
+    throw new Error('STARCODE_TASK_BUNDLE_CODE_REF_INVALID');
   }
   return { branch: value.branch, head: value.head };
 }
@@ -260,7 +260,7 @@ async function ensureFixedDirectory(
     }
     const entry = await lstat(current);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   }
 }
@@ -274,7 +274,7 @@ async function assertFixedDirectory(
     current = path.join(current, segment);
     const entry = await lstat(current);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   }
 }

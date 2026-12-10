@@ -22,7 +22,7 @@ describe('local diagnostics contract', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-diagnostics-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-diagnostics-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await initializeV3Project({
@@ -35,7 +35,12 @@ describe('local diagnostics contract', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('stores only fixed aggregate counts and drops them immediately when disabled', async () => {
@@ -80,7 +85,7 @@ describe('local diagnostics contract', () => {
       });
       expect(await contextDiagnostics(root, 'invalid', { json: true })).toBe(2);
       expect(JSON.parse(String(logs.mock.calls.at(-1)?.[0]))).toMatchObject({
-        error: { code: 'MANCODE_DIAGNOSTICS_ACTION_INVALID' },
+        error: { code: 'STARCODE_DIAGNOSTICS_ACTION_INVALID' },
       });
     } finally {
       logs.mockRestore();
@@ -91,15 +96,15 @@ describe('local diagnostics contract', () => {
   it('maps only classified V3 error codes to aggregate counters', async () => {
     await recordV3ErrorDiagnostic(
       root,
-      new Error('MANCODE_EXPECTED_REVISION_CONFLICT'),
+      new Error('STARCODE_EXPECTED_REVISION_CONFLICT'),
       NOW,
     );
     await recordV3ErrorDiagnostic(
       root,
-      new Error('MANCODE_CONTEXT_STALE'),
+      new Error('STARCODE_CONTEXT_STALE'),
       NOW,
     );
-    await recordV3ErrorDiagnostic(root, new Error('MANCODE_SPLIT_BRAIN'), NOW);
+    await recordV3ErrorDiagnostic(root, new Error('STARCODE_SPLIT_BRAIN'), NOW);
     await recordV3ErrorDiagnostic(root, new Error('unclassified failure'), NOW);
 
     await expect(readLocalDiagnostics(root)).resolves.toMatchObject({

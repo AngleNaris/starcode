@@ -33,7 +33,7 @@ describe('TaskLocator and ArtifactRef resolver', () => {
       recursive: true,
     });
     await expect(locateTask(root, TASK_ID)).rejects.toThrow(
-      'MANCODE_TASK_AMBIGUOUS',
+      'STARCODE_TASK_AMBIGUOUS',
     );
     await expect(locateTask(root, `shared:${TASK_ID}`)).resolves.toMatchObject({
       taskRef: { namespace: 'shared', taskId: TASK_ID },
@@ -62,7 +62,7 @@ describe('TaskLocator and ArtifactRef resolver', () => {
         ...requirements,
         artifactId: REPORT_ID,
       }),
-    ).toThrow('MANCODE_ARTIFACT_PATH_UNSAFE');
+    ).toThrow('STARCODE_ARTIFACT_PATH_UNSAFE');
 
     const outside = path.join(root, 'outside.md');
     await writeFile(outside, 'private data\n');
@@ -75,13 +75,13 @@ describe('TaskLocator and ArtifactRef resolver', () => {
     await mkdir(path.dirname(reportPath), { recursive: true });
     await symlink(outside, reportPath);
     await expect(readTaskArtifact(root, report)).rejects.toThrow(
-      'MANCODE_ARTIFACT_PATH_UNSAFE',
+      'STARCODE_ARTIFACT_PATH_UNSAFE',
     );
   });
 });
 
 async function temporaryProjectRoot(): Promise<string> {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'mancode-task-locator-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'starcode-task-locator-'));
   roots.push(root);
   return root;
 }

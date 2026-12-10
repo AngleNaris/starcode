@@ -32,10 +32,10 @@ export interface InitPrompter {
     writeThroughAvailable: boolean;
   }): Promise<'replace' | 'write-through' | 'exit'>;
   /**
-   * Optional: asked when `.mancode` holds only non-Continuity scratch.
+   * Optional: asked when `.starcode` holds only non-Continuity scratch.
    * Prompters without this method get the safe default (`exit`).
    */
-  resolveScratchMancodeTarget?(context: {
+  resolveScratchStarcodeTarget?(context: {
     locale: InitLocale;
     entries: readonly string[];
   }): Promise<'relocate' | 'exit'>;
@@ -79,13 +79,19 @@ export function detectNativeSystemLocale(
 
   if (platform === 'win32') {
     return cleanLocaleOutput(
-      runCommand('powershell.exe', [
-        '-NoLogo',
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        '[System.Globalization.CultureInfo]::CurrentUICulture.Name',
-      ]),
+      runCommand(
+        path.join(
+          process.env.SystemRoot ?? 'C:\\Windows',
+          'System32/WindowsPowerShell/v1.0/powershell.exe',
+        ),
+        [
+          '-NoLogo',
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          '[System.Globalization.CultureInfo]::CurrentUICulture.Name',
+        ],
+      ),
     );
   }
 
@@ -125,7 +131,7 @@ function runLocaleCommand(
     const output = execFileSync(command, [...args], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 2_000,
+      timeout: 8_000,
       windowsHide: true,
     });
     return cleanLocaleOutput(output);
@@ -219,8 +225,8 @@ export function createTerminalPrompter(): InitPrompter {
           sharedPrivacy ??
           (await choose(
             locale === 'zh-CN'
-              ? '开启项目共享内容增强保护？作用于 mancode 共享写入和输出；以后关闭也不降级项目格式 [y/N/q]: '
-              : 'Enable project-shared content protection? Covers mancode shared writes/outputs; disabling does not downgrade the project format [y/N/q]: ',
+              ? '开启项目共享内容增强保护？作用于 starcode 共享写入和输出；以后关闭也不降级项目格式 [y/N/q]: '
+              : 'Enable project-shared content protection? Covers starcode shared writes/outputs; disabling does not downgrade the project format [y/N/q]: ',
           ));
         return shared === null ? null : { sharedPrivacy: shared };
       } catch {
@@ -326,8 +332,8 @@ export function createTerminalPrompter(): InitPrompter {
         if (writeThroughAvailable) {
           console.log(
             locale === 'zh-CN'
-              ? '3. 保留链接，mancode 直接读写其解析目标（CLAUDE.md -> AGENTS.md 约定）'
-              : '3. Keep the link(s); mancode reads and writes the resolved file (CLAUDE.md -> AGENTS.md convention)',
+              ? '3. 保留链接，starcode 直接读写其解析目标（CLAUDE.md -> AGENTS.md 约定）'
+              : '3. Keep the link(s); starcode reads and writes the resolved file (CLAUDE.md -> AGENTS.md convention)',
           );
         }
         const answer = (
@@ -346,20 +352,20 @@ export function createTerminalPrompter(): InitPrompter {
         rl.close();
       }
     },
-    async resolveScratchMancodeTarget({ locale, entries }) {
+    async resolveScratchStarcodeTarget({ locale, entries }) {
       const rl = createInterface({ input: stdin, output: stdout });
       try {
         console.log(
           locale === 'zh-CN'
-            ? '\n`.mancode` 已存在，但只包含非 Continuity 的本地草稿（发布工件、其他工具备份）：'
-            : '\n`.mancode` exists but contains only non-Continuity local scratch (release artifacts, other-tool backups):',
+            ? '\n`.starcode` 已存在，但只包含非 Continuity 的本地草稿（发布工件、其他工具备份）：'
+            : '\n`.starcode` exists but contains only non-Continuity local scratch (release artifacts, other-tool backups):',
         );
-        for (const entry of entries) console.log(`  .mancode/${entry}`);
+        for (const entry of entries) console.log(`  .starcode/${entry}`);
         console.log(locale === 'zh-CN' ? '1. 退出' : '1. Exit');
         console.log(
           locale === 'zh-CN'
-            ? '2. 把 `.mancode` 移到一边（内容保留）并继续初始化；成功后原样归位到 `.mancode/local/`'
-            : '2. Move `.mancode` aside (content preserved) and continue; it is restored under `.mancode/local/` after success',
+            ? '2. 把 `.starcode` 移到一边（内容保留）并继续初始化；成功后原样归位到 `.starcode/local/`'
+            : '2. Move `.starcode` aside (content preserved) and continue; it is restored under `.starcode/local/` after success',
         );
         const answer = (
           await rl.question(

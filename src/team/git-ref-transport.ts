@@ -60,7 +60,7 @@ import {
 import type { CoordinationCapabilitiesV1 } from './transport.js';
 
 const execFile = promisify(execFileCallback);
-const TEAM_REF = 'refs/mancode/team';
+const TEAM_REF = 'refs/starcode/team';
 const MAX_MANIFEST_BYTES = 1_000_000;
 const MAX_ACTOR_PROFILES = 256;
 const MAX_OWNERSHIP_FENCES = 512;
@@ -296,7 +296,7 @@ export async function resolveGitRefRemoteIdentityHash(
   remote: string,
 ): Promise<string> {
   if (!projectRoot.trim() || !remote.trim() || remote.includes('\0')) {
-    throw new Error('MANCODE_TRANSPORT_REMOTE_INVALID');
+    throw new Error('STARCODE_TRANSPORT_REMOTE_INVALID');
   }
   let configured = remote;
   try {
@@ -320,7 +320,7 @@ export async function resolveGitRefRemoteIdentityHash(
     ),
   ].sort(compareUtf8);
   if (identities.length === 0) {
-    throw new Error('MANCODE_TRANSPORT_REMOTE_INVALID');
+    throw new Error('STARCODE_TRANSPORT_REMOTE_INVALID');
   }
   return digestCanonicalJson({ remoteIdentities: identities });
 }
@@ -341,10 +341,10 @@ export class GitRefTeamManifestStore {
 
   constructor(options: GitRefTeamManifestStoreOptions) {
     if (!options.projectRoot.trim()) {
-      throw new Error('MANCODE_TRANSPORT_PROJECT_ROOT_INVALID');
+      throw new Error('STARCODE_TRANSPORT_PROJECT_ROOT_INVALID');
     }
     if (!options.remote.trim() || options.remote.includes('\0')) {
-      throw new Error('MANCODE_TRANSPORT_REMOTE_INVALID');
+      throw new Error('STARCODE_TRANSPORT_REMOTE_INVALID');
     }
     assertUlid(options.workspaceId, 'git-ref workspaceId');
     if (options.schemaEpoch !== undefined) {
@@ -412,17 +412,17 @@ export class GitRefTeamManifestStore {
       `${remoteCommit}:manifest.json`,
     );
     if (Buffer.byteLength(content, 'utf8') > MAX_MANIFEST_BYTES) {
-      throw new Error('MANCODE_TRANSPORT_MANIFEST_TOO_LARGE');
+      throw new Error('STARCODE_TRANSPORT_MANIFEST_TOO_LARGE');
     }
     let value: unknown;
     try {
       value = JSON.parse(content);
     } catch {
-      throw new Error('MANCODE_TRANSPORT_MANIFEST_INVALID');
+      throw new Error('STARCODE_TRANSPORT_MANIFEST_INVALID');
     }
     const manifest = parseGitRefTeamManifest(value);
     if (manifest.workspaceId !== this.workspaceId) {
-      throw new Error('MANCODE_TRANSPORT_WORKSPACE_MISMATCH');
+      throw new Error('STARCODE_TRANSPORT_WORKSPACE_MISMATCH');
     }
     if (validateExpectedHeader) {
       assertExpectedHeader(manifest, this.expectedHeader);
@@ -492,7 +492,7 @@ export class GitRefTeamManifestStore {
     const current = await this.inspectPrivacyPolicyAuthority();
     const manifest = current.manifest;
     if (manifest === null || current.receipt === null)
-      throw new Error('MANCODE_TRANSPORT_AUTHORITY_REQUIRED');
+      throw new Error('STARCODE_TRANSPORT_AUTHORITY_REQUIRED');
     assertActiveAuthority(manifest);
     assertAuthorityActorJoined(manifest, input.actorId);
     if (
@@ -502,7 +502,7 @@ export class GitRefTeamManifestStore {
       return { receipt: current.receipt, remoteRevision: manifest.revision };
     }
     if (manifest.revision !== input.expectedRemoteRevision)
-      throw new Error('MANCODE_TRANSPORT_REVISION_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_REVISION_CONFLICT');
     assertGitRefPrivacyReference(
       manifest.privacyPolicy ?? null,
       input.beforePrivacyPolicy,
@@ -519,7 +519,7 @@ export class GitRefTeamManifestStore {
       target.policy.lastOperationId !== input.operationId ||
       target.exclusions.lastOperationId !== input.operationId
     )
-      throw new Error('MANCODE_PRIVACY_REMOTE_OPERATION_MISMATCH');
+      throw new Error('STARCODE_PRIVACY_REMOTE_OPERATION_MISMATCH');
     assertGitRefManifestPrivacyAllowed(manifest, target);
     const timestamp = this.now().toISOString();
     const receipt = createMutationReceipt({
@@ -569,7 +569,7 @@ export class GitRefTeamManifestStore {
     assertActiveAuthority(current.manifest);
     const currentRevision = current.manifest?.revision ?? 0;
     if (currentRevision !== expectedRevision) {
-      throw new Error('MANCODE_TRANSPORT_REVISION_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_REVISION_CONFLICT');
     }
     const timestamp = this.now().toISOString();
     const actorProfiles = upsertActorProfile(
@@ -628,7 +628,7 @@ export class GitRefTeamManifestStore {
     assertActiveAuthority(current.manifest);
     const currentRevision = current.manifest?.revision ?? 0;
     if (currentRevision !== expectedRevision) {
-      throw new Error('MANCODE_TRANSPORT_REVISION_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_REVISION_CONFLICT');
     }
     const base =
       current.manifest ??
@@ -643,15 +643,15 @@ export class GitRefTeamManifestStore {
       (previousTaskBundle?.bundleDigest ?? null) !==
       input.expectedTaskBundleDigest
     ) {
-      throw new Error('MANCODE_TASK_BUNDLE_DIVERGED');
+      throw new Error('STARCODE_TASK_BUNDLE_DIVERGED');
     }
     if (
       !base.actorProfiles.some((profile) => profile.actorId === input.actorId)
     ) {
-      throw new Error('MANCODE_TRANSPORT_ACTOR_NOT_JOINED');
+      throw new Error('STARCODE_TRANSPORT_ACTOR_NOT_JOINED');
     }
     if ((previousFence?.ownershipEpoch ?? 0) !== expectedOwnershipEpoch) {
-      throw new Error('MANCODE_TRANSPORT_OWNERSHIP_EPOCH_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_OWNERSHIP_EPOCH_CONFLICT');
     }
     const nextRevision = currentRevision + 1;
     const fence = parseGitRefOwnershipFence(input.ownershipFence);
@@ -770,7 +770,7 @@ export class GitRefTeamManifestStore {
     if (currentRevision !== expectedRevision) {
       const committed = committedAuthorityMutation(current, input);
       if (committed !== null) return committed;
-      throw new Error('MANCODE_TRANSPORT_REVISION_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_REVISION_CONFLICT');
     }
     switch (input.action) {
       case 'establish':
@@ -845,30 +845,30 @@ export class GitRefTeamManifestStore {
             'git-ref authority expectedRemoteTransportEpoch',
           );
     if (remoteEpoch !== expectedRemoteEpoch) {
-      throw new Error('MANCODE_TRANSPORT_EPOCH_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_EPOCH_CONFLICT');
     }
     const targetEpoch = parsePositiveInteger(
       input.targetTransportEpoch,
       'git-ref authority targetTransportEpoch',
     );
     if (expectedPriorEpoch !== null && targetEpoch <= expectedPriorEpoch) {
-      throw new Error('MANCODE_TRANSPORT_EPOCH_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_EPOCH_CONFLICT');
     }
     if (this.initialHeader.transportEpoch !== targetEpoch) {
-      throw new Error('MANCODE_TRANSPORT_TRANSPORT_EPOCH_MISMATCH');
+      throw new Error('STARCODE_TRANSPORT_TRANSPORT_EPOCH_MISMATCH');
     }
     if (
       current.manifest !== null &&
       (current.manifest.schemaEpoch !== this.initialHeader.schemaEpoch ||
         this.initialHeader.configRevision <= current.manifest.configRevision)
     ) {
-      throw new Error('MANCODE_TRANSPORT_HEADER_TRANSITION_INVALID');
+      throw new Error('STARCODE_TRANSPORT_HEADER_TRANSITION_INVALID');
     }
     if (
       current.manifest !== null &&
       current.manifest.authorityState !== 'tombstoned'
     ) {
-      throw new Error('MANCODE_TRANSPORT_AUTHORITY_NOT_TOMBSTONED');
+      throw new Error('STARCODE_TRANSPORT_AUTHORITY_NOT_TOMBSTONED');
     }
     if (current.manifest?.authorityState === 'tombstoned') {
       const predecessor = current.manifest.authorityTombstone;
@@ -882,7 +882,7 @@ export class GitRefTeamManifestStore {
         expectedPriorEpoch !== null &&
         targetEpoch > expectedPriorEpoch;
       if (!directGitRefSuccessor && !returnedFromLocalSuccessor) {
-        throw new Error('MANCODE_TRANSPORT_TOMBSTONE_SUCCESSOR_MISMATCH');
+        throw new Error('STARCODE_TRANSPORT_TOMBSTONE_SUCCESSOR_MISMATCH');
       }
     }
     const nextRevision =
@@ -900,7 +900,7 @@ export class GitRefTeamManifestStore {
       'git-ref authority actorProfiles',
     );
     if (!actorProfiles.some((profile) => profile.actorId === input.actorId)) {
-      throw new Error('MANCODE_TRANSPORT_ACTOR_NOT_JOINED');
+      throw new Error('STARCODE_TRANSPORT_ACTOR_NOT_JOINED');
     }
     const ownershipFences = parseBoundedArray(
       input.ownershipFences,
@@ -936,7 +936,7 @@ export class GitRefTeamManifestStore {
         fence.remoteRevision !== nextRevision ||
         fence.lastOperationId !== input.operationId
       ) {
-        throw new Error('MANCODE_TRANSPORT_FENCE_REVISION_INVALID');
+        throw new Error('STARCODE_TRANSPORT_FENCE_REVISION_INVALID');
       }
     }
     for (const claim of claims) {
@@ -948,12 +948,12 @@ export class GitRefTeamManifestStore {
         claim.lastOperationId !== input.operationId ||
         claim.authority.remoteRevision !== String(nextRevision)
       ) {
-        throw new Error('MANCODE_TRANSPORT_CLAIM_AUTHORITY_MISMATCH');
+        throw new Error('STARCODE_TRANSPORT_CLAIM_AUTHORITY_MISMATCH');
       }
     }
     for (const handoff of handoffs) {
       if (handoff.transport.mode !== 'git-ref') {
-        throw new Error('MANCODE_TRANSPORT_HANDOFF_AUTHORITY_MISMATCH');
+        throw new Error('STARCODE_TRANSPORT_HANDOFF_AUTHORITY_MISMATCH');
       }
     }
     const receipt = createMutationReceipt({
@@ -1018,7 +1018,7 @@ export class GitRefTeamManifestStore {
       'git-ref authority successorEpoch',
     );
     if (successorEpoch <= manifest.transportEpoch) {
-      throw new Error('MANCODE_TRANSPORT_EPOCH_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_EPOCH_CONFLICT');
     }
     const nextRevision = manifest.revision + 1;
     const timestamp = this.now().toISOString();
@@ -1069,7 +1069,7 @@ export class GitRefTeamManifestStore {
     assertExpectedHeader(manifest, this.expectedHeader);
     assertAuthorityActorJoined(manifest, input.actorId);
     if (manifest.authorityFreeze?.operationId !== freezeOperationId) {
-      throw new Error('MANCODE_TRANSPORT_FREEZE_OPERATION_MISMATCH');
+      throw new Error('STARCODE_TRANSPORT_FREEZE_OPERATION_MISMATCH');
     }
     const nextRevision = manifest.revision + 1;
     const timestamp = this.now().toISOString();
@@ -1121,7 +1121,7 @@ export class GitRefTeamManifestStore {
       manifest.authorityFreeze.successorMode !== input.successorMode ||
       manifest.authorityFreeze.successorEpoch !== successorEpoch
     ) {
-      throw new Error('MANCODE_TRANSPORT_EPOCH_CONFLICT');
+      throw new Error('STARCODE_TRANSPORT_EPOCH_CONFLICT');
     }
     const nextRevision = manifest.revision + 1;
     const timestamp = this.now().toISOString();
@@ -1248,7 +1248,7 @@ function requireAuthorityState(
     manifest.authorityState !== state ||
     manifest.transportEpoch !== expectedTransportEpoch
   ) {
-    throw new Error('MANCODE_TRANSPORT_AUTHORITY_STATE_CONFLICT');
+    throw new Error('STARCODE_TRANSPORT_AUTHORITY_STATE_CONFLICT');
   }
   return manifest;
 }
@@ -1258,7 +1258,7 @@ function assertAuthorityActorJoined(
   actorId: Ulid,
 ): void {
   if (!manifest.actorProfiles.some((profile) => profile.actorId === actorId)) {
-    throw new Error('MANCODE_TRANSPORT_ACTOR_NOT_JOINED');
+    throw new Error('STARCODE_TRANSPORT_ACTOR_NOT_JOINED');
   }
 }
 
@@ -1308,7 +1308,7 @@ export function parseGitRefPrivacyPolicySnapshot(
     policy.exclusions.revision !== exclusions.revision ||
     policy.exclusions.digest !== digestCanonicalJson(exclusions)
   )
-    throw new Error('MANCODE_TRANSPORT_PRIVACY_DIGEST_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_PRIVACY_DIGEST_MISMATCH');
   return { policy, exclusions, digest: digestCanonicalJson(policy) };
 }
 
@@ -1320,7 +1320,7 @@ export function assertGitRefPrivacyReference(
     (snapshot?.policy.revision ?? 0) !== (reference?.revision ?? 0) ||
     (snapshot?.digest ?? null) !== (reference?.digest ?? null)
   )
-    throw new Error('MANCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH');
 }
 
 export function assertGitRefManifestPrivacyAllowed(
@@ -1483,7 +1483,7 @@ export function parseGitRefTeamManifest(value: unknown): GitRefTeamManifestV1 {
     (compareSemver(manifest.minReaderVersion, PRIVACY_MIN_VERSION) < 0 ||
       compareSemver(manifest.minWriterVersion, PRIVACY_MIN_VERSION) < 0)
   )
-    throw new Error('MANCODE_TRANSPORT_PRIVACY_VERSION_REQUIRED');
+    throw new Error('STARCODE_TRANSPORT_PRIVACY_VERSION_REQUIRED');
   assertGitRefManifestPrivacyAllowed(manifest);
   assertManifestUniqueness(manifest);
   assertManifestCrossEntityConsistency(manifest, legacyProfileManifest);
@@ -1610,7 +1610,7 @@ export function parseGitRefTaskBundle(value: unknown): GitRefTaskBundleV1 {
   assertTaskBundleConsistency(bundle);
   const { bundleDigest: _digest, ...body } = bundle;
   if (bundle.bundleDigest !== gitRefTaskBundleDigest(body)) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_DIGEST_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_DIGEST_MISMATCH');
   }
   return bundle;
 }
@@ -1795,13 +1795,13 @@ function assertCoordinationMutation(input: {
     taskBundle,
   } = input;
   if (!sameTaskRef(fence.taskRef, taskRef)) {
-    throw new Error('MANCODE_TRANSPORT_TASK_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_TASK_MISMATCH');
   }
   if (
     fence.remoteRevision !== nextRevision ||
     fence.lastOperationId !== operationId
   ) {
-    throw new Error('MANCODE_TRANSPORT_FENCE_REVISION_INVALID');
+    throw new Error('STARCODE_TRANSPORT_FENCE_REVISION_INVALID');
   }
   const changes = assertEntityReplacementTransitions({
     operationId,
@@ -1813,7 +1813,7 @@ function assertCoordinationMutation(input: {
     handoffs,
   });
   if (previousTaskBundle !== undefined && taskBundle === null) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_REMOVAL_FORBIDDEN');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_REMOVAL_FORBIDDEN');
   }
   const metadata =
     taskBundle === null ? null : metadataFromTaskBundle(taskBundle);
@@ -1822,7 +1822,7 @@ function assertCoordinationMutation(input: {
     (metadata.ownerActorId !== fence.ownerActorId ||
       metadata.ownershipEpoch !== fence.ownershipEpoch)
   ) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_FENCE_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_FENCE_MISMATCH');
   }
   if (previousFence === undefined) {
     if (
@@ -1830,15 +1830,15 @@ function assertCoordinationMutation(input: {
       fence.ownershipEpoch !== 0 ||
       fence.ownerActorId !== actorId
     ) {
-      throw new Error('MANCODE_TRANSPORT_OWNERSHIP_FENCE_BOOTSTRAP_INVALID');
+      throw new Error('STARCODE_TRANSPORT_OWNERSHIP_FENCE_BOOTSTRAP_INVALID');
     }
   } else {
     if (fence.taskRevision < previousFence.taskRevision) {
-      throw new Error('MANCODE_TRANSPORT_TASK_REVISION_REGRESSION');
+      throw new Error('STARCODE_TRANSPORT_TASK_REVISION_REGRESSION');
     }
     if (fence.ownerActorId === previousFence.ownerActorId) {
       if (fence.ownershipEpoch !== previousFence.ownershipEpoch) {
-        throw new Error('MANCODE_TRANSPORT_OWNER_MISMATCH');
+        throw new Error('STARCODE_TRANSPORT_OWNER_MISMATCH');
       }
       assertSameOwnerMutationAuthorized({
         actorId,
@@ -1867,7 +1867,7 @@ function assertCoordinationMutation(input: {
         fence.ownershipEpoch !== previousFence.ownershipEpoch + 1 ||
         acceptedHandoff === undefined
       ) {
-        throw new Error('MANCODE_TRANSPORT_OWNERSHIP_TRANSFER_INVALID');
+        throw new Error('STARCODE_TRANSPORT_OWNERSHIP_TRANSFER_INVALID');
       }
       assertOwnershipTransferEntities({
         actorId,
@@ -1885,7 +1885,7 @@ function assertCoordinationMutation(input: {
       (claim.authority.mode !== 'git-ref' ||
         claim.authority.remoteRevision !== String(nextRevision))
     ) {
-      throw new Error('MANCODE_TRANSPORT_CLAIM_REVISION_INVALID');
+      throw new Error('STARCODE_TRANSPORT_CLAIM_REVISION_INVALID');
     }
   }
   for (const handoff of handoffs) {
@@ -1897,7 +1897,7 @@ function assertCoordinationMutation(input: {
         handoff.transport.receipt !==
           `git-ref-revision:${nextRevision}:${operationId}`)
     ) {
-      throw new Error('MANCODE_TRANSPORT_HANDOFF_REVISION_INVALID');
+      throw new Error('STARCODE_TRANSPORT_HANDOFF_REVISION_INVALID');
     }
   }
   if (taskBundle !== null) {
@@ -1907,7 +1907,7 @@ function assertCoordinationMutation(input: {
       taskBundle.ownershipEpoch !== fence.ownershipEpoch ||
       taskBundle.aggregateDigest !== fence.aggregateDigest
     ) {
-      throw new Error('MANCODE_TRANSPORT_BUNDLE_FENCE_MISMATCH');
+      throw new Error('STARCODE_TRANSPORT_BUNDLE_FENCE_MISMATCH');
     }
   }
   const offered = handoffs.find((handoff) => handoff.state === 'offered');
@@ -1916,7 +1916,7 @@ function assertCoordinationMutation(input: {
     (taskBundle === null ||
       offered.transport.taskBundleDigest !== taskBundle.bundleDigest)
   ) {
-    throw new Error('MANCODE_TRANSPORT_HANDOFF_BUNDLE_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_HANDOFF_BUNDLE_MISMATCH');
   }
 }
 
@@ -1946,12 +1946,12 @@ function assertEntityReplacementTransitions(input: {
   );
   for (const claimId of previousClaims.keys()) {
     if (!claims.has(claimId)) {
-      throw new Error('MANCODE_TRANSPORT_CLAIM_REMOVAL_FORBIDDEN');
+      throw new Error('STARCODE_TRANSPORT_CLAIM_REMOVAL_FORBIDDEN');
     }
   }
   for (const handoffId of previousHandoffs.keys()) {
     if (!handoffs.has(handoffId)) {
-      throw new Error('MANCODE_TRANSPORT_HANDOFF_REMOVAL_FORBIDDEN');
+      throw new Error('STARCODE_TRANSPORT_HANDOFF_REMOVAL_FORBIDDEN');
     }
   }
   const claimChanges: MutationEntityChanges['claims'] = [];
@@ -1968,11 +1968,11 @@ function assertEntityReplacementTransitions(input: {
       claim.authority.mode !== 'git-ref' ||
       claim.authority.remoteRevision !== String(input.nextRevision)
     ) {
-      throw new Error('MANCODE_TRANSPORT_CLAIM_REVISION_INVALID');
+      throw new Error('STARCODE_TRANSPORT_CLAIM_REVISION_INVALID');
     }
     if (previous === null) {
       if (claim.revision !== 1) {
-        throw new Error('MANCODE_TRANSPORT_CLAIM_TRANSITION_INVALID');
+        throw new Error('STARCODE_TRANSPORT_CLAIM_TRANSITION_INVALID');
       }
     } else {
       assertClaimTransition(previous, claim);
@@ -1996,11 +1996,11 @@ function assertEntityReplacementTransitions(input: {
       handoff.transport.receipt !==
         `git-ref-revision:${input.nextRevision}:${input.operationId}`
     ) {
-      throw new Error('MANCODE_TRANSPORT_HANDOFF_REVISION_INVALID');
+      throw new Error('STARCODE_TRANSPORT_HANDOFF_REVISION_INVALID');
     }
     if (previous === null) {
       if (handoff.revision !== 1) {
-        throw new Error('MANCODE_TRANSPORT_HANDOFF_TRANSITION_INVALID');
+        throw new Error('STARCODE_TRANSPORT_HANDOFF_TRANSITION_INVALID');
       }
     } else {
       assertHandoffTransition(previous, handoff, input.actorId);
@@ -2033,7 +2033,7 @@ function assertSameOwnerMutationAuthorized(input: {
     !input.metadata.participants.includes(input.actorId) ||
     (input.changes.claims.length === 0 && input.changes.handoffs.length === 0)
   ) {
-    throw new Error('MANCODE_TRANSPORT_ACTOR_NOT_AUTHORIZED');
+    throw new Error('STARCODE_TRANSPORT_ACTOR_NOT_AUTHORIZED');
   }
   const previousClaims = new Map(
     input.previousClaims.map((claim) => [claim.claimId, claim]),
@@ -2042,7 +2042,7 @@ function assertSameOwnerMutationAuthorized(input: {
   for (const change of input.changes.claims) {
     if (change.previous !== null) {
       if (change.previous.ownerActorId !== input.actorId) {
-        throw new Error('MANCODE_TRANSPORT_ACTOR_NOT_AUTHORIZED');
+        throw new Error('STARCODE_TRANSPORT_ACTOR_NOT_AUTHORIZED');
       }
       continue;
     }
@@ -2059,7 +2059,7 @@ function assertSameOwnerMutationAuthorized(input: {
       transferred.successorClaimId !== change.next.claimId ||
       !input.metadata.participants.includes(change.next.ownerActorId)
     ) {
-      throw new Error('MANCODE_TRANSPORT_ACTOR_NOT_AUTHORIZED');
+      throw new Error('STARCODE_TRANSPORT_ACTOR_NOT_AUTHORIZED');
     }
   }
   for (const change of input.changes.handoffs) {
@@ -2068,7 +2068,7 @@ function assertSameOwnerMutationAuthorized(input: {
       change.previous.toActorId !== input.actorId ||
       change.next.state !== 'rejected'
     ) {
-      throw new Error('MANCODE_TRANSPORT_ACTOR_NOT_AUTHORIZED');
+      throw new Error('STARCODE_TRANSPORT_ACTOR_NOT_AUTHORIZED');
     }
   }
 }
@@ -2087,7 +2087,7 @@ function assertOwnershipTransferEntities(input: {
       input.acceptedHandoff.handoffId ||
     input.changes.handoffs[0]?.next.state !== 'accepted'
   ) {
-    throw new Error('MANCODE_TRANSPORT_OWNERSHIP_TRANSFER_INVALID');
+    throw new Error('STARCODE_TRANSPORT_OWNERSHIP_TRANSFER_INVALID');
   }
   const acceptedClaimIds = new Set(input.acceptedHandoff.claimIds);
   const nextClaims = new Map(
@@ -2100,7 +2100,7 @@ function assertOwnershipTransferEntities(input: {
         change.next.state !== 'transferred' ||
         change.next.successorClaimId === null
       ) {
-        throw new Error('MANCODE_TRANSPORT_OWNERSHIP_TRANSFER_INVALID');
+        throw new Error('STARCODE_TRANSPORT_OWNERSHIP_TRANSFER_INVALID');
       }
       continue;
     }
@@ -2117,7 +2117,7 @@ function assertOwnershipTransferEntities(input: {
       transferred?.successorClaimId !== change.next.claimId ||
       change.next.ownerActorId !== input.actorId
     ) {
-      throw new Error('MANCODE_TRANSPORT_OWNERSHIP_TRANSFER_INVALID');
+      throw new Error('STARCODE_TRANSPORT_OWNERSHIP_TRANSFER_INVALID');
     }
   }
   if (
@@ -2125,7 +2125,7 @@ function assertOwnershipTransferEntities(input: {
       (handoff) => handoff.handoffId !== input.acceptedHandoff.handoffId,
     )
   ) {
-    throw new Error('MANCODE_TRANSPORT_OWNERSHIP_TRANSFER_INVALID');
+    throw new Error('STARCODE_TRANSPORT_OWNERSHIP_TRANSFER_INVALID');
   }
 }
 
@@ -2161,7 +2161,7 @@ function parseReplacementClaims(
       claim.authority.mode !== 'git-ref' ||
       claim.coordinationDomainId !== coordinationDomainId
     ) {
-      throw new Error('MANCODE_TRANSPORT_CLAIM_AUTHORITY_MISMATCH');
+      throw new Error('STARCODE_TRANSPORT_CLAIM_AUTHORITY_MISMATCH');
     }
   }
   return claims.sort(compareClaims);
@@ -2176,7 +2176,7 @@ function assertManifestCoordinationDomain(
       (claim) => claim.coordinationDomainId !== coordinationDomainId,
     )
   ) {
-    throw new Error('MANCODE_COORDINATION_DOMAIN_MISMATCH');
+    throw new Error('STARCODE_COORDINATION_DOMAIN_MISMATCH');
   }
 }
 
@@ -2197,7 +2197,7 @@ function parseReplacementHandoffs(
   );
   for (const handoff of handoffs) {
     if (!sameTaskRef(handoff.taskRef, taskRef)) {
-      throw new Error('MANCODE_TRANSPORT_HANDOFF_TASK_MISMATCH');
+      throw new Error('STARCODE_TRANSPORT_HANDOFF_TASK_MISMATCH');
     }
   }
   return handoffs.sort(compareHandoffs);
@@ -2302,7 +2302,7 @@ function assertManifestCrossEntityConsistency(
         bundle === undefined ||
         handoff.transport.taskBundleDigest !== bundle.bundleDigest
       ) {
-        throw new Error('MANCODE_TRANSPORT_HANDOFF_BUNDLE_MISMATCH');
+        throw new Error('STARCODE_TRANSPORT_HANDOFF_BUNDLE_MISMATCH');
       }
     }
   }
@@ -2316,7 +2316,7 @@ function assertManifestCrossEntityConsistency(
       fence.ownershipEpoch !== bundle.ownershipEpoch ||
       fence.aggregateDigest !== bundle.aggregateDigest
     ) {
-      throw new Error('MANCODE_TRANSPORT_BUNDLE_FENCE_MISMATCH');
+      throw new Error('STARCODE_TRANSPORT_BUNDLE_FENCE_MISMATCH');
     }
   }
   for (const receipt of manifest.receipts) {
@@ -2398,7 +2398,7 @@ function assertLastMutationEntityDigests(
   if (
     digestCanonicalJson(expected) !== digestCanonicalJson(receipt.entityDigests)
   ) {
-    throw new Error('MANCODE_TRANSPORT_RECEIPT_DIGEST_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_RECEIPT_DIGEST_MISMATCH');
   }
 }
 
@@ -2409,7 +2409,7 @@ function assertTaskBundleConsistency(bundle: GitRefTaskBundleV1): void {
     bundle.aggregate.ownershipEpoch !== bundle.ownershipEpoch ||
     bundle.aggregateDigest !== taskAggregateDigest(bundle.aggregate)
   ) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_AGGREGATE_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_AGGREGATE_MISMATCH');
   }
   assertUnique(
     bundle.artifacts,
@@ -2466,7 +2466,7 @@ function assertTaskBundleConsistency(bundle: GitRefTaskBundleV1): void {
     verificationLedgerDigest(verification) !==
       bundle.aggregate.verificationDigest
   ) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_ENTITY_DIGEST_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_ENTITY_DIGEST_MISMATCH');
   }
   const checkpointArtifact = byKind.get('checkpoint');
   if (bundle.aggregate.latestCheckpointId === null) {
@@ -2484,7 +2484,7 @@ function assertTaskBundleConsistency(bundle: GitRefTaskBundleV1): void {
       checkpointArtifact.relativePath !==
       `checkpoints/${checkpoint.checkpointId}.json`
     ) {
-      throw new Error('MANCODE_TRANSPORT_BUNDLE_ARTIFACT_PATH_MISMATCH');
+      throw new Error('STARCODE_TRANSPORT_BUNDLE_ARTIFACT_PATH_MISMATCH');
     }
     assertBundleEntityTask(bundle, checkpoint.taskRef, null, 'checkpoint');
     if (
@@ -2494,7 +2494,7 @@ function assertTaskBundleConsistency(bundle: GitRefTaskBundleV1): void {
         bundle.aggregate.latestCheckpointDigest ||
       checkpoint.checkpointId !== bundle.aggregate.latestCheckpointId
     ) {
-      throw new Error('MANCODE_TRANSPORT_BUNDLE_ENTITY_DIGEST_MISMATCH');
+      throw new Error('STARCODE_TRANSPORT_BUNDLE_ENTITY_DIGEST_MISMATCH');
     }
   }
   const plan = byKind.get('plan');
@@ -2506,7 +2506,7 @@ function assertTaskBundleConsistency(bundle: GitRefTaskBundleV1): void {
         content: plan.content,
       }) !== bundle.aggregate.planDigest)
   ) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_PLAN_DIGEST_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_PLAN_DIGEST_MISMATCH');
   }
 }
 
@@ -2527,7 +2527,7 @@ function assertBundleArtifactPath(artifact: GitRefTaskBundleArtifactV1): void {
         artifact.relativePath,
       ))
   ) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_ARTIFACT_PATH_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_ARTIFACT_PATH_MISMATCH');
   }
 }
 
@@ -2568,14 +2568,14 @@ function parseGitRefTaskBundleArtifact(
   );
   const serialized = JSON.stringify(content);
   if (Buffer.byteLength(serialized, 'utf8') > MAX_BUNDLE_ARTIFACT_BYTES) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_ARTIFACT_TOO_LARGE');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_ARTIFACT_TOO_LARGE');
   }
   const contentDigest = parseDigest(
     value.contentDigest,
     'git-ref task bundle artifact contentDigest',
   );
   if (contentDigest !== digestCanonicalJson(content)) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_ARTIFACT_DIGEST_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_ARTIFACT_DIGEST_MISMATCH');
   }
   return { kind: value.kind, relativePath, content, contentDigest };
 }
@@ -2806,14 +2806,14 @@ function assertExpectedHeader(
     'configDigest',
   ] as const) {
     if (expected[key] !== undefined && manifest[key] !== expected[key]) {
-      throw new Error(`MANCODE_TRANSPORT_${headerErrorName(key)}_MISMATCH`);
+      throw new Error(`STARCODE_TRANSPORT_${headerErrorName(key)}_MISMATCH`);
     }
   }
 }
 
 function assertActiveAuthority(manifest: GitRefTeamManifestV1 | null): void {
   if (manifest !== null && manifest.authorityState !== 'active') {
-    throw new Error('MANCODE_TRANSPORT_AUTHORITY_NOT_ACTIVE');
+    throw new Error('STARCODE_TRANSPORT_AUTHORITY_NOT_ACTIVE');
   }
 }
 
@@ -2844,7 +2844,7 @@ function upsertActorProfile(
     (existing.displayName !== profile.displayName ||
       existing.joinedAt !== profile.joinedAt)
   ) {
-    throw new Error('MANCODE_ACTOR_PROFILE_CONFLICT');
+    throw new Error('STARCODE_ACTOR_PROFILE_CONFLICT');
   }
   return [
     ...profiles.filter((candidate) => candidate.actorId !== profile.actorId),
@@ -2861,14 +2861,14 @@ async function writeManifestCommit(
   now: Date,
 ): Promise<string> {
   const temporaryDirectory = await mkdtemp(
-    path.join(tmpdir(), 'mancode-git-ref-'),
+    path.join(tmpdir(), 'starcode-git-ref-'),
   );
   const manifestPath = path.join(temporaryDirectory, 'manifest.json');
   const indexPath = path.join(temporaryDirectory, 'index');
   try {
     const serialized = `${JSON.stringify(manifest, null, 2)}\n`;
     if (Buffer.byteLength(serialized, 'utf8') > MAX_MANIFEST_BYTES) {
-      throw new Error('MANCODE_TRANSPORT_MANIFEST_TOO_LARGE');
+      throw new Error('STARCODE_TRANSPORT_MANIFEST_TOO_LARGE');
     }
     await writeFile(manifestPath, serialized);
     const blob = (
@@ -2887,11 +2887,11 @@ async function writeManifestCommit(
     const timestamp = Math.floor(now.getTime() / 1_000);
     const commitEnvironment = {
       ...process.env,
-      GIT_AUTHOR_NAME: 'mancode transport',
-      GIT_AUTHOR_EMAIL: 'transport@mancode.invalid',
+      GIT_AUTHOR_NAME: 'starcode transport',
+      GIT_AUTHOR_EMAIL: 'transport@starcode.invalid',
       GIT_AUTHOR_DATE: `${timestamp} +0000`,
-      GIT_COMMITTER_NAME: 'mancode transport',
-      GIT_COMMITTER_EMAIL: 'transport@mancode.invalid',
+      GIT_COMMITTER_NAME: 'starcode transport',
+      GIT_COMMITTER_EMAIL: 'transport@starcode.invalid',
       GIT_COMMITTER_DATE: `${timestamp} +0000`,
     };
     return (
@@ -2902,7 +2902,7 @@ async function writeManifestCommit(
           tree,
           ...(parent === null ? [] : ['-p', parent]),
           '-m',
-          'mancode team transport',
+          'starcode team transport',
         ],
         commitEnvironment,
       )
@@ -2932,9 +2932,9 @@ async function pushWithLease(
           ? error.stderr
           : error.message;
       if (/\b(?:rejected|stale info|fetch first)\b/i.test(stderr)) {
-        throw new Error('MANCODE_TRANSPORT_CAS_CONFLICT');
+        throw new Error('STARCODE_TRANSPORT_CAS_CONFLICT');
       }
-      throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+      throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
     }
     throw error;
   }
@@ -2945,7 +2945,7 @@ async function gitShow(projectRoot: string, revision: string): Promise<string> {
     return await runGit(projectRoot, ['show', revision]);
   } catch (error) {
     if (isGitFailure(error))
-      throw new Error('MANCODE_TRANSPORT_MANIFEST_INVALID');
+      throw new Error('STARCODE_TRANSPORT_MANIFEST_INVALID');
     throw error;
   }
 }
@@ -2974,13 +2974,13 @@ async function readRemoteCommit(
     if (!value) return null;
     const commit = value.split(/\s+/)[0];
     if (commit === undefined || !GIT_OBJECT_PATTERN.test(commit)) {
-      throw new Error('MANCODE_TRANSPORT_MANIFEST_INVALID');
+      throw new Error('STARCODE_TRANSPORT_MANIFEST_INVALID');
     }
     return commit;
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith('MANCODE_'))
+    if (error instanceof Error && error.message.startsWith('STARCODE_'))
       throw error;
-    throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+    throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
   }
 }
 
@@ -2990,7 +2990,7 @@ function receiptFor(commit: string, manifest: GitRefTeamManifestV1): string {
 
 function normalizeRemoteIdentity(projectRoot: string, value: string): string {
   if (!value || value.includes('\0')) {
-    throw new Error('MANCODE_TRANSPORT_REMOTE_INVALID');
+    throw new Error('STARCODE_TRANSPORT_REMOTE_INVALID');
   }
   const scp = /^(?:[^@/\s]+@)?([^:/\s]+):(.+)$/.exec(value);
   if (
@@ -3001,7 +3001,7 @@ function normalizeRemoteIdentity(projectRoot: string, value: string): string {
     const host = scp[1];
     const remotePath = scp[2];
     if (host === undefined || remotePath === undefined || !remotePath.trim()) {
-      throw new Error('MANCODE_TRANSPORT_REMOTE_INVALID');
+      throw new Error('STARCODE_TRANSPORT_REMOTE_INVALID');
     }
     return `ssh://${host.toLowerCase()}/${remotePath.replace(/^\/+|\/+$/g, '')}`;
   }
@@ -3082,7 +3082,7 @@ function replaceTaskEntity<T>(
 
 function parseExpectedRevision(value: unknown): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
-    throw new Error('MANCODE_TRANSPORT_REVISION_INVALID');
+    throw new Error('STARCODE_TRANSPORT_REVISION_INVALID');
   }
   return value;
 }
@@ -3163,13 +3163,13 @@ function assertManifestSize(value: unknown): void {
   try {
     serialized = JSON.stringify(value);
   } catch {
-    throw new Error('MANCODE_TRANSPORT_MANIFEST_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MANIFEST_INVALID');
   }
   if (serialized === undefined) {
-    throw new Error('MANCODE_TRANSPORT_MANIFEST_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MANIFEST_INVALID');
   }
   if (Buffer.byteLength(serialized, 'utf8') > MAX_MANIFEST_BYTES) {
-    throw new Error('MANCODE_TRANSPORT_MANIFEST_TOO_LARGE');
+    throw new Error('STARCODE_TRANSPORT_MANIFEST_TOO_LARGE');
   }
 }
 

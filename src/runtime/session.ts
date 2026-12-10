@@ -45,7 +45,7 @@ export interface CreateSessionInput {
 
 export interface BootstrapSessionResult {
   session: SessionStateV1;
-  environment: { MANCODE_SESSION_ID: Ulid };
+  environment: { STARCODE_SESSION_ID: Ulid };
   hint: string;
 }
 
@@ -133,7 +133,7 @@ export async function readSession(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError)
-      throw new Error('MANCODE_SESSION_CORRUPT');
+      throw new Error('STARCODE_SESSION_CORRUPT');
     throw error;
   }
 }
@@ -155,8 +155,8 @@ export async function createBootstrapSession(
   });
   return {
     session,
-    environment: { MANCODE_SESSION_ID: session.sessionId },
-    hint: `export MANCODE_SESSION_ID=${session.sessionId}`,
+    environment: { STARCODE_SESSION_ID: session.sessionId },
+    hint: `export STARCODE_SESSION_ID=${session.sessionId}`,
   };
 }
 
@@ -180,7 +180,7 @@ export async function resumeSession(
   return withSessionMutationLock(projectRoot, sessionId, async () => {
     const session = await readSession(projectRoot, sessionId);
     if (session === null || session.status !== 'active') {
-      throw new Error('MANCODE_SESSION_NOT_FOUND');
+      throw new Error('STARCODE_SESSION_NOT_FOUND');
     }
     const updated: SessionStateV1 = {
       ...session,
@@ -212,7 +212,7 @@ export async function clearSessionTaskPointer(
   return withSessionMutationLock(projectRoot, sessionId, async () => {
     const session = await readSession(projectRoot, sessionId);
     if (session === null || session.status !== 'active') {
-      throw new Error('MANCODE_SESSION_NOT_FOUND');
+      throw new Error('STARCODE_SESSION_NOT_FOUND');
     }
     if (
       expected !== undefined &&
@@ -249,7 +249,7 @@ export async function attachSessionExecution(
   return withSessionMutationLock(projectRoot, sessionId, async () => {
     const session = await readSession(projectRoot, sessionId);
     if (session === null || session.status !== 'active') {
-      throw new Error('MANCODE_SESSION_NOT_FOUND');
+      throw new Error('STARCODE_SESSION_NOT_FOUND');
     }
     if (session.executionIds.includes(executionId)) return session;
     const updated: SessionStateV1 = {
@@ -270,7 +270,7 @@ export async function closeSession(
   assertUlid(sessionId, 'sessionId');
   return withSessionMutationLock(projectRoot, sessionId, async () => {
     const session = await readSession(projectRoot, sessionId);
-    if (!session) throw new Error('MANCODE_SESSION_NOT_FOUND');
+    if (!session) throw new Error('STARCODE_SESSION_NOT_FOUND');
     if (session.status === 'closed') return session;
     const closedAt = now.toISOString();
     const closed: SessionStateV1 = {
@@ -304,7 +304,7 @@ export async function resolveSessionCandidate(
     return assertUsableSession(existing, candidate.client);
   }
   if (!candidate.externalKeyHash) {
-    throw new Error('MANCODE_SESSION_REQUIRED');
+    throw new Error('STARCODE_SESSION_REQUIRED');
   }
   const existing = await findHostSession(
     projectRoot,
@@ -312,7 +312,7 @@ export async function resolveSessionCandidate(
     candidate.externalKeyHash,
   );
   if (existing) return existing;
-  if (!actorId) throw new Error('MANCODE_SESSION_REQUIRED');
+  if (!actorId) throw new Error('STARCODE_SESSION_REQUIRED');
   return createSession(projectRoot, {
     actorId,
     client: candidate.client,
@@ -396,7 +396,7 @@ export function parseSessionState(value: unknown): SessionStateV1 {
 }
 
 function sessionDirectory(projectRoot: string): string {
-  return path.join(projectRoot, '.mancode', 'local', 'sessions');
+  return path.join(projectRoot, '.starcode', 'local', 'sessions');
 }
 
 function sessionPath(projectRoot: string, sessionId: string): string {
@@ -523,7 +523,7 @@ async function withSessionMutationLock<T>(
   try {
     await mkdir(lock);
   } catch (error) {
-    if (isAlreadyExists(error)) throw new Error('MANCODE_SESSION_LOCK_HELD');
+    if (isAlreadyExists(error)) throw new Error('STARCODE_SESSION_LOCK_HELD');
     throw error;
   }
   try {
@@ -550,7 +550,7 @@ function assertUsableSession(
   client: string,
 ): SessionStateV1 {
   if (!session || session.status !== 'active' || session.client !== client) {
-    throw new Error('MANCODE_SESSION_NOT_FOUND');
+    throw new Error('STARCODE_SESSION_NOT_FOUND');
   }
   return session;
 }

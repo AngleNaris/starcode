@@ -65,7 +65,7 @@ export function createConfirmedDecision(
     authorization.action !== 'confirmed_decision_publish' ||
     authorization.actorId !== input.actorId
   ) {
-    throw new Error('MANCODE_CONFIRMED_DECISION_AUTHORIZATION_INVALID');
+    throw new Error('STARCODE_CONFIRMED_DECISION_AUTHORIZATION_INVALID');
   }
   return parseConfirmedDecisionV1({
     schemaVersion: 1,
@@ -112,12 +112,12 @@ function parseConfirmedDecisionV1(value: unknown): ConfirmedDecisionV1 {
     authorization.action !== 'confirmed_decision_publish' ||
     authorization.actorId !== value.confirmedByActorId
   ) {
-    throw new Error('MANCODE_CONFIRMED_DECISION_AUTHORIZATION_INVALID');
+    throw new Error('STARCODE_CONFIRMED_DECISION_AUTHORIZATION_INVALID');
   }
   const taskRef =
     value.taskRef === null ? null : parseTaskRefValue(value.taskRef);
   if (taskRef?.namespace === 'local') {
-    throw new Error('MANCODE_CONFIRMED_DECISION_LOCAL_TASK_FORBIDDEN');
+    throw new Error('STARCODE_CONFIRMED_DECISION_LOCAL_TASK_FORBIDDEN');
   }
   return {
     schemaVersion: 1,
@@ -143,7 +143,7 @@ export function parseConfirmedDecision(value: unknown): ConfirmedDecision {
   assertRecord(value, 'confirmed decision');
   if (value.schemaVersion === 1) return parseConfirmedDecisionV1(value);
   if (value.schemaVersion !== 2)
-    throw new Error('MANCODE_DECISION_SCHEMA_UNSUPPORTED');
+    throw new Error('STARCODE_DECISION_SCHEMA_UNSUPPORTED');
   const { details, schemaVersion: _version, ...base } = value;
   const checked = parseConfirmedDecisionV1({ ...base, schemaVersion: 1 });
   return {
@@ -171,7 +171,7 @@ export function confirmedDecisionDigest(decision: ConfirmedDecision): string {
 export function confirmedDecisionDirectory(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'shared',
     'memory',
     'decisions',
@@ -207,7 +207,7 @@ export async function publishConfirmedDecision(
     (!options.confirmFormatUpgrade ||
       !options.writerCapabilities?.includes(DECISION_RELATIONS_CAPABILITY))
   )
-    throw new Error('MANCODE_DECISION_FORMAT_UPGRADE_REQUIRED');
+    throw new Error('STARCODE_DECISION_FORMAT_UPGRADE_REQUIRED');
   if (parsed.schemaVersion === 2) await readProjectRuntimeContext(projectRoot);
   const committed = await withSharedPrivacyWrite(
     projectRoot,
@@ -223,7 +223,7 @@ export async function publishConfirmedDecision(
           confirmedDecisionDigest(existing) === confirmedDecisionDigest(parsed)
         )
           return existing;
-        throw new Error('MANCODE_CONFIRMED_DECISION_ID_CONFLICT');
+        throw new Error('STARCODE_CONFIRMED_DECISION_ID_CONFLICT');
       }
       if (parsed.schemaVersion === 2)
         assertDecisionRelationsPublishable(
@@ -248,7 +248,7 @@ export async function publishConfirmedDecision(
     );
   } catch {
     console.error(
-      'Project progress update pending (MANCODE_PROGRESS_UPDATE_FAILED); run mancode progress refresh.',
+      'Project progress update pending (STARCODE_PROGRESS_UPDATE_FAILED); run starcode progress refresh.',
     );
   }
   return committed;
@@ -286,7 +286,7 @@ async function publishConfirmedDecisionUnlocked(
     ) {
       return existing;
     }
-    throw new Error('MANCODE_CONFIRMED_DECISION_ID_CONFLICT');
+    throw new Error('STARCODE_CONFIRMED_DECISION_ID_CONFLICT');
   }
 }
 
@@ -305,12 +305,12 @@ export async function readConfirmedDecision(
       ),
     );
     if (decision.decisionId !== decisionId)
-      throw new Error('MANCODE_CONFIRMED_DECISION_ID_MISMATCH');
+      throw new Error('STARCODE_CONFIRMED_DECISION_ID_MISMATCH');
     return decision;
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_CONFIRMED_DECISION_CORRUPT');
+      throw new Error('STARCODE_CONFIRMED_DECISION_CORRUPT');
     }
     throw error;
   }
@@ -332,14 +332,14 @@ export async function listConfirmedDecisions(
   for (const entry of entries.sort(compareUtf8)) {
     if (!entry.endsWith('.json')) continue;
     if (!DECISION_FILENAME.test(entry)) {
-      throw new Error('MANCODE_CONTEXT_COLLECTION_ENTRY_INVALID');
+      throw new Error('STARCODE_CONTEXT_COLLECTION_ENTRY_INVALID');
     }
     const decision = await readConfirmedDecision(
       projectRoot,
       entry.slice(0, -'.json'.length),
     );
     if (decision === null) {
-      throw new Error('MANCODE_CONTEXT_COLLECTION_CHANGED_DURING_READ');
+      throw new Error('STARCODE_CONTEXT_COLLECTION_CHANGED_DURING_READ');
     }
     decisions.push(decision);
   }
@@ -384,7 +384,7 @@ async function ensureSafeDirectory(
     path.isAbsolute(relative) ||
     relative.split(path.sep).some((segment) => segment === '..')
   ) {
-    throw new Error('MANCODE_CONTEXT_PATH_UNSAFE');
+    throw new Error('STARCODE_CONTEXT_PATH_UNSAFE');
   }
   await assertSafeDirectory(root);
   let current = root;
@@ -402,7 +402,7 @@ async function ensureSafeDirectory(
 async function assertSafeDirectory(directory: string): Promise<void> {
   const stat = await lstat(directory);
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
-    throw new Error('MANCODE_CONTEXT_PATH_UNSAFE');
+    throw new Error('STARCODE_CONTEXT_PATH_UNSAFE');
   }
 }
 
@@ -414,7 +414,7 @@ async function readSafeText(
   const target = path.join(directory, filename);
   const before = await lstat(target);
   if (!before.isFile() || before.isSymbolicLink()) {
-    throw new Error('MANCODE_CONTEXT_PATH_UNSAFE');
+    throw new Error('STARCODE_CONTEXT_PATH_UNSAFE');
   }
   const content = await readFile(target, 'utf8');
   await assertSafeDirectory(directory);
@@ -425,7 +425,7 @@ async function readSafeText(
     before.dev !== after.dev ||
     before.ino !== after.ino
   ) {
-    throw new Error('MANCODE_CONTEXT_PATH_UNSAFE');
+    throw new Error('STARCODE_CONTEXT_PATH_UNSAFE');
   }
   return content;
 }

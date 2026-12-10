@@ -47,22 +47,22 @@ function text(value: unknown, max = 4000): string {
     value.length > max ||
     value.includes('\0')
   )
-    throw new Error('MANCODE_DECISION_DETAILS_INVALID');
+    throw new Error('STARCODE_DECISION_DETAILS_INVALID');
   assertSharedTextSafe(value, 'decision details');
   return value;
 }
 function strings(value: unknown, max = 32): string[] {
   if (!Array.isArray(value) || value.length > max)
-    throw new Error('MANCODE_DECISION_DETAILS_INVALID');
+    throw new Error('STARCODE_DECISION_DETAILS_INVALID');
   const items = value.map((item) => text(item));
   if (new Set(items).size !== items.length)
-    throw new Error('MANCODE_DECISION_DETAILS_DUPLICATE');
+    throw new Error('STARCODE_DECISION_DETAILS_DUPLICATE');
   return items;
 }
 function clauseId(value: unknown): string {
   const id = text(value, 64);
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(id))
-    throw new Error('MANCODE_DECISION_CLAUSE_INVALID');
+    throw new Error('STARCODE_DECISION_CLAUSE_INVALID');
   return id;
 }
 
@@ -86,9 +86,9 @@ export function parseDecisionDetails(value: unknown): DecisionDetails {
     'decision details',
   );
   if (value.capability !== DECISION_RELATIONS_CAPABILITY)
-    throw new Error('MANCODE_DECISION_CAPABILITY_UNSUPPORTED');
+    throw new Error('STARCODE_DECISION_CAPABILITY_UNSUPPORTED');
   if (value.recordKind !== 'decision' && value.recordKind !== 'revocation')
-    throw new Error('MANCODE_DECISION_KIND_INVALID');
+    throw new Error('STARCODE_DECISION_KIND_INVALID');
   assertRecord(value.applicability, 'decision applicability');
   assertKnownKeys(
     value.applicability,
@@ -101,9 +101,9 @@ export function parseDecisionDetails(value: unknown): DecisionDetails {
   const paths = strings(value.applicability.paths).map((item) => {
     const result = assertSafeSharedRelativePath(text(item, 256));
     if (result.includes('*') && !result.endsWith('/**'))
-      throw new Error('MANCODE_DECISION_PATH_INVALID');
+      throw new Error('STARCODE_DECISION_PATH_INVALID');
     if (result.slice(0, -3).includes('*'))
-      throw new Error('MANCODE_DECISION_PATH_INVALID');
+      throw new Error('STARCODE_DECISION_PATH_INVALID');
     return result;
   });
   if (
@@ -114,7 +114,7 @@ export function parseDecisionDetails(value: unknown): DecisionDetails {
     !Array.isArray(value.relations) ||
     value.relations.length > 32
   )
-    throw new Error('MANCODE_DECISION_DETAILS_INVALID');
+    throw new Error('STARCODE_DECISION_DETAILS_INVALID');
   const alternatives = value.alternatives.map((item) => {
     assertRecord(item, 'decision alternative');
     assertKnownKeys(
@@ -133,7 +133,7 @@ export function parseDecisionDetails(value: unknown): DecisionDetails {
     return { id: clauseId(item.id), statement: text(item.statement) };
   });
   if (new Set(clauses.map((clause) => clause.id)).size !== clauses.length)
-    throw new Error('MANCODE_DECISION_CLAUSE_INVALID');
+    throw new Error('STARCODE_DECISION_CLAUSE_INVALID');
   const relations = value.relations.map((item): DecisionRelation => {
     assertRecord(item, 'decision relation');
     assertKnownKeys(
@@ -142,17 +142,17 @@ export function parseDecisionDetails(value: unknown): DecisionDetails {
       'decision relation',
     );
     if (item.action !== 'supersede' && item.action !== 'revoke')
-      throw new Error('MANCODE_DECISION_RELATION_INVALID');
+      throw new Error('STARCODE_DECISION_RELATION_INVALID');
     assertUlid(item.targetId, 'decision relation target');
     if (
       typeof item.targetDigest !== 'string' ||
       !/^sha256:[a-f0-9]{64}$/.test(item.targetDigest)
     )
-      throw new Error('MANCODE_DECISION_RELATION_INVALID');
+      throw new Error('STARCODE_DECISION_RELATION_INVALID');
     const selected =
       item.clauses === 'all' ? 'all' : strings(item.clauses, 64).map(clauseId);
     if (selected !== 'all' && selected.length === 0)
-      throw new Error('MANCODE_DECISION_RELATION_INVALID');
+      throw new Error('STARCODE_DECISION_RELATION_INVALID');
     return {
       action: item.action,
       targetId: item.targetId,
@@ -161,21 +161,21 @@ export function parseDecisionDetails(value: unknown): DecisionDetails {
     };
   });
   if (new Set(relations.map((item) => item.targetId)).size !== relations.length)
-    throw new Error('MANCODE_DECISION_RELATION_INVALID');
+    throw new Error('STARCODE_DECISION_RELATION_INVALID');
   if (
     value.recordKind === 'decision' &&
     (clauses.length === 0 ||
       modules.length + paths.length === 0 ||
       relations.some((item) => item.action !== 'supersede'))
   )
-    throw new Error('MANCODE_DECISION_DETAILS_INVALID');
+    throw new Error('STARCODE_DECISION_DETAILS_INVALID');
   if (
     value.recordKind === 'revocation' &&
     (clauses.length !== 0 ||
       relations.length === 0 ||
       relations.some((item) => item.action !== 'revoke'))
   )
-    throw new Error('MANCODE_DECISION_DETAILS_INVALID');
+    throw new Error('STARCODE_DECISION_DETAILS_INVALID');
   let resolution: DecisionDetails['resolution'];
   if (value.resolution !== undefined) {
     assertRecord(value.resolution, 'decision resolution');
@@ -185,7 +185,7 @@ export function parseDecisionDetails(value: unknown): DecisionDetails {
       value.resolution.records.length < 2 ||
       value.resolution.records.length > 32
     )
-      throw new Error('MANCODE_DECISION_RESOLUTION_INVALID');
+      throw new Error('STARCODE_DECISION_RESOLUTION_INVALID');
     const records = value.resolution.records.map((item) => {
       assertRecord(item, 'decision resolution record');
       assertKnownKeys(
@@ -198,7 +198,7 @@ export function parseDecisionDetails(value: unknown): DecisionDetails {
         typeof item.digest !== 'string' ||
         !/^sha256:[a-f0-9]{64}$/.test(item.digest)
       )
-        throw new Error('MANCODE_DECISION_RESOLUTION_INVALID');
+        throw new Error('STARCODE_DECISION_RESOLUTION_INVALID');
       return { decisionId: item.decisionId, digest: item.digest };
     });
     if (
@@ -214,7 +214,7 @@ export function parseDecisionDetails(value: unknown): DecisionDetails {
           ),
       )
     )
-      throw new Error('MANCODE_DECISION_RESOLUTION_INVALID');
+      throw new Error('STARCODE_DECISION_RESOLUTION_INVALID');
     resolution = { records };
   }
   return {
@@ -565,7 +565,7 @@ export function assertDecisionRelationsPublishable(
           )?.state !== 'conflict',
       )
     )
-      throw new Error('MANCODE_DECISION_RESOLUTION_STALE');
+      throw new Error('STARCODE_DECISION_RESOLUTION_STALE');
     return;
   }
   for (const relation of candidate.details.relations) {
@@ -578,14 +578,14 @@ export function assertDecisionRelationsPublishable(
       target.state === 'historical' ||
       target.state === 'conflict'
     )
-      throw new Error('MANCODE_DECISION_RELATION_STALE');
+      throw new Error('STARCODE_DECISION_RELATION_STALE');
     const selected =
       relation.clauses === 'all' ? target.activeClauses : relation.clauses;
     if (
       (relation.clauses === 'all' && target.state === 'partial') ||
       selected.some((clause) => !target.activeClauses.includes(clause))
     )
-      throw new Error('MANCODE_DECISION_RELATION_STALE');
+      throw new Error('STARCODE_DECISION_RELATION_STALE');
   }
 }
 

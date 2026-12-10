@@ -132,7 +132,7 @@ export function assertTaskHeadFenceTransition(
     );
   }
   if (previous.fenceRevision !== options.expectedFenceRevision) {
-    throw new Error('MANCODE_TASK_HEAD_FENCE_CONFLICT');
+    throw new Error('STARCODE_TASK_HEAD_FENCE_CONFLICT');
   }
   if (
     previous.schemaVersion !== next.schemaVersion ||

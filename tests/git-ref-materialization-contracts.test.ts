@@ -40,7 +40,14 @@ const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -85,11 +92,11 @@ describe('git-ref task bundle materialization', () => {
       now: NOW,
     };
     await expect(materializeGitRefTaskBundle(input)).rejects.toThrow(
-      'MANCODE_PRIVACY_BLOCKED',
+      'STARCODE_PRIVACY_BLOCKED',
     );
     const targetRoot = path.join(
       target.root,
-      '.mancode/shared/workflows',
+      '.starcode/shared/workflows',
       TASK_ID,
     );
     await expect(lstat(targetRoot)).rejects.toMatchObject({ code: 'ENOENT' });
@@ -101,7 +108,7 @@ describe('git-ref task bundle materialization', () => {
     );
     try {
       await expect(materializeGitRefTaskBundle(input)).rejects.toThrow(
-        'MANCODE_LOCK_HELD',
+        'STARCODE_LOCK_HELD',
       );
     } finally {
       await barrier.release();
@@ -131,7 +138,7 @@ describe('git-ref task bundle materialization', () => {
     await rm(checkpointPath);
     await expect(
       recoverGitRefTaskMaterializations(target.root),
-    ).rejects.toThrow('MANCODE_PRIVACY_ENTITY_EXCLUDED');
+    ).rejects.toThrow('STARCODE_PRIVACY_ENTITY_EXCLUDED');
     await expect(lstat(checkpointPath)).rejects.toMatchObject({
       code: 'ENOENT',
     });
@@ -215,7 +222,7 @@ describe('git-ref task bundle materialization', () => {
         operationId: id(25),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_SPLIT_BRAIN');
+    ).rejects.toThrow('STARCODE_SPLIT_BRAIN');
   });
 
   it('serializes materialization through the canonical task lock', async () => {
@@ -241,7 +248,7 @@ describe('git-ref task bundle materialization', () => {
           operationId: id(66),
           now: NOW,
         }),
-      ).rejects.toThrow('MANCODE_LOCK_HELD');
+      ).rejects.toThrow('STARCODE_LOCK_HELD');
     } finally {
       await Promise.all(locks.map((lock) => lock.release()));
     }
@@ -374,14 +381,14 @@ describe('git-ref task bundle materialization', () => {
         operationId: id(40),
         now: new Date('2026-07-18T10:02:00.000Z'),
       }),
-    ).rejects.toThrow('MANCODE_SPLIT_BRAIN');
+    ).rejects.toThrow('STARCODE_SPLIT_BRAIN');
   });
 });
 
 async function bootstrap(label: string, actorId: Ulid, sessionId: Ulid) {
   const root = path.join(
     tmpdir(),
-    `mancode-git-ref-materialize-${label}-${Date.now()}-${Math.random()
+    `starcode-git-ref-materialize-${label}-${Date.now()}-${Math.random()
       .toString(16)
       .slice(2)}`,
   );
@@ -426,7 +433,7 @@ async function createSharedWorkflow(
   return createV3Workflow({
     projectRoot: root,
     task,
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     sessionId,
     client: 'vitest',
     sharedPrivacyConfirmed: true,
@@ -458,7 +465,7 @@ async function writeBundleArtifacts(
 ): Promise<void> {
   const taskRoot = path.join(
     root,
-    '.mancode',
+    '.starcode',
     'shared',
     'workflows',
     bundle.taskRef.taskId,

@@ -26,13 +26,18 @@ describe('handoff authority store', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-handoff-store-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-handoff-store-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('creates immutable handoff IDs and applies revision-CAS transitions', async () => {
@@ -56,7 +61,7 @@ describe('handoff authority store', () => {
     ).resolves.toEqual(offered);
     await expect(
       updateHandoff(store, offered, 1, FROM_ACTOR_ID),
-    ).rejects.toThrow('MANCODE_EXPECTED_REVISION_CONFLICT');
+    ).rejects.toThrow('STARCODE_EXPECTED_REVISION_CONFLICT');
   });
 
   it('refuses a different snapshot under an existing handoff ID', async () => {
@@ -65,7 +70,7 @@ describe('handoff authority store', () => {
     await createHandoff(store, draft);
     await expect(
       createHandoff(store, { ...draft, toActorId: WORKSPACE_ID }),
-    ).rejects.toThrow('MANCODE_HANDOFF_ID_CONFLICT');
+    ).rejects.toThrow('STARCODE_HANDOFF_ID_CONFLICT');
     expect(handoffPath(store, HANDOFF_ID)).toContain(`${HANDOFF_ID}.json`);
   });
 });

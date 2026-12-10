@@ -281,7 +281,7 @@ export function buildContextPack(input: ContextPackBuildInput): ContextPackV2 {
     if (!allowed.has(pointer) && !REQUIRED_ENVELOPE.has(pointer)) {
       if (section.required === true) {
         throw new Error(
-          `MANCODE_CONTEXT_REQUIRED_PURPOSE_EXCLUDED: ${pointer}`,
+          `STARCODE_CONTEXT_REQUIRED_PURPOSE_EXCLUDED: ${pointer}`,
         );
       }
       omissions.push(omissionFor(section, 'purpose_excluded'));
@@ -307,7 +307,9 @@ export function buildContextPack(input: ContextPackBuildInput): ContextPackV2 {
     ) {
       omissions.push(omissionFor(section, 'privacy'));
       if (isRequiredSection(section)) {
-        throw new Error(`MANCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED: ${pointer}`);
+        throw new Error(
+          `STARCODE_CONTEXT_REQUIRED_PRIVACY_BLOCKED: ${pointer}`,
+        );
       }
       continue;
     }
@@ -445,9 +447,9 @@ function assertLevelAllowsSections(
     for (const [pointer, section] of sections) {
       if (REQUIRED_ENVELOPE.has(pointer)) continue;
       if (section.required) {
-        throw new Error(`MANCODE_CONTEXT_REQUIRED_LEVEL_EXCLUDED: ${pointer}`);
+        throw new Error(`STARCODE_CONTEXT_REQUIRED_LEVEL_EXCLUDED: ${pointer}`);
       }
-      throw new Error(`MANCODE_CONTEXT_FULL_ARTIFACTS_ON_DEMAND: ${pointer}`);
+      throw new Error(`STARCODE_CONTEXT_FULL_ARTIFACTS_ON_DEMAND: ${pointer}`);
     }
     return;
   }
@@ -455,9 +457,9 @@ function assertLevelAllowsSections(
   for (const [pointer, section] of sections) {
     if (REQUIRED_ENVELOPE.has(pointer)) continue;
     if (section.required) {
-      throw new Error(`MANCODE_CONTEXT_REQUIRED_LEVEL_EXCLUDED: ${pointer}`);
+      throw new Error(`STARCODE_CONTEXT_REQUIRED_LEVEL_EXCLUDED: ${pointer}`);
     }
-    throw new Error(`MANCODE_CONTEXT_LEVEL_EXCLUDED: ${pointer}`);
+    throw new Error(`STARCODE_CONTEXT_LEVEL_EXCLUDED: ${pointer}`);
   }
 }
 
@@ -745,7 +747,7 @@ function assertBuildInput(input: ContextPackBuildInput): void {
     );
   }
   if (input.level === 'bootstrap' && input.purpose !== 'orient') {
-    throw new Error('MANCODE_CONTEXT_BOOTSTRAP_REQUIRES_ORIENT');
+    throw new Error('STARCODE_CONTEXT_BOOTSTRAP_REQUIRES_ORIENT');
   }
   if (!Array.isArray(input.sections)) {
     throw new Error('context pack sections must be an array');
@@ -1031,7 +1033,7 @@ function assertContextPackBudget(pack: ContextPackV2): void {
 
 function assertParsedPackPurposeAndLevel(pack: ContextPackV2): void {
   if (pack.level === 'bootstrap' && pack.purpose !== 'orient') {
-    throw new Error('MANCODE_CONTEXT_BOOTSTRAP_REQUIRES_ORIENT');
+    throw new Error('STARCODE_CONTEXT_BOOTSTRAP_REQUIRES_ORIENT');
   }
   for (const pointer of SECTION_ORDER) {
     if (REQUIRED_ENVELOPE.has(pointer)) continue;
@@ -1045,7 +1047,7 @@ function assertParsedPackPurposeAndLevel(pack: ContextPackV2): void {
       throw new Error(`context pack section is excluded by level: ${pointer}`);
     }
     if (pack.level === 'full') {
-      throw new Error(`MANCODE_CONTEXT_FULL_ARTIFACTS_ON_DEMAND: ${pointer}`);
+      throw new Error(`STARCODE_CONTEXT_FULL_ARTIFACTS_ON_DEMAND: ${pointer}`);
     }
   }
 }

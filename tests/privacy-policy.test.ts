@@ -81,11 +81,16 @@ const candidate = (enabled: boolean) =>
 describe('shared privacy policy authority', () => {
   let root: string;
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), 'mancode-privacy-policy-'));
+    root = await mkdtemp(path.join(tmpdir(), 'starcode-privacy-policy-'));
   });
   afterEach(async () => {
     vi.restoreAllMocks();
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('initializes off by default and atomically binds opt-in policy without an actor', async () => {
@@ -107,7 +112,7 @@ describe('shared privacy policy authority', () => {
     expect(snapshot?.policy.enabled).toBe(true);
     const manifest = parseSchemaManifest(
       JSON.parse(
-        await readFile(path.join(other, '.mancode/schema.json'), 'utf8'),
+        await readFile(path.join(other, '.starcode/schema.json'), 'utf8'),
       ),
     );
     expect(manifest).toMatchObject({
@@ -117,7 +122,7 @@ describe('shared privacy policy authority', () => {
       minWriterVersion: VERSION,
     });
     await expect(
-      readFile(path.join(other, '.mancode/local/actor.json')),
+      readFile(path.join(other, '.starcode/local/actor.json')),
     ).rejects.toThrow();
   });
 
@@ -167,7 +172,7 @@ describe('shared privacy policy authority', () => {
     });
     expect(
       JSON.parse(
-        await readFile(path.join(root, '.mancode/schema.json'), 'utf8'),
+        await readFile(path.join(root, '.starcode/schema.json'), 'utf8'),
       ),
     ).toMatchObject({ manifestVersion: 3, minWriterVersion: VERSION });
     await expect(
@@ -178,14 +183,14 @@ describe('shared privacy policy authority', () => {
         sessionId,
         now,
       }),
-    ).rejects.toThrow('MANCODE_EXPECTED_REVISION_CONFLICT');
+    ).rejects.toThrow('STARCODE_EXPECTED_REVISION_CONFLICT');
   });
 
   it.each([1, 2])(
     'keeps an unconfigured manifest %s byte-identical when applying a disabled policy',
     async (manifestVersion) => {
       const sessionId = await bootstrap(root);
-      const manifestPath = path.join(root, '.mancode/schema.json');
+      const manifestPath = path.join(root, '.starcode/schema.json');
       if (manifestVersion === 1) {
         const { workflowPolicyDefaults: _defaults, ...legacy } = JSON.parse(
           await readFile(manifestPath, 'utf8'),
@@ -213,7 +218,7 @@ describe('shared privacy policy authority', () => {
       const local = resolveLocalEntityHomeStore(runtime.entityHomeStoreContext);
       expect(await readOperationJournal(local, operationId)).toBeNull();
       await expect(
-        readFile(path.join(root, '.mancode', PRIVACY_POLICY_FILE)),
+        readFile(path.join(root, '.starcode', PRIVACY_POLICY_FILE)),
       ).rejects.toThrow();
     },
   );
@@ -247,7 +252,7 @@ describe('shared privacy policy authority', () => {
         ...previous,
         privacyPolicy: { ...previous.privacyPolicy, revision: 2 },
       }),
-    ).toThrow('MANCODE_PRIVACY_MANIFEST_TRANSITION_REQUIRED');
+    ).toThrow('STARCODE_PRIVACY_MANIFEST_TRANSITION_REQUIRED');
     expect(() =>
       assertSchemaManifestTransition(previous, {
         ...previous,
@@ -261,7 +266,7 @@ describe('shared privacy policy authority', () => {
 
   it('preserves privacy when upgrading a historical planning policy after activation', async () => {
     const sessionId = await bootstrap(root);
-    const schemaPath = path.join(root, '.mancode/schema.json');
+    const schemaPath = path.join(root, '.starcode/schema.json');
     const original = JSON.parse(await readFile(schemaPath, 'utf8'));
     const { workflowPolicyDefaults: _defaults, ...legacy } = original;
     await writeFile(
@@ -311,7 +316,7 @@ describe('shared privacy policy authority', () => {
 
   it('rejects a snapshot when activation changes the manifest during content reads', async () => {
     await bootstrap(root);
-    const file = path.join(root, '.mancode/schema.json');
+    const file = path.join(root, '.starcode/schema.json');
     const originalRead = privacyAuthority.readPrivacyPolicySnapshot;
     vi.spyOn(
       privacyAuthority,
@@ -327,7 +332,7 @@ describe('shared privacy policy authority', () => {
     });
     await expect(
       new V3ContextStore(root).readProjectSnapshot(),
-    ).rejects.toThrow('MANCODE_PROJECT_SNAPSHOT_CHANGED');
+    ).rejects.toThrow('STARCODE_PROJECT_SNAPSHOT_CHANGED');
   });
 
   it('rejects hand-edited authority rather than silently treating it as disabled', async () => {
@@ -337,11 +342,11 @@ describe('shared privacy policy authority', () => {
       sharedPrivacy: true,
       now,
     });
-    const file = path.join(root, '.mancode', PRIVACY_POLICY_FILE);
+    const file = path.join(root, '.starcode', PRIVACY_POLICY_FILE);
     const policy = JSON.parse(await readFile(file, 'utf8'));
     await writeFile(file, JSON.stringify({ ...policy, enabled: false }));
     await expect(readPrivacyPolicySnapshot(root)).rejects.toThrow(
-      'MANCODE_PRIVACY_POLICY_DIGEST_MISMATCH',
+      'STARCODE_PRIVACY_POLICY_DIGEST_MISMATCH',
     );
     expect(await readPrivacyPolicyStatus(root)).toMatchObject({
       state: 'error',
@@ -354,7 +359,7 @@ describe('shared privacy policy authority', () => {
     const decisionPath = `shared/memory/decisions/${createUlid()}.json`;
     const immutable = { statement: 'Contact 13812345678' };
     await writeFile(
-      path.join(root, '.mancode', decisionPath),
+      path.join(root, '.starcode', decisionPath),
       JSON.stringify(immutable),
     );
     const scan = await scanPrivacyActivation(root, DEFAULT_RULE_IDS);
@@ -365,7 +370,7 @@ describe('shared privacy policy authority', () => {
     });
     expect(scan.blockers).toEqual([]);
     await writeFile(
-      path.join(root, '.mancode/shared/context/extra.json'),
+      path.join(root, '.starcode/shared/context/extra.json'),
       JSON.stringify(immutable),
     );
     expect(
@@ -379,10 +384,10 @@ describe('shared privacy policy authority', () => {
         ...candidate(true),
         enabledRuleIds: ['unknown'],
       }),
-    ).toThrow('MANCODE_PRIVACY_RULE_UNSUPPORTED');
+    ).toThrow('STARCODE_PRIVACY_RULE_UNSUPPORTED');
     expect(() =>
       parsePrivacyPolicyCandidate({ ...candidate(true), enabledRuleIds: [] }),
-    ).toThrow('MANCODE_PRIVACY_EMPTY_RULESET');
+    ).toThrow('STARCODE_PRIVACY_EMPTY_RULESET');
     const snapshot = createInitialPrivacyPolicy({
       workspaceId: createUlid(),
       operationId: createUlid(),
@@ -390,7 +395,7 @@ describe('shared privacy policy authority', () => {
     });
     expect(() =>
       assertPrivacyValueAllowed(snapshot, { text: '13812345678' }),
-    ).toThrow('MANCODE_PRIVACY_BLOCKED');
+    ).toThrow('STARCODE_PRIVACY_BLOCKED');
     expect(() =>
       assertPrivacyValueAllowed(snapshot, { text: 'ordinary task' }),
     ).not.toThrow();
@@ -405,7 +410,7 @@ describe('shared privacy policy authority', () => {
       'configuration: {"client_password":"synthetic multiple words"}',
     ])
       expect(() => assertPrivacyValueAllowed(snapshot, value)).toThrow(
-        'MANCODE_PRIVACY_BLOCKED',
+        'STARCODE_PRIVACY_BLOCKED',
       );
     expect(() =>
       assertPrivacyValueAllowed(snapshot, { password: '' }),
@@ -418,7 +423,7 @@ describe('shared privacy policy authority', () => {
       await mkdir(child);
       const sessionId = await bootstrap(child);
       const actor = JSON.parse(
-        await readFile(path.join(child, '.mancode/local/actor.json'), 'utf8'),
+        await readFile(path.join(child, '.starcode/local/actor.json'), 'utf8'),
       );
       const operationId = createUlid();
       await expect(
@@ -477,7 +482,7 @@ describe('shared privacy policy authority', () => {
               now,
             }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
       if (step !== 'write-exclusions')
         expect(await readPrivacyPolicyStatus(child)).toMatchObject({
           state: 'error',
@@ -519,7 +524,7 @@ describe('shared privacy policy authority', () => {
         operationId,
         now,
       }),
-    ).rejects.toThrow('MANCODE_OPERATION_JOURNAL_CONFLICT');
+    ).rejects.toThrow('STARCODE_OPERATION_JOURNAL_CONFLICT');
     await expect(
       updatePrivacyPolicy({
         projectRoot: root,
@@ -529,7 +534,7 @@ describe('shared privacy policy authority', () => {
         operationId,
         now,
       }),
-    ).rejects.toThrow('MANCODE_OPERATION_JOURNAL_CONFLICT');
+    ).rejects.toThrow('STARCODE_OPERATION_JOURNAL_CONFLICT');
   });
 
   it('rejects a foreign workspace policy even when both internal digests match', async () => {
@@ -545,14 +550,14 @@ describe('shared privacy policy authority', () => {
       now: now.toISOString(),
     });
     await writeFile(
-      path.join(root, '.mancode/shared/context/privacy-policy.json'),
+      path.join(root, '.starcode/shared/context/privacy-policy.json'),
       JSON.stringify(foreign.policy),
     );
     await writeFile(
-      path.join(root, '.mancode/shared/context/privacy-exclusions.json'),
+      path.join(root, '.starcode/shared/context/privacy-exclusions.json'),
       JSON.stringify(foreign.exclusions),
     );
-    const schemaPath = path.join(root, '.mancode/schema.json');
+    const schemaPath = path.join(root, '.starcode/schema.json');
     const schema = JSON.parse(await readFile(schemaPath, 'utf8'));
     await writeFile(
       schemaPath,
@@ -562,7 +567,7 @@ describe('shared privacy policy authority', () => {
       }),
     );
     await expect(readPrivacyPolicySnapshot(root)).rejects.toThrow(
-      'MANCODE_PRIVACY_POLICY_WORKSPACE_MISMATCH',
+      'STARCODE_PRIVACY_POLICY_WORKSPACE_MISMATCH',
     );
   });
 
@@ -581,7 +586,7 @@ describe('shared privacy policy authority', () => {
       createV3Workflow({
         projectRoot: root,
         task: 'Call 13812345678',
-        workflowMode: 'manteam',
+        workflowMode: 'starteam',
         sessionId,
         client: 'vitest',
         sharedPrivacyConfirmed: true,
@@ -589,7 +594,7 @@ describe('shared privacy policy authority', () => {
         operationId: rejectedOperationId,
         now,
       }),
-    ).rejects.toThrow('MANCODE_PRIVACY_BLOCKED');
+    ).rejects.toThrow('STARCODE_PRIVACY_BLOCKED');
     await expect(
       readFile(
         path.join(
@@ -601,7 +606,7 @@ describe('shared privacy policy authority', () => {
     const task = await createV3Workflow({
       projectRoot: root,
       task: 'Review the shared changes',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -619,7 +624,7 @@ describe('shared privacy policy authority', () => {
         operationId: updateOperationId,
         now,
       }),
-    ).rejects.toThrow('MANCODE_PRIVACY_BLOCKED');
+    ).rejects.toThrow('STARCODE_PRIVACY_BLOCKED');
     await expect(
       createV3Checkpoint({
         projectRoot: root,
@@ -630,7 +635,7 @@ describe('shared privacy policy authority', () => {
         summary: 'Call 13812345678',
         now,
       }),
-    ).rejects.toThrow('MANCODE_PRIVACY_BLOCKED');
+    ).rejects.toThrow('STARCODE_PRIVACY_BLOCKED');
     const runtime = await readProjectRuntimeContext(root);
     const home = resolveTaskEntityHomeStore(
       runtime.entityHomeStoreContext,
@@ -665,7 +670,7 @@ describe('shared privacy policy authority', () => {
         createV3Workflow({
           projectRoot: root,
           task,
-          workflowMode: 'manteam',
+          workflowMode: 'starteam',
           sessionId,
           client: 'vitest',
           sharedPrivacyConfirmed: true,
@@ -673,7 +678,7 @@ describe('shared privacy policy authority', () => {
           operationId,
           now,
         }),
-      ).rejects.toThrow('MANCODE_PRIVACY_BLOCKED');
+      ).rejects.toThrow('STARCODE_PRIVACY_BLOCKED');
       await expect(
         readFile(path.join(taskRootPath(root, taskRef), 'metadata.json')),
       ).rejects.toMatchObject({ code: 'ENOENT' });
@@ -756,7 +761,7 @@ describe('shared privacy policy authority', () => {
     const task = await createV3Workflow({
       projectRoot: root,
       task: 'Review a shared checkpoint',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,
@@ -773,7 +778,7 @@ describe('shared privacy policy authority', () => {
     });
     const decisionPath = path.join(
       root,
-      '.mancode/shared/memory/decisions',
+      '.starcode/shared/memory/decisions',
       `${decision.decisionId}.json`,
     );
     const checkpointPath = path.join(
@@ -801,7 +806,7 @@ describe('shared privacy policy authority', () => {
       ]),
     ).toEqual(before);
     expect(() => assertPrivacyValueAllowed(snapshot, decision)).toThrow(
-      'MANCODE_PRIVACY_ENTITY_EXCLUDED',
+      'STARCODE_PRIVACY_ENTITY_EXCLUDED',
     );
     const runtime = await readProjectRuntimeContext(root);
     const project = await new V3ContextStore(root).readProjectSnapshot();
@@ -920,7 +925,7 @@ describe('shared privacy policy authority', () => {
     const rejection = outcomes.find((result) => result.status === 'rejected');
     expect(
       rejection?.status === 'rejected' ? rejection.reason.message : null,
-    ).toContain('MANCODE_GLOSSARY_REVISION_CONFLICT');
+    ).toContain('STARCODE_GLOSSARY_REVISION_CONFLICT');
     expect(await readProjectGlossary(root)).toMatchObject({
       revision: 1,
       entries: [expect.any(Object)],
@@ -967,7 +972,7 @@ describe('shared privacy policy authority', () => {
           if (
             args[1] === operationId &&
             error instanceof Error &&
-            error.message === 'MANCODE_LOCK_HELD'
+            error.message === 'STARCODE_LOCK_HELD'
           ) {
             observedContention = true;
             reachedContention();
@@ -1005,7 +1010,7 @@ describe('shared privacy policy authority', () => {
       await holder;
     }
     expect(await waitingWrite).toMatchObject({
-      message: 'MANCODE_PRIVACY_BLOCKED',
+      message: 'STARCODE_PRIVACY_BLOCKED',
     });
     expect(wrote).toBe(false);
   });
@@ -1039,7 +1044,7 @@ describe('shared privacy policy authority', () => {
           sessionId,
           now,
         }),
-      ).rejects.toThrow('MANCODE_LOCK_HELD');
+      ).rejects.toThrow('STARCODE_LOCK_HELD');
     } finally {
       release();
       await write;

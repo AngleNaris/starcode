@@ -28,9 +28,9 @@ describe('team join contract', () => {
     const actor = actorFixture();
     expect(() =>
       prepareTeamJoin(joinInput(actor, { confirmed: false })),
-    ).toThrow('MANCODE_JOIN_CONFIRMATION_REQUIRED');
+    ).toThrow('STARCODE_JOIN_CONFIRMATION_REQUIRED');
     expect(() => prepareTeamJoin(joinInput(actor, { sync: true }))).toThrow(
-      'MANCODE_TRANSPORT_UNAVAILABLE',
+      'STARCODE_TRANSPORT_UNAVAILABLE',
     );
   });
 
@@ -111,7 +111,7 @@ function config(transport: 'local' | 'git-ref'): ProjectConfigV1 {
     workspaceId: WORKSPACE_ID,
     transport: {
       mode: transport,
-      remote: transport === 'git-ref' ? 'origin/mancode-team' : null,
+      remote: transport === 'git-ref' ? 'origin/starcode-team' : null,
     },
     lastOperationId: null,
     updatedAt: '2026-07-17T10:00:00.000Z',
@@ -138,7 +138,7 @@ function policy(): TeamPolicyV1 {
 }
 
 async function temporaryRoot(): Promise<string> {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'mancode-join-contract-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'starcode-join-contract-'));
   roots.push(root);
   return root;
 }

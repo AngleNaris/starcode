@@ -46,7 +46,7 @@ describe('eventual projection filesystem E2E', () => {
 
   beforeEach(async () => {
     root = await mkdtemp(
-      path.join(os.tmpdir(), 'mancode-projection-eventual-'),
+      path.join(os.tmpdir(), 'starcode-projection-eventual-'),
     );
     await initializeV3Project({
       projectRoot: root,
@@ -70,7 +70,12 @@ describe('eventual projection filesystem E2E', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('keeps a joined profile committed and lets doctor emit its failed audit event exactly once', async () => {
@@ -123,7 +128,7 @@ describe('eventual projection filesystem E2E', () => {
     const operationId = id(20);
     const sessionLock = path.join(
       root,
-      '.mancode',
+      '.starcode',
       'local',
       'sessions',
       `.${SESSION_ID}.lock`,
@@ -133,7 +138,7 @@ describe('eventual projection filesystem E2E', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Keep workflow authority independent from its session pointer.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId: SESSION_ID,
       client: 'vitest',
       taskId: id(21),
@@ -165,7 +170,7 @@ describe('eventual projection filesystem E2E', () => {
     await expect(runDoctorRepair(root, operationId)).resolves.toBe(0);
     await expect(readSession(root, SESSION_ID)).resolves.toMatchObject({
       activeTaskRef: created.taskRef,
-      activeMode: 'man',
+      activeMode: 'star',
       lastSeenRevision: created.metadata.revision,
     });
     await expect(readFile(metadataPath, 'utf8')).resolves.toBe(
@@ -178,7 +183,7 @@ describe('eventual projection filesystem E2E', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Keep plan-only authority detached from the active session.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId: SESSION_ID,
       client: 'vitest',
       taskId: id(40),
@@ -218,7 +223,7 @@ describe('eventual projection filesystem E2E', () => {
     const planOnlyOperationId = id(45);
     const sessionLock = path.join(
       root,
-      '.mancode',
+      '.starcode',
       'local',
       'sessions',
       `.${SESSION_ID}.lock`,
@@ -281,7 +286,7 @@ describe('eventual projection filesystem E2E', () => {
       const operationId = id(24);
       const sessionLock = path.join(
         root,
-        '.mancode',
+        '.starcode',
         'local',
         'sessions',
         `.${SESSION_ID}.lock`,
@@ -290,7 +295,7 @@ describe('eventual projection filesystem E2E', () => {
       const created = await createV3Workflow({
         projectRoot: root,
         task: 'Keep terminal session state outside workflow authority.',
-        workflowMode: 'man',
+        workflowMode: 'star',
         sessionId: SESSION_ID,
         client: 'vitest',
         taskId: id(25),
@@ -310,7 +315,7 @@ describe('eventual projection filesystem E2E', () => {
         await rm(
           path.join(
             root,
-            '.mancode',
+            '.starcode',
             'local',
             'sessions',
             `${SESSION_ID}.json`,
@@ -356,7 +361,7 @@ describe('eventual projection filesystem E2E', () => {
         createV3Workflow({
           projectRoot: root,
           task: 'Abort before publishing workflow authority.',
-          workflowMode: 'man',
+          workflowMode: 'star',
           sessionId: SESSION_ID,
           client: 'vitest',
           taskId: taskRef.taskId,
@@ -364,7 +369,7 @@ describe('eventual projection filesystem E2E', () => {
           now: NOW,
         }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
     await expect(listProjectionIntents(root)).resolves.toHaveLength(1);
 
     await expect(runDoctorRepair(root, operationId)).resolves.toBe(0);
@@ -384,7 +389,7 @@ describe('eventual projection filesystem E2E', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Regenerate derived context after a checkpoint.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId: SESSION_ID,
       client: 'vitest',
       taskId: id(30),

@@ -22,7 +22,7 @@ import {
 /**
  * Workflow 元数据。
  *
- * 每个 /man、/manba 或 /manteam 任务在 .mancode/workflows/<taskId>/metadata.json 里
+ * 每个 /star、/starba 或 /starteam 任务在 .starcode/workflows/<taskId>/metadata.json 里
  * 存一份，记录任务进度（见 docs/workflows.md）。
  */
 export interface WorkflowMeta {
@@ -44,11 +44,11 @@ export interface WorkflowMeta {
   status: WorkflowStatus;
   /** Reason a blocked workflow cannot continue. */
   blockingReason?: string;
-  /** Parent /man or /manteam workflow for a diagnostic child. */
+  /** Parent /star or /starteam workflow for a diagnostic child. */
   parentTaskId?: string;
-  /** Final diagnostic result for /manba workflows. */
+  /** Final diagnostic result for /starba workflows. */
   outcome?: WorkflowOutcome;
-  /** Monotonically increasing plan revision for /man workflows. */
+  /** Monotonically increasing plan revision for /star workflows. */
   planVersion?: number;
   /** Enables the bounded review completion gate for newly created governed workflows. */
   reviewPolicyVersion?: 1 | 2;
@@ -72,7 +72,7 @@ export type WorkflowStatus =
   | 'completed'
   | 'blocked'
   | 'abandoned';
-export type WorkflowMode = 'man' | 'mamba' | 'manteam';
+export type WorkflowMode = 'star' | 'mamba' | 'starteam';
 export type WorkflowOutcome =
   | 'fixed'
   | 'verified'
@@ -130,7 +130,7 @@ function slugify(text: string): string {
  *
  * @param projectRoot 项目根
  * @param task 任务描述
- * @param mode Internal workflow value: man / mamba / manteam.
+ * @param mode Internal workflow value: star / mamba / starteam.
  */
 export async function createWorkflow(
   projectRoot: string,
@@ -154,7 +154,7 @@ export async function createWorkflow(
     updatedAt: now,
     status: 'in_progress',
     ...(options.parentTaskId ? { parentTaskId: options.parentTaskId } : {}),
-    ...(mode === 'man' || mode === 'manteam'
+    ...(mode === 'star' || mode === 'starteam'
       ? {
           planVersion: 1,
           reviewPolicyVersion: options.planningPolicyVersion === 2 ? 2 : 1,
@@ -289,7 +289,7 @@ export async function deleteWorkflow(
   const existing = await readWorkflow(projectRoot, taskId);
   if (
     existing &&
-    (existing.mode === 'man' || existing.mode === 'manteam') &&
+    (existing.mode === 'star' || existing.mode === 'starteam') &&
     (await listMambaChildren(projectRoot, taskId)).length > 0
   ) {
     return false;
@@ -299,7 +299,7 @@ export async function deleteWorkflow(
 }
 
 function workflowsRoot(projectRoot: string): string {
-  return path.join(projectRoot, '.mancode', 'workflows');
+  return path.join(projectRoot, '.starcode', 'workflows');
 }
 
 function workflowDir(projectRoot: string, taskId: string): string {
@@ -342,7 +342,7 @@ export function maxWorkflowStep(mode: WorkflowMode): number {
 }
 
 export function isWorkflowMode(value: unknown): value is WorkflowMode {
-  return value === 'man' || value === 'mamba' || value === 'manteam';
+  return value === 'star' || value === 'mamba' || value === 'starteam';
 }
 
 export function isWorkflowStatus(value: unknown): value is WorkflowStatus {
@@ -386,10 +386,10 @@ async function validateParentTask(
 ): Promise<void> {
   if (!parentTaskId) return;
   if (mode !== 'mamba') {
-    throw new Error('only manba workflows can have a parent task');
+    throw new Error('only starba workflows can have a parent task');
   }
   const parent = await readWorkflow(projectRoot, parentTaskId);
-  if (!parent || (parent.mode !== 'man' && parent.mode !== 'manteam')) {
+  if (!parent || (parent.mode !== 'star' && parent.mode !== 'starteam')) {
     throw new Error(`invalid parent workflow: ${parentTaskId}`);
   }
   if (
@@ -496,7 +496,7 @@ function validateWorkflowLifecycle(
     );
   }
   if (updated.status === 'planned' && updated.mode === 'mamba') {
-    throw new Error('manba workflows cannot be planned');
+    throw new Error('starba workflows cannot be planned');
   }
   if (updated.status === 'planned' && updated.currentStep !== 4) {
     throw new Error('planned workflows must be at step 4');
@@ -507,7 +507,7 @@ function validateWorkflowLifecycle(
     !(updated.currentStep === 4 && updated.planDecision === 'solo_handoff')
   ) {
     throw new Error(
-      `completed ${updated.mode === 'mamba' ? 'manba' : updated.mode} workflows must be at step ${maxWorkflowStep(updated.mode)}`,
+      `completed ${updated.mode === 'mamba' ? 'starba' : updated.mode} workflows must be at step ${maxWorkflowStep(updated.mode)}`,
     );
   }
   if (
@@ -527,26 +527,26 @@ function validateWorkflowLifecycle(
 
 function validateWorkflowOutcome(updated: WorkflowMeta): void {
   if (updated.mode !== 'mamba' && updated.outcome !== undefined) {
-    throw new Error('only manba workflows can have an outcome');
+    throw new Error('only starba workflows can have an outcome');
   }
   if (updated.outcome !== undefined && !isWorkflowOutcome(updated.outcome)) {
     throw new Error(`invalid workflow outcome: ${updated.outcome}`);
   }
   if (updated.outcome !== undefined && updated.status !== 'completed') {
-    throw new Error('manba outcomes can only be set on completed workflows');
+    throw new Error('starba outcomes can only be set on completed workflows');
   }
   if (
     updated.mode === 'mamba' &&
     updated.status === 'completed' &&
     !updated.outcome
   ) {
-    throw new Error('completed manba workflows require an outcome');
+    throw new Error('completed starba workflows require an outcome');
   }
 }
 
 function validateWorkflowPolicyVersions(updated: WorkflowMeta): void {
   if (updated.mode === 'mamba' && updated.planVersion !== undefined) {
-    throw new Error('manba workflows cannot have a plan version');
+    throw new Error('starba workflows cannot have a plan version');
   }
   if (
     updated.reviewPolicyVersion !== undefined &&
@@ -556,7 +556,7 @@ function validateWorkflowPolicyVersions(updated: WorkflowMeta): void {
     throw new Error('invalid workflow review policy version');
   }
   if (updated.mode === 'mamba' && updated.reviewPolicyVersion !== undefined) {
-    throw new Error('manba workflows cannot have a review policy version');
+    throw new Error('starba workflows cannot have a review policy version');
   }
   if (
     updated.planningPolicyVersion !== undefined &&
@@ -566,7 +566,7 @@ function validateWorkflowPolicyVersions(updated: WorkflowMeta): void {
     throw new Error('invalid workflow planning policy version');
   }
   if (updated.mode === 'mamba' && updated.planningPolicyVersion !== undefined) {
-    throw new Error('manba workflows cannot have a planning policy version');
+    throw new Error('starba workflows cannot have a planning policy version');
   }
   if (
     updated.verificationPolicyVersion !== undefined &&
@@ -579,7 +579,7 @@ function validateWorkflowPolicyVersions(updated: WorkflowMeta): void {
     updated.verificationPolicyVersion !== undefined
   ) {
     throw new Error(
-      'manba workflows cannot have a verification policy version',
+      'starba workflows cannot have a verification policy version',
     );
   }
 }
@@ -592,7 +592,7 @@ function validateWorkflowPolicyState(updated: WorkflowMeta): void {
     throw new Error('invalid workflow verification status');
   }
   if (updated.mode === 'mamba' && updated.verificationStatus !== undefined) {
-    throw new Error('manba workflows cannot have a verification status');
+    throw new Error('starba workflows cannot have a verification status');
   }
   if (
     updated.requirementsStatus !== undefined &&
@@ -601,7 +601,7 @@ function validateWorkflowPolicyState(updated: WorkflowMeta): void {
     throw new Error('invalid workflow requirements status');
   }
   if (updated.mode === 'mamba' && updated.requirementsStatus !== undefined) {
-    throw new Error('manba workflows cannot have a requirements status');
+    throw new Error('starba workflows cannot have a requirements status');
   }
   if (
     updated.requirementsDigest !== undefined &&
@@ -610,7 +610,7 @@ function validateWorkflowPolicyState(updated: WorkflowMeta): void {
     throw new Error('workflow requirements digest must be a string');
   }
   if (updated.mode === 'mamba' && updated.requirementsDigest !== undefined) {
-    throw new Error('manba workflows cannot have a requirements digest');
+    throw new Error('starba workflows cannot have a requirements digest');
   }
   if (
     updated.planDecision !== undefined &&
@@ -619,7 +619,7 @@ function validateWorkflowPolicyState(updated: WorkflowMeta): void {
     throw new Error('invalid workflow plan decision');
   }
   if (updated.mode === 'mamba' && updated.planDecision !== undefined) {
-    throw new Error('manba workflows cannot have a plan decision');
+    throw new Error('starba workflows cannot have a plan decision');
   }
 }
 
@@ -773,7 +773,7 @@ async function validateWorkflowFamilyState(
       updated.status === 'planned') &&
     (await listActiveMambaChildren(projectRoot, updated.taskId)).length > 0
   ) {
-    throw new Error('cannot finish workflow with an active manba child');
+    throw new Error('cannot finish workflow with an active starba child');
   }
 }
 
@@ -967,8 +967,8 @@ async function listMambaChildren(
 }
 
 /**
- * When a /manba child becomes blocked or completes with manual_test_required,
- * the parent /man or /manteam workflow must be synchronously marked blocked
+ * When a /starba child becomes blocked or completes with manual_test_required,
+ * the parent /star or /starteam workflow must be synchronously marked blocked
  * (plan §3 Step 6). This is a no-op if the child is in a non-blocking state
  * or the parent is already blocked/terminal.
  */
@@ -988,8 +988,8 @@ async function propagateChildStatus(
 
   const reason =
     child.status === 'blocked'
-      ? `manba child ${child.taskId} is blocked: ${child.blockingReason ?? 'unknown reason'}`
-      : `manba child ${child.taskId} requires manual testing`;
+      ? `starba child ${child.taskId} is blocked: ${child.blockingReason ?? 'unknown reason'}`
+      : `starba child ${child.taskId} requires manual testing`;
 
   await writeMetadata(workflowDir(projectRoot, parent.taskId), {
     ...parent,
@@ -1000,7 +1000,7 @@ async function propagateChildStatus(
 
   // Keep Active Plans index in sync — blocked workflows are removed from
   // the active list (plan §3 Step 3).
-  if (parent.mode === 'man' || parent.mode === 'manteam') {
+  if (parent.mode === 'star' || parent.mode === 'starteam') {
     await upsertActivePlan(projectRoot, {
       taskId: parent.taskId,
       status: 'blocked',

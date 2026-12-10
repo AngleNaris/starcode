@@ -24,7 +24,7 @@ import type {
 
 const git = promisify(execFile);
 export const PROJECT_PROGRESS_FILE = '项目进度.html';
-export const PROJECT_PROGRESS_MARKER = '<!-- mancode:project-progress:2 -->';
+export const PROJECT_PROGRESS_MARKER = '<!-- starcode:project-progress:2 -->';
 export interface ProjectProgressBinding {
   schemaVersion: 1;
   workspaceId: string;
@@ -32,7 +32,7 @@ export interface ProjectProgressBinding {
   output: typeof PROJECT_PROGRESS_FILE;
   visibility: 'local-snapshot' | 'shared-snapshot';
 }
-const bindingRelative = '.mancode/local/project-progress.json';
+const bindingRelative = '.starcode/local/project-progress.json';
 
 async function regular(
   root: string,
@@ -47,7 +47,7 @@ async function regular(
       stat.isSymbolicLink() ||
       (await realpath(target)) !== path.join(await realpath(root), file)
     )
-      throw new Error('MANCODE_PROGRESS_PATH_UNSAFE');
+      throw new Error('STARCODE_PROGRESS_PATH_UNSAFE');
     return await readFile(target, 'utf8');
   } catch (error) {
     if (optional && (error as NodeJS.ErrnoException).code === 'ENOENT')
@@ -67,7 +67,7 @@ async function gitState(
       )
     )
       return { tracked: false, git: false };
-    throw new Error('MANCODE_PROGRESS_GIT_STATE_UNAVAILABLE');
+    throw new Error('STARCODE_PROGRESS_GIT_STATE_UNAVAILABLE');
   }
   try {
     await git(
@@ -79,7 +79,7 @@ async function gitState(
   } catch (error) {
     if ((error as { code?: unknown }).code === 1)
       return { tracked: false, git: true };
-    throw new Error('MANCODE_PROGRESS_GIT_STATE_UNAVAILABLE');
+    throw new Error('STARCODE_PROGRESS_GIT_STATE_UNAVAILABLE');
   }
 }
 /** Hold Git's writer lock through rename so tracking cannot change after validation. */
@@ -96,7 +96,7 @@ async function withGitIndexLock<T>(
   try {
     handle = await open(file, 'wx', 0o600);
   } catch {
-    throw new Error('MANCODE_PROGRESS_GIT_INDEX_BUSY');
+    throw new Error('STARCODE_PROGRESS_GIT_INDEX_BUSY');
   }
   try {
     return await work();
@@ -107,7 +107,7 @@ async function withGitIndexLock<T>(
 }
 function parseBinding(value: unknown): ProjectProgressBinding {
   if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('MANCODE_PROGRESS_BINDING_INVALID');
+    throw new Error('STARCODE_PROGRESS_BINDING_INVALID');
   const binding = value as ProjectProgressBinding;
   if (
     binding.schemaVersion !== 1 ||
@@ -126,7 +126,7 @@ function parseBinding(value: unknown): ProjectProgressBinding {
         ].includes(key),
     )
   )
-    throw new Error('MANCODE_PROGRESS_BINDING_INVALID');
+    throw new Error('STARCODE_PROGRESS_BINDING_INVALID');
   return binding;
 }
 export async function readProjectProgressBinding(
@@ -140,7 +140,7 @@ export async function readProjectProgressBinding(
     binding.workspaceId !== runtime.workspaceId ||
     binding.checkoutId !== runtime.checkoutId
   )
-    throw new Error('MANCODE_PROGRESS_BINDING_MISMATCH');
+    throw new Error('STARCODE_PROGRESS_BINDING_MISMATCH');
   return binding;
 }
 async function lock<T>(root: string, work: () => Promise<T>): Promise<T> {
@@ -167,15 +167,15 @@ async function atomic(
     (await realpath(path.dirname(target))) !==
     path.join(await realpath(root), path.dirname(file))
   )
-    throw new Error('MANCODE_PROGRESS_PATH_UNSAFE');
-  const temporaryFolder = path.join(root, '.mancode/local');
+    throw new Error('STARCODE_PROGRESS_PATH_UNSAFE');
+  const temporaryFolder = path.join(root, '.starcode/local');
   if (
     (await realpath(temporaryFolder)) !==
-      path.join(await realpath(root), '.mancode/local') ||
+      path.join(await realpath(root), '.starcode/local') ||
     (await lstat(temporaryFolder)).dev !==
       (await lstat(path.dirname(target))).dev
   )
-    throw new Error('MANCODE_PROGRESS_PATH_UNSAFE');
+    throw new Error('STARCODE_PROGRESS_PATH_UNSAFE');
   const temporary = path.join(temporaryFolder, `.progress-${randomUUID()}.tmp`);
   if ((await gitState(root)).git)
     await git(
@@ -186,7 +186,7 @@ async function atomic(
   try {
     await writeFile(temporary, content, { flag: 'wx', mode: 0o600 });
     if ((await regular(root, file, true)) !== previous)
-      throw new Error('MANCODE_PROGRESS_OUTPUT_CHANGED');
+      throw new Error('STARCODE_PROGRESS_OUTPUT_CHANGED');
     await beforePublish?.();
     await replaceFileAtomically(temporary, target);
   } finally {
@@ -200,7 +200,7 @@ async function excludeLocal(root: string): Promise<void> {
   const file = path.resolve(root, result.stdout.trim());
   const stat = await lstat(file);
   if (!stat.isFile() || stat.isSymbolicLink())
-    throw new Error('MANCODE_PROGRESS_GIT_EXCLUDE_UNSAFE');
+    throw new Error('STARCODE_PROGRESS_GIT_EXCLUDE_UNSAFE');
   const content = await readFile(file, 'utf8');
   if (!content.split(/\r?\n/).includes(`/${PROJECT_PROGRESS_FILE}`))
     await appendFile(
@@ -224,7 +224,7 @@ export async function bindProjectProgress(
       page !== null &&
       !page.startsWith(`<!doctype html>\n${PROJECT_PROGRESS_MARKER}`)
     )
-      throw new Error('MANCODE_PROGRESS_MANUAL_SYNC_REQUIRED');
+      throw new Error('STARCODE_PROGRESS_MANUAL_SYNC_REQUIRED');
     const runtime = await readProjectRuntimeContext(root);
     const state = await gitState(root);
     if (!state.tracked && state.git) await excludeLocal(root);
@@ -243,16 +243,16 @@ export async function bindProjectProgress(
 function htmlVersion(html: string | null): string | null {
   if (html === null) return null;
   const match =
-    /<script type="application\/json" id="mancode-progress-data">([\s\S]*?)<\/script>/.exec(
+    /<script type="application\/json" id="starcode-progress-data">([\s\S]*?)<\/script>/.exec(
       html,
     );
-  if (!match?.[1]) throw new Error('MANCODE_PROGRESS_MANUAL_SYNC_REQUIRED');
+  if (!match?.[1]) throw new Error('STARCODE_PROGRESS_MANUAL_SYNC_REQUIRED');
   const parsed = JSON.parse(match[1]) as {
     schemaVersion?: unknown;
     version?: unknown;
   };
   if (parsed.schemaVersion !== 2 || typeof parsed.version !== 'string')
-    throw new Error('MANCODE_PROGRESS_MANUAL_SYNC_REQUIRED');
+    throw new Error('STARCODE_PROGRESS_MANUAL_SYNC_REQUIRED');
   return parsed.version;
 }
 export async function readProjectProgressSnapshotVersion(
@@ -269,23 +269,24 @@ export async function writeProjectProgressSnapshot(
   return lock(root, () =>
     withGitIndexLock(root, async () => {
       const binding = await readProjectProgressBinding(root);
-      if (!binding) throw new Error('MANCODE_PROGRESS_NOT_BOUND');
+      if (!binding) throw new Error('STARCODE_PROGRESS_NOT_BOUND');
       const before = await regular(root, PROJECT_PROGRESS_FILE, true);
       if (htmlVersion(before) !== expectedPreviousVersion)
-        throw new Error('MANCODE_PROGRESS_PUBLICATION_STALE');
+        throw new Error('STARCODE_PROGRESS_PUBLICATION_STALE');
       if (
         before !== null &&
         !before.startsWith(`<!doctype html>\n${PROJECT_PROGRESS_MARKER}`)
       )
-        throw new Error('MANCODE_PROGRESS_MANUAL_SYNC_REQUIRED');
+        throw new Error('STARCODE_PROGRESS_MANUAL_SYNC_REQUIRED');
       const state = await gitState(root);
       if (binding.visibility === 'local-snapshot' && state.tracked)
-        throw new Error('MANCODE_PROGRESS_SHARED_REBUILD_REQUIRED');
+        throw new Error('STARCODE_PROGRESS_SHARED_REBUILD_REQUIRED');
       if (binding.visibility === 'local-snapshot' && state.git)
         await git('git', ['check-ignore', '-q', '--', PROJECT_PROGRESS_FILE], {
           cwd: root,
         });
-      if (controller.version().stale) throw new Error('MANCODE_PROGRESS_STALE');
+      if (controller.version().stale)
+        throw new Error('STARCODE_PROGRESS_STALE');
       const data = controller.data(binding.visibility);
       const html = renderProjectProgressHtml(data, false);
       if (before === html)
@@ -296,21 +297,21 @@ export async function writeProjectProgressSnapshot(
         };
       const finalState = await gitState(root);
       if (binding.visibility === 'local-snapshot' && finalState.tracked)
-        throw new Error('MANCODE_PROGRESS_SHARED_REBUILD_REQUIRED');
+        throw new Error('STARCODE_PROGRESS_SHARED_REBUILD_REQUIRED');
       if (
         JSON.stringify(await readProjectProgressBinding(root)) !==
         JSON.stringify(binding)
       )
-        throw new Error('MANCODE_PROGRESS_BINDING_CHANGED');
+        throw new Error('STARCODE_PROGRESS_BINDING_CHANGED');
       await atomic(root, PROJECT_PROGRESS_FILE, html, before, async () => {
         const latest = await gitState(root);
         if (binding.visibility === 'local-snapshot' && latest.tracked)
-          throw new Error('MANCODE_PROGRESS_SHARED_REBUILD_REQUIRED');
+          throw new Error('STARCODE_PROGRESS_SHARED_REBUILD_REQUIRED');
         if (
           controller.version().stale ||
           controller.data(binding.visibility).version !== data.version
         )
-          throw new Error('MANCODE_PROGRESS_PUBLICATION_STALE');
+          throw new Error('STARCODE_PROGRESS_PUBLICATION_STALE');
       });
       return {
         status: 'updated',
@@ -329,16 +330,16 @@ export async function rebuildSharedProjectProgress(
 ): Promise<void> {
   await lock(root, async () => {
     const binding = await readProjectProgressBinding(root);
-    if (!binding) throw new Error('MANCODE_PROGRESS_NOT_BOUND');
+    if (!binding) throw new Error('STARCODE_PROGRESS_NOT_BOUND');
     const existing = await regular(root, PROJECT_PROGRESS_FILE, true);
     if (htmlVersion(existing) !== expectedPreviousVersion)
-      throw new Error('MANCODE_PROGRESS_PUBLICATION_STALE');
+      throw new Error('STARCODE_PROGRESS_PUBLICATION_STALE');
     if (
       existing !== null &&
       !existing.startsWith(`<!doctype html>\n${PROJECT_PROGRESS_MARKER}`)
     )
-      throw new Error('MANCODE_PROGRESS_MANUAL_SYNC_REQUIRED');
-    if (controller.version().stale) throw new Error('MANCODE_PROGRESS_STALE');
+      throw new Error('STARCODE_PROGRESS_MANUAL_SYNC_REQUIRED');
+    if (controller.version().stale) throw new Error('STARCODE_PROGRESS_STALE');
     const data = controller.data('shared-snapshot');
     await atomic(
       root,
@@ -350,7 +351,7 @@ export async function rebuildSharedProjectProgress(
           controller.version().stale ||
           controller.data('shared-snapshot').version !== data.version
         )
-          throw new Error('MANCODE_PROGRESS_PUBLICATION_STALE');
+          throw new Error('STARCODE_PROGRESS_PUBLICATION_STALE');
       },
     );
     await atomic(
@@ -366,6 +367,6 @@ export function validateProgressData(
   value: ProjectProgressData,
 ): ProjectProgressData {
   if (value.schemaVersion !== 2 || !value.version.startsWith('sha256:'))
-    throw new Error('MANCODE_PROGRESS_DATA_INVALID');
+    throw new Error('STARCODE_PROGRESS_DATA_INVALID');
   return value;
 }

@@ -44,20 +44,20 @@ describe('team assessment and workflow creation resolution', () => {
     });
   });
 
-  it('returns assessment without letting it silently change a man workflow', () => {
+  it('returns assessment without letting it silently change a star workflow', () => {
     const assessment = assessTeam({
       policy: 'on',
       signals: null,
       evaluatedAt: '2026-07-17T12:00:00.000Z',
     });
     const resolution = resolveWorkflowCreation({
-      workflowMode: 'man',
+      workflowMode: 'star',
       parent: null,
       policy: { defaultVisibility: 'shared' },
       assessment,
     });
     expect(resolution.descriptor).toEqual({
-      workflowMode: 'man',
+      workflowMode: 'star',
       visibility: 'shared',
       coordination: 'single',
       parent: null,
@@ -70,10 +70,10 @@ describe('team assessment and workflow creation resolution', () => {
 
   it('makes child dimensions inherit from the parent and rejects conflicts', () => {
     const resolution = resolveWorkflowCreation({
-      workflowMode: 'manba',
+      workflowMode: 'starba',
       parent: {
         taskRef: { namespace: 'shared', taskId: PARENT_TASK_ID },
-        workflowMode: 'manteam',
+        workflowMode: 'starteam',
         visibility: 'shared',
         coordination: 'team',
       },
@@ -88,10 +88,10 @@ describe('team assessment and workflow creation resolution', () => {
 
     expect(() =>
       resolveWorkflowCreation({
-        workflowMode: 'manba',
+        workflowMode: 'starba',
         parent: {
           taskRef: { namespace: 'shared', taskId: PARENT_TASK_ID },
-          workflowMode: 'manteam',
+          workflowMode: 'starteam',
           visibility: 'shared',
           coordination: 'team',
         },
@@ -102,24 +102,24 @@ describe('team assessment and workflow creation resolution', () => {
     ).toThrow(/inherit/);
   });
 
-  it('enforces the standalone and manteam mode boundaries', () => {
+  it('enforces the standalone and starteam mode boundaries', () => {
     expect(() =>
       resolveWorkflowCreation({
-        workflowMode: 'manba',
+        workflowMode: 'starba',
         parent: null,
         visibility: 'shared',
         policy: null,
         assessment: null,
       }),
-    ).toThrow(/standalone manba/);
+    ).toThrow(/standalone starba/);
     expect(() =>
       resolveWorkflowCreation({
-        workflowMode: 'manteam',
+        workflowMode: 'starteam',
         parent: null,
         coordination: 'single',
         policy: null,
         assessment: null,
       }),
-    ).toThrow(/manteam coordination/);
+    ).toThrow(/starteam coordination/);
   });
 });

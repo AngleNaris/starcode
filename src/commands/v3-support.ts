@@ -46,7 +46,7 @@ export async function readV3CommandProject(
 
 /**
  * There is intentionally no process-global client pointer. A caller either
- * supplies a session, inherits MANCODE_SESSION_ID, or receives a precise
+ * supplies a session, inherits STARCODE_SESSION_ID, or receives a precise
  * bootstrap error.
  */
 export async function resolveV3CommandSession(
@@ -64,7 +64,7 @@ export async function resolveV3CommandSession(
     candidate,
     actor?.actorId,
   );
-  if (session === null) throw new Error('MANCODE_SESSION_REQUIRED');
+  if (session === null) throw new Error('STARCODE_SESSION_REQUIRED');
   return session;
 }
 
@@ -104,7 +104,7 @@ async function resolveV3SessionCandidate(
     spike === null
       ? 'explicit_required'
       : evaluatePlatformSessionCapability(spike).hostIdentity;
-  const hostSessionKey = process.env.MANCODE_HOST_SESSION_KEY;
+  const hostSessionKey = process.env.STARCODE_HOST_SESSION_KEY;
   const provider = createSessionIdentityProvider(project.runtime.workspaceId, {
     hostIdentityCapability,
   });
@@ -137,9 +137,9 @@ function platformForClient(client: string): SessionSpikePlatform | null {
 }
 
 export function commandClient(value: string | undefined): string {
-  const client = value ?? 'mancode-cli';
+  const client = value ?? 'starcode-cli';
   if (!client.trim() || client.includes('\0')) {
-    throw new Error('MANCODE_CLIENT_INVALID');
+    throw new Error('STARCODE_CLIENT_INVALID');
   }
   return client.trim();
 }
@@ -175,7 +175,7 @@ export function printV3Error(
 }
 
 export function v3ErrorCode(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message.startsWith('MANCODE_')) {
+  if (error instanceof Error && error.message.startsWith('STARCODE_')) {
     return error.message.split(':', 1)[0] ?? fallback;
   }
   return fallback;

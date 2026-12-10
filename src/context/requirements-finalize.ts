@@ -22,9 +22,9 @@ import {
 import type { Ulid } from './ids.js';
 import {
   type RequirementsLedgerV1,
-  assertManDeliveryVerificationSurfaces,
   assertRequirementsLedgerTransition,
   assertRequirementsScopeConsistent,
+  assertStarDeliveryVerificationSurfaces,
   parseRequirementsLedger,
   requirementsLedgerDigest,
 } from './requirements-ledger.js';
@@ -97,22 +97,22 @@ async function writeV3Requirements(
   const taskRef = parseTaskRefValue(input.taskRef);
   const submitted = parseRequirementsLedger(input.requirements);
   if (!sameTaskRef(submitted.taskRef, taskRef)) {
-    throw new Error('MANCODE_REQUIREMENTS_TASK_REF_MISMATCH');
+    throw new Error('STARCODE_REQUIREMENTS_TASK_REF_MISMATCH');
   }
   if (action === 'finalize' && submitted.status !== 'confirmed') {
-    throw new Error('MANCODE_REQUIREMENTS_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_REQUIREMENTS_CONFIRMATION_REQUIRED');
   }
   if (action === 'finalize') {
     assertRequirementsScopeConsistent(submitted);
   }
   if (action === 'draft' && submitted.status !== 'draft') {
-    throw new Error('MANCODE_REQUIREMENTS_DRAFT_REQUIRED');
+    throw new Error('STARCODE_REQUIREMENTS_DRAFT_REQUIRED');
   }
   if (
     action === 'draft' &&
     !submitted.blockingUnknowns.some((unknown) => unknown.status === 'open')
   ) {
-    throw new Error('MANCODE_REQUIREMENTS_DRAFT_BLOCKER_REQUIRED');
+    throw new Error('STARCODE_REQUIREMENTS_DRAFT_BLOCKER_REQUIRED');
   }
 
   const context = await openV3TaskOperation({
@@ -130,11 +130,11 @@ async function writeV3Requirements(
     assertRequirementsFinalizeEligible(context.task.metadata);
     if (
       action === 'finalize' &&
-      context.task.metadata.workflowMode === 'man' &&
+      context.task.metadata.workflowMode === 'star' &&
       context.task.metadata.governance.policyVersions.planning === 3 &&
       context.task.metadata.governance.planDecision !== 'solo_handoff'
     ) {
-      assertManDeliveryVerificationSurfaces(submitted);
+      assertStarDeliveryVerificationSurfaces(submitted);
     }
     const timestamp = context.now.toISOString();
     const requirements = createReplacementRequirements(
@@ -307,10 +307,10 @@ function assertRequirementsFinalizeEligible(
   metadata: WorkflowMetadataV3,
 ): void {
   if (metadata.status !== 'in_progress') {
-    throw new Error('MANCODE_REQUIREMENTS_WORKFLOW_NOT_ACTIVE');
+    throw new Error('STARCODE_REQUIREMENTS_WORKFLOW_NOT_ACTIVE');
   }
   if (metadata.currentStep > 2) {
-    throw new Error('MANCODE_REQUIREMENTS_REVISION_AFTER_PLANNING');
+    throw new Error('STARCODE_REQUIREMENTS_REVISION_AFTER_PLANNING');
   }
 }
 

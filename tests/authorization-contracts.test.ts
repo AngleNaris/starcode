@@ -34,7 +34,7 @@ describe('cooperative authorization matrix', () => {
           intent: 'accept',
         },
       }),
-    ).toThrow('MANCODE_HANDOFF_ACTOR_MISMATCH');
+    ).toThrow('STARCODE_HANDOFF_ACTOR_MISMATCH');
     expect(() =>
       assertAuthorized({
         ...baseRequest(),
@@ -44,7 +44,7 @@ describe('cooperative authorization matrix', () => {
           implementationScopeContainsClaim: false,
         },
       }),
-    ).toThrow('MANCODE_SCOPE_OUTSIDE_IMPLEMENTATION_SCOPE');
+    ).toThrow('STARCODE_SCOPE_OUTSIDE_IMPLEMENTATION_SCOPE');
   });
 
   it('authorizes explicit project maintenance without requiring team join', () => {
@@ -67,7 +67,7 @@ describe('cooperative authorization matrix', () => {
           explicitConfirmation: false,
         },
       }),
-    ).toThrow('MANCODE_EXPLICIT_CONFIRMATION_REQUIRED');
+    ).toThrow('STARCODE_EXPLICIT_CONFIRMATION_REQUIRED');
   });
 
   it('forbids P0 waivers and binds repair to the original actor/session authorization', () => {
@@ -80,7 +80,7 @@ describe('cooperative authorization matrix', () => {
         reviewSeverity: 'p0' as const,
       },
     };
-    expect(() => assertAuthorized(waiver)).toThrow('MANCODE_WAIVER_FORBIDDEN');
+    expect(() => assertAuthorized(waiver)).toThrow('STARCODE_WAIVER_FORBIDDEN');
 
     const basis = createAuthorizationBasis(
       baseRequest(),
@@ -91,7 +91,7 @@ describe('cooperative authorization matrix', () => {
     ).not.toThrow();
     expect(() =>
       assertRepairUsesOriginalAuthorization(basis, OTHER_ACTOR_ID, SESSION_ID),
-    ).toThrow('MANCODE_REPAIR_AUTHORIZATION_MISMATCH');
+    ).toThrow('STARCODE_REPAIR_AUTHORIZATION_MISMATCH');
   });
 });
 

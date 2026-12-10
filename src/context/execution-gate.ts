@@ -6,8 +6,8 @@ import {
   canonicalProblem,
   executionBudget,
 } from './execution-ledger.js';
-import type { ManEvidenceSubject } from './man-delivery-evidence.js';
 import type { RequirementsLedgerV1 } from './requirements-ledger.js';
+import type { StarEvidenceSubject } from './star-delivery-evidence.js';
 import type { VerificationLedger } from './verification-ledger.js';
 import type { WorkflowMetadataV3 } from './workflow-metadata.js';
 
@@ -27,7 +27,7 @@ export interface ExecutionGateInput {
   verification: VerificationLedger;
   requirements: RequirementsLedgerV1;
   metadata: WorkflowMetadataV3;
-  currentSubject: ManEvidenceSubject;
+  currentSubject: StarEvidenceSubject;
   candidateSha?: string;
   now?: Date;
 }
@@ -111,7 +111,7 @@ export function evaluateExecutionGate(
     same(run.subject, currentSubject);
   if (metadata.governance.policyVersions.verification !== 2)
     block(
-      'MANCODE_EXECUTION_POLICY_LEDGER_MISMATCH',
+      'STARCODE_EXECUTION_POLICY_LEDGER_MISMATCH',
       null,
       'Matching task verification policy',
       'Use a compatible reader; do not rewrite policy.',
@@ -130,7 +130,7 @@ export function evaluateExecutionGate(
       run.state === 'interrupted'
     )
       block(
-        'MANCODE_RUN_INTERRUPTED',
+        'STARCODE_RUN_INTERRUPTED',
         run.runId,
         'Settled, cleaned execution',
         'Inspect the original receipt and recover without rerunning the command.',
@@ -146,7 +146,7 @@ export function evaluateExecutionGate(
       )
     )
       block(
-        'MANCODE_EXECUTION_CHECK_CONTRACT_MISMATCH',
+        'STARCODE_EXECUTION_CHECK_CONTRACT_MISMATCH',
         check.id,
         'A current acceptance mapping',
         'Approve the corrected check contract.',
@@ -158,7 +158,7 @@ export function evaluateExecutionGate(
     );
     if (!latest || latest.state !== 'succeeded' || !current(latest))
       block(
-        'MANCODE_REQUIRED_CHECK_FAILED',
+        'STARCODE_REQUIRED_CHECK_FAILED',
         check.id,
         'Latest current successful approved check',
         'Run the required check against the current subject.',
@@ -173,7 +173,7 @@ export function evaluateExecutionGate(
       )
     )
       block(
-        'MANCODE_EXECUTION_CHECK_CONTRACT_MISMATCH',
+        'STARCODE_EXECUTION_CHECK_CONTRACT_MISMATCH',
         criterion.displayId,
         'Approved executable check',
         'Approve a check for the required automated criterion.',
@@ -220,7 +220,7 @@ export function evaluateExecutionGate(
       !validTargets(green, scenario, false)
     ) {
       block(
-        'MANCODE_TDD_EVIDENCE_MISSING',
+        'STARCODE_TDD_EVIDENCE_MISSING',
         scenario.id,
         'A real target assertion Red followed by Green',
         'Capture the target failure and corresponding successful test; replay is not historical test-first.',
@@ -238,7 +238,7 @@ export function evaluateExecutionGate(
       Date.parse(red.result.finishedAt) > Date.parse(green.reservedAt)
     )
       block(
-        'MANCODE_TDD_PAIR_STALE',
+        'STARCODE_TDD_PAIR_STALE',
         scenario.id,
         'Current Green with unchanged test/configuration and ordered implementation change',
         'Re-establish the scenario pair or record an approved alternative.',
@@ -261,7 +261,7 @@ export function evaluateExecutionGate(
       attempts.at(-1)?.state === 'failed'
     )
       block(
-        'MANCODE_REPAIR_UNRESOLVED',
+        'STARCODE_REPAIR_UNRESOLVED',
         problemId,
         'A resolved repair with current verification',
         'Diagnose within remaining budget, recover the attempt or obtain an explicit extension.',
@@ -325,7 +325,7 @@ export function evaluateExecutionGate(
     }
     if (!valid)
       block(
-        'MANCODE_CI_UNVERIFIED',
+        'STARCODE_CI_UNVERIFIED',
         latest?.observationId ?? null,
         'Exact candidate and trusted complete required CI set',
         'Observe the current candidate without triggering remote execution.',
@@ -337,11 +337,11 @@ export function evaluateExecutionGate(
     blockers.length &&
     (budget.runs >= budget.maxRuns ||
       budget.executionMs >= budget.maxExecutionMs ||
-      (blockers.some((item) => item.code === 'MANCODE_REPAIR_UNRESOLVED') &&
+      (blockers.some((item) => item.code === 'STARCODE_REPAIR_UNRESOLVED') &&
         budget.repairAttempts >= budget.maxRepairAttempts))
   )
     block(
-      'MANCODE_EXECUTION_BUDGET_EXHAUSTED',
+      'STARCODE_EXECUTION_BUDGET_EXHAUSTED',
       null,
       'Allowance for outstanding execution',
       'Recover existing results or record an approved additive extension.',

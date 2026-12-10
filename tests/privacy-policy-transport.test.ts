@@ -56,7 +56,14 @@ const now = new Date('2026-09-12T01:00:00.000Z');
 const id = (n: number) => `01JZ4B6W5Z${String(n).padStart(16, '0')}`;
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -69,7 +76,7 @@ describe('distributed privacy policy', () => {
       now: now.toISOString(),
     });
     const before = await readFile(
-      path.join(f.a.root, '.mancode/schema.json'),
+      path.join(f.a.root, '.starcode/schema.json'),
       'utf8',
     );
     const update = await prepareRemotePrivacyPolicyUpdate(
@@ -91,7 +98,7 @@ describe('distributed privacy policy', () => {
       'target',
     );
     expect(
-      await readFile(path.join(f.a.root, '.mancode/schema.json'), 'utf8'),
+      await readFile(path.join(f.a.root, '.starcode/schema.json'), 'utf8'),
     ).toBe(before);
     const remote = await f.a.store.inspectPrivacyPolicyAuthority();
     expect(remote.manifest).toMatchObject({
@@ -102,7 +109,7 @@ describe('distributed privacy policy', () => {
       lastMutation: { kind: 'privacy_policy', operationId: id(10) },
     });
     await expect(f.b.store.pull()).rejects.toThrow(
-      'MANCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH',
+      'STARCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH',
     );
     const upgraded = boundStore(f.b, target);
     expect((await upgraded.pull()).manifest?.privacyPolicy?.digest).toBe(
@@ -120,7 +127,7 @@ describe('distributed privacy policy', () => {
           updatedAt: now.toISOString(),
         },
       }),
-    ).rejects.toThrow('MANCODE_PRIVACY_BLOCKED');
+    ).rejects.toThrow('STARCODE_PRIVACY_BLOCKED');
     expect((await upgraded.pull()).manifest?.revision).toBe(3);
   });
 
@@ -205,13 +212,13 @@ describe('distributed privacy policy', () => {
           policy: { ...disabled.policy, enabled: true },
         },
       }),
-    ).toThrow('MANCODE_TRANSPORT_PRIVACY_DIGEST_MISMATCH');
+    ).toThrow('STARCODE_TRANSPORT_PRIVACY_DIGEST_MISMATCH');
     expect(() =>
       parseGitRefTeamManifest({ ...manifest, schemaVersion: 1 }),
     ).toThrow();
     expect(() =>
       parseGitRefTeamManifest({ ...manifest, minWriterVersion: '0.6.4' }),
-    ).toThrow('MANCODE_TRANSPORT_PRIVACY_VERSION_REQUIRED');
+    ).toThrow('STARCODE_TRANSPORT_PRIVACY_VERSION_REQUIRED');
     await expect(
       f.b.store.publishActorProfile({
         operationId: id(32),
@@ -224,7 +231,7 @@ describe('distributed privacy policy', () => {
           updatedAt: now.toISOString(),
         },
       }),
-    ).rejects.toThrow('MANCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH');
+    ).rejects.toThrow('STARCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH');
   });
 
   it('blocks activation on current remote sensitive data and fails closed on changed remote/config', async () => {
@@ -287,7 +294,7 @@ describe('distributed privacy policy', () => {
         operationId: id(41),
         now,
       }),
-    ).rejects.toThrow('MANCODE_PRIVACY_BLOCKED');
+    ).rejects.toThrow('STARCODE_PRIVACY_BLOCKED');
     expect(await readPrivacyPolicySnapshot(f.a.root)).toBeNull();
     expect((await f.a.store.inspectPrivacyPolicyAuthority()).commit).toBe(
       before.commit,
@@ -300,7 +307,7 @@ describe('distributed privacy policy', () => {
         id(41),
         f.a.actorId,
       ),
-    ).rejects.toThrow('MANCODE_PRIVACY_BLOCKED');
+    ).rejects.toThrow('STARCODE_PRIVACY_BLOCKED');
     const clean = await fixture();
     const update = await prepareRemotePrivacyPolicyUpdate(
       clean.a.root,
@@ -312,7 +319,7 @@ describe('distributed privacy policy', () => {
     if (update === null) throw new Error('expected intent');
     expect(() =>
       parseGitRefPrivacyPolicyUpdate({ ...update, operationId: id(99) }),
-    ).toThrow('MANCODE_PRIVACY_REMOTE_INTENT_INVALID');
+    ).toThrow('STARCODE_PRIVACY_REMOTE_INTENT_INVALID');
     await execFile(
       'git',
       ['remote', 'set-url', 'origin', path.join(clean.remote, 'different')],
@@ -320,7 +327,7 @@ describe('distributed privacy policy', () => {
     );
     await expect(
       inspectRemotePrivacyPolicyUpdate(clean.a.root, update),
-    ).rejects.toThrow('MANCODE_PRIVACY_REMOTE_CONFIG_CHANGED');
+    ).rejects.toThrow('STARCODE_PRIVACY_REMOTE_CONFIG_CHANGED');
   });
 
   it('completes enable, disable and re-enable across clones after receiving shared authority files', async () => {
@@ -343,7 +350,7 @@ describe('distributed privacy policy', () => {
           f.b.project.config,
           f.b.project.manifest,
         ).pull(),
-      ).rejects.toThrow('MANCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH');
+      ).rejects.toThrow('STARCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH');
       // Mirrors receipt of tracked project authority via the repository's normal checkout.
       for (const file of [
         'schema.json',
@@ -351,15 +358,15 @@ describe('distributed privacy policy', () => {
         PRIVACY_EXCLUSIONS_FILE,
       ]) {
         await writeFile(
-          path.join(f.b.root, '.mancode', file),
-          await readFile(path.join(f.a.root, '.mancode', file)),
+          path.join(f.b.root, '.starcode', file),
+          await readFile(path.join(f.a.root, '.starcode', file)),
         );
       }
       const local = await new V3ContextStore(f.b.root).readProjectSnapshot();
       expect(await readGitRefTeamCache(f.b.root, local.config)).toBeNull();
       await expect(
         writeGitRefTeamCache(f.b.root, local.config, previous),
-      ).rejects.toThrow('MANCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH');
+      ).rejects.toThrow('STARCODE_TRANSPORT_PRIVACY_POLICY_MISMATCH');
       previous = await createGitRefTeamManifestStore(
         f.b.root,
         local.config,
@@ -461,7 +468,7 @@ describe('distributed privacy policy', () => {
               now,
             }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
       const recovered = await executeOperationRecovery({
         projectRoot: f.a.root,
         operationId,
@@ -524,7 +531,7 @@ describe('distributed privacy policy', () => {
         { ...manifest, taskBundles: [bundle as never] },
         snapshot,
       ),
-    ).toThrow('MANCODE_PRIVACY_ENTITY_EXCLUDED');
+    ).toThrow('STARCODE_PRIVACY_ENTITY_EXCLUDED');
   });
 });
 
@@ -583,7 +590,7 @@ function boundStore(
 }
 
 async function fixture() {
-  const base = await mkdtemp(path.join(tmpdir(), 'mancode-remote-privacy-'));
+  const base = await mkdtemp(path.join(tmpdir(), 'starcode-remote-privacy-'));
   roots.push(base);
   const remote = path.join(base, 'remote.git');
   await execFile('git', ['init', '--bare', remote]);
@@ -603,7 +610,7 @@ async function fixture() {
       schemaEpoch: id(2),
       now,
     });
-    const configPath = path.join(root, '.mancode/shared/config.json');
+    const configPath = path.join(root, '.starcode/shared/config.json');
     const config = JSON.parse(await readFile(configPath, 'utf8'));
     await writeFile(
       configPath,

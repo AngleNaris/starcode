@@ -34,16 +34,21 @@ describe('journaled greenfield initialization contract', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-greenfield-contract-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-greenfield-contract-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
-  it('stages outside .mancode and activates only after binding registration', async () => {
+  it('stages outside .starcode and activates only after binding registration', async () => {
     let registrations = 0;
     const journal = await initializeGreenfield(input(root), {
       registerWorkspaceBinding: async () => {
@@ -58,7 +63,7 @@ describe('journaled greenfield initialization contract', () => {
     ).rejects.toThrow();
     const manifest = parseSchemaManifest(
       JSON.parse(
-        await readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+        await readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
       ),
     );
     expect(manifest).toMatchObject({
@@ -68,12 +73,12 @@ describe('journaled greenfield initialization contract', () => {
       workflowPolicyDefaults: { planning: 2 },
     });
     expect(
-      await readFile(path.join(root, '.mancode', '.gitignore'), 'utf8'),
+      await readFile(path.join(root, '.starcode', '.gitignore'), 'utf8'),
     ).toContain('local/');
     expect(
       JSON.parse(
         await readFile(
-          path.join(root, '.mancode', 'shared', 'context', 'project.json'),
+          path.join(root, '.starcode', 'shared', 'context', 'project.json'),
           'utf8',
         ),
       ),
@@ -88,10 +93,10 @@ describe('journaled greenfield initialization contract', () => {
   });
 
   it('refuses legacy authority before it creates a staging root', async () => {
-    await mkdir(path.join(root, '.mancode'), { recursive: true });
-    await writeFile(path.join(root, '.mancode', 'state.json'), '{}');
+    await mkdir(path.join(root, '.starcode'), { recursive: true });
+    await writeFile(path.join(root, '.starcode', 'state.json'), '{}');
     await expect(stageGreenfieldInitialization(input(root))).rejects.toThrow(
-      'MANCODE_LEGACY_AUTHORITY_PRESENT',
+      'STARCODE_LEGACY_AUTHORITY_PRESENT',
     );
     await expect(
       readFile(greenfieldStagingPath(root, OPERATION_ID)),
@@ -107,7 +112,7 @@ describe('journaled greenfield initialization contract', () => {
         operationId: OPERATION_ID,
         registerWorkspaceBinding: async () => {},
       }),
-    ).rejects.toThrow('MANCODE_GREENFIELD_REPAIR_REQUIRED');
+    ).rejects.toThrow('STARCODE_GREENFIELD_REPAIR_REQUIRED');
     await rm(greenfieldTargetPath(root), { recursive: true });
     await abortStagedGreenfieldInitialization(root, OPERATION_ID);
     await expect(
@@ -135,7 +140,7 @@ describe('journaled greenfield initialization contract', () => {
     expect(registrations).toBe(1);
     const manifest = parseSchemaManifest(
       JSON.parse(
-        await readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+        await readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
       ),
     );
     expect(manifest.activationState).toBe('v3_active');
@@ -199,7 +204,7 @@ describe('journaled greenfield initialization contract', () => {
         );
       } else {
         await expect(recovery).rejects.toThrow(
-          'MANCODE_V3_ADAPTER_TARGET_CONFLICT',
+          'STARCODE_V3_ADAPTER_TARGET_CONFLICT',
         );
         await expect(readFile(physicalPath, 'utf8')).resolves.toBe(
           scenario === 'content-drift' ? '# Edited instructions\n' : before,
@@ -279,7 +284,7 @@ describe('journaled greenfield initialization contract', () => {
         operationId: OPERATION_ID,
         registerWorkspaceBinding: async () => {},
       }),
-    ).rejects.toThrow('MANCODE_V3_ADAPTER_TARGET_CONFLICT');
+    ).rejects.toThrow('STARCODE_V3_ADAPTER_TARGET_CONFLICT');
     await expect(readFile(physicalPath, 'utf8')).resolves.toBe(before);
     expect((await lstat(logicalPath)).isSymbolicLink()).toBe(true);
   });
@@ -305,13 +310,13 @@ describe('journaled greenfield initialization contract', () => {
         withOperationCrashInjectionForTesting(fixture, () =>
           initializeGreenfield(input(caseRoot), recoveryInput),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
       if (fixture.expectedRecovery === 'safe_abort') {
         if (fixture.crashAfter === 'verify-no-legacy-authority') {
           await expect(
             recoverGreenfieldInitialization(recoveryInput),
-          ).rejects.toThrow('MANCODE_GREENFIELD_INITIALIZATION_NOT_FOUND');
+          ).rejects.toThrow('STARCODE_GREENFIELD_INITIALIZATION_NOT_FOUND');
         } else {
           await expect(
             recoverGreenfieldInitialization(recoveryInput),
@@ -360,12 +365,12 @@ describe('journaled greenfield initialization contract', () => {
         },
         () => initializeGreenfield(input(root), recoveryInput),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
 
     expect(
       parseSchemaManifest(
         JSON.parse(
-          await readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+          await readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
         ),
       ).activationState,
     ).toBe('initializing');

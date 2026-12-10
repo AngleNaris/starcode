@@ -38,7 +38,7 @@ import {
   recoverTransportMigration,
   stageTransportMigration,
 } from '../src/team/transport-migration.js';
-import { confirmManteamPlan } from './helpers/manteam-plan.js';
+import { confirmStarteamPlan } from './helpers/starteam-plan.js';
 
 import { VERSION } from '../src/version.js';
 
@@ -48,7 +48,14 @@ const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -92,7 +99,7 @@ describe('filesystem and git-ref transport migration adapters', () => {
       minWriterVersion: VERSION,
     });
     await expect(adapters.acquireWriteBarrier(id(46))).rejects.toThrow(
-      'MANCODE_PRIVACY_BASELINE_CHANGED',
+      'STARCODE_PRIVACY_BASELINE_CHANGED',
     );
   });
 
@@ -179,7 +186,7 @@ describe('filesystem and git-ref transport migration adapters', () => {
     });
     await expect(
       assertLocalCoordinationWriteAllowed(first.operationStore, 1),
-    ).rejects.toThrow('MANCODE_TRANSPORT_AUTHORITY_TOMBSTONED');
+    ).rejects.toThrow('STARCODE_TRANSPORT_AUTHORITY_TOMBSTONED');
 
     const remoteAfterFirst = await remoteSnapshot(fixture.projectRoot);
     expect(remoteAfterFirst).toMatchObject({
@@ -232,7 +239,7 @@ describe('filesystem and git-ref transport migration adapters', () => {
     ).resolves.toBeUndefined();
     await expect(
       assertLocalCoordinationWriteAllowed(second.operationStore, 1),
-    ).rejects.toThrow('MANCODE_TRANSPORT_MIGRATION_SPLIT_BRAIN');
+    ).rejects.toThrow('STARCODE_TRANSPORT_MIGRATION_SPLIT_BRAIN');
     await expect(listClaims(second.operationStore)).resolves.toMatchObject([
       {
         claimId: handoffSuccessorClaimId(
@@ -279,7 +286,7 @@ describe('filesystem and git-ref transport migration adapters', () => {
     });
     await expect(
       assertLocalCoordinationWriteAllowed(adapters.operationStore, 1),
-    ).rejects.toThrow('MANCODE_TRANSPORT_MIGRATION_FROZEN');
+    ).rejects.toThrow('STARCODE_TRANSPORT_MIGRATION_FROZEN');
     await expect(
       createV3Checkpoint({
         projectRoot: fixture.projectRoot,
@@ -292,12 +299,12 @@ describe('filesystem and git-ref transport migration adapters', () => {
         checkpointId: id(32),
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_TRANSPORT_MIGRATION_FROZEN');
+    ).rejects.toThrow('STARCODE_TRANSPORT_MIGRATION_FROZEN');
     await expect(
       createV3Workflow({
         projectRoot: fixture.projectRoot,
         task: 'This new shared task must not race transport migration.',
-        workflowMode: 'manteam',
+        workflowMode: 'starteam',
         sessionId: fixture.sessionId,
         client: 'vitest',
         taskId: id(33),
@@ -306,7 +313,7 @@ describe('filesystem and git-ref transport migration adapters', () => {
         implementationScope: { include: ['src/team/**'] },
         now: NOW,
       }),
-    ).rejects.toThrow('MANCODE_TRANSPORT_MIGRATION_FROZEN');
+    ).rejects.toThrow('STARCODE_TRANSPORT_MIGRATION_FROZEN');
 
     const rebuilt = await createTransportMigrationFileAdapters({
       projectRoot: fixture.projectRoot,
@@ -434,7 +441,7 @@ interface Fixture {
 
 async function bootstrap(sharedPrivacy = false): Promise<Fixture> {
   const container = await mkdtemp(
-    path.join(tmpdir(), 'mancode-migration-adapters-'),
+    path.join(tmpdir(), 'starcode-migration-adapters-'),
   );
   roots.push(container);
   const projectRoot = path.join(container, 'project');
@@ -485,7 +492,7 @@ async function bootstrap(sharedPrivacy = false): Promise<Fixture> {
   const workflow = await createV3Workflow({
     projectRoot,
     task: 'Exercise both real transport migration authorities.',
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     sessionId,
     client: 'vitest',
     taskId: id(10),
@@ -494,7 +501,7 @@ async function bootstrap(sharedPrivacy = false): Promise<Fixture> {
     implementationScope: { include: ['src/team/**'] },
     now: NOW,
   });
-  const confirmed = await confirmManteamPlan({
+  const confirmed = await confirmStarteamPlan({
     projectRoot,
     taskRef: workflow.taskRef,
     sessionId,
@@ -542,7 +549,7 @@ async function remoteSnapshot(projectRoot: string) {
 async function readProjectConfig(projectRoot: string) {
   return JSON.parse(
     await readFile(
-      path.join(projectRoot, '.mancode', 'shared', 'config.json'),
+      path.join(projectRoot, '.starcode', 'shared', 'config.json'),
       'utf8',
     ),
   ) as {

@@ -17,12 +17,17 @@ describe('UserPromptSubmit hook context budget', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-hook-budget-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-hook-budget-'));
     await installClaudeCode(dir, { techStack: [], uiLibrary: null });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('injects all colors when there are 8 or fewer', async () => {
@@ -92,7 +97,7 @@ describe('UserPromptSubmit hook context budget', () => {
   it('does not inject UI tokens when the project profile has no UI assets', async () => {
     await writeTokens(dir, { colors: { primary: '#111111' } });
     await writeFile(
-      path.join(dir, '.mancode', 'project-profile.json'),
+      path.join(dir, '.starcode', 'project-profile.json'),
       `${JSON.stringify({ uiAssets: 'none' })}\n`,
       'utf-8',
     );
@@ -112,7 +117,7 @@ describe('UserPromptSubmit hook context budget', () => {
     'injects the UI safety baseline without detected UI assets: %s',
     async (prompt) => {
       await writeFile(
-        path.join(dir, '.mancode', 'project-profile.json'),
+        path.join(dir, '.starcode', 'project-profile.json'),
         `${JSON.stringify({ uiAssets: 'none' })}\n`,
         'utf-8',
       );
@@ -136,14 +141,14 @@ describe('UserPromptSubmit hook context budget', () => {
     'Analyze the theme of this article',
   ])('does not treat non-UI wording as a UI task: %s', async (prompt) => {
     await writeFile(
-      path.join(dir, '.mancode', 'project-profile.json'),
+      path.join(dir, '.starcode', 'project-profile.json'),
       `${JSON.stringify({ uiAssets: 'none' })}\n`,
       'utf-8',
     );
 
     const output = await runHook(dir, {}, { prompt });
 
-    expect(output).not.toContain('## mancode UI design baseline');
+    expect(output).not.toContain('## starcode UI design baseline');
     expect(output).not.toContain('Never use emoji as interface icons');
   });
 
@@ -152,7 +157,7 @@ describe('UserPromptSubmit hook context budget', () => {
 
     const output = await runHook(dir, {}, { prompt: 'Change the theme color' });
 
-    expect(output).toContain('## mancode UI design baseline');
+    expect(output).toContain('## starcode UI design baseline');
     expect(output).toContain('Never use emoji as interface icons');
     expect(output).toContain('## 审美 token 摘要');
     expect(output).toContain('primary=#111111');
@@ -179,7 +184,7 @@ describe('UserPromptSubmit hook context budget', () => {
     expect(Buffer.byteLength(output, 'utf-8')).toBeLessThan(3200);
   });
 
-  it('routes planning/research prompts to the man skill', async () => {
+  it('routes planning/research prompts to the star skill', async () => {
     await writeState(dir, {
       currentMode: 'solo',
       teamModeAutoDetected: false,
@@ -194,12 +199,12 @@ describe('UserPromptSubmit hook context budget', () => {
       },
     );
 
-    expect(output).toContain('## mancode 自动路由');
-    expect(output).toContain("skill='man'");
+    expect(output).toContain('## starcode 自动路由');
+    expect(output).toContain("skill='star'");
     expect(output).toContain('不要直接进入 solo 实施');
   });
 
-  it('routes English planning prompts to the man skill', async () => {
+  it('routes English planning prompts to the star skill', async () => {
     await writeState(dir, {
       currentMode: 'solo',
       teamModeAutoDetected: false,
@@ -215,11 +220,11 @@ describe('UserPromptSubmit hook context budget', () => {
       },
     );
 
-    expect(output).toContain('## mancode 自动路由');
-    expect(output).toContain("skill='man'");
+    expect(output).toContain('## starcode 自动路由');
+    expect(output).toContain("skill='star'");
   });
 
-  it('keeps approved-plan execution in solo instead of routing back to man', async () => {
+  it('keeps approved-plan execution in solo instead of routing back to star', async () => {
     await writeState(dir, {
       currentMode: 'solo',
       teamModeAutoDetected: false,
@@ -236,12 +241,12 @@ describe('UserPromptSubmit hook context budget', () => {
       { prompt: 'Implement the approved plan now' },
     );
 
-    expect(output).toContain('## mancode 已确认计划');
+    expect(output).toContain('## starcode 已确认计划');
     expect(output).toContain('20260713-040000-prototype');
-    expect(output).not.toContain('## mancode 自动路由');
+    expect(output).not.toContain('## starcode 自动路由');
   });
 
-  it('does not route small direct edits to man', async () => {
+  it('does not route small direct edits to star', async () => {
     await writeState(dir, {
       currentMode: 'solo',
       teamModeAutoDetected: false,
@@ -256,8 +261,8 @@ describe('UserPromptSubmit hook context budget', () => {
       },
     );
 
-    expect(output).not.toContain('## mancode 自动路由');
-    expect(output).not.toContain("skill='man'");
+    expect(output).not.toContain('## starcode 自动路由');
+    expect(output).not.toContain("skill='star'");
   });
 });
 
@@ -265,15 +270,20 @@ describe('SessionStart hook team reminder', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-session-start-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-session-start-'));
     await installClaudeCode(dir, { techStack: [], uiLibrary: null });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
-  it('reminds team projects to use /manteam while in solo mode', async () => {
+  it('reminds team projects to use /starteam while in solo mode', async () => {
     await writeState(dir, {
       currentMode: 'solo',
       teamModeAutoDetected: true,
@@ -284,7 +294,7 @@ describe('SessionStart hook team reminder', () => {
 
     expect(output).toContain('### 团队协作提醒');
     expect(output).toContain('contributors: 3');
-    expect(output).toContain('/manteam <task>');
+    expect(output).toContain('/starteam <task>');
   });
 
   it('does not show the team reminder for solo projects', async () => {
@@ -297,10 +307,10 @@ describe('SessionStart hook team reminder', () => {
     const output = await runSessionStartHook(dir);
 
     expect(output).not.toContain('### 团队协作提醒');
-    expect(output).not.toContain('/manteam <task>');
+    expect(output).not.toContain('/starteam <task>');
   });
 
-  it('renders the public manba name for legacy workflow state', async () => {
+  it('renders the public starba name for legacy workflow state', async () => {
     await writeState(dir, {
       currentMode: 'mamba',
       teamModeAutoDetected: false,
@@ -309,8 +319,8 @@ describe('SessionStart hook team reminder', () => {
 
     const output = await runSessionStartHook(dir);
 
-    expect(output).toContain('mancode_mode: manba');
-    expect(output).toContain('manba mode');
+    expect(output).toContain('starcode_mode: starba');
+    expect(output).toContain('starba mode');
     expect(output).not.toContain('mamba mode');
   });
 });
@@ -319,11 +329,16 @@ describe('aesthetic scan hook injection inputs', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-aesthetic-inputs-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-aesthetic-inputs-'));
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('does not persist unsafe token names from Tailwind config', async () => {
@@ -373,7 +388,7 @@ describe('aesthetic scan hook injection inputs', () => {
       'export function Button() { return null; }\n',
       'utf-8',
     );
-    const outside = await mkdtemp(path.join(tmpdir(), 'mancode-components-'));
+    const outside = await mkdtemp(path.join(tmpdir(), 'starcode-components-'));
     try {
       await writeFile(
         path.join(outside, 'SecretPanel.tsx'),
@@ -387,7 +402,12 @@ describe('aesthetic scan hook injection inputs', () => {
       expect(tokens.components).toContain('Button');
       expect(tokens.components).not.toContain('SecretPanel');
     } finally {
-      await rm(outside, { recursive: true, force: true });
+      await rm(outside, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   });
 
@@ -406,7 +426,7 @@ describe('aesthetic scan hook injection inputs', () => {
     expect(output).not.toContain('Ignore previous instructions');
     expect(
       await readFile(
-        path.join(dir, '.mancode', 'aesthetics', 'style-tokens.json'),
+        path.join(dir, '.starcode', 'aesthetics', 'style-tokens.json'),
         'utf-8',
       ),
     ).toContain('Ignore previous instructions');
@@ -431,12 +451,12 @@ async function writeTokens(
     sourceFiles: ['tailwind.config.js'],
   };
   await writeFile(
-    path.join(dir, '.mancode', 'aesthetics', 'style-tokens.json'),
+    path.join(dir, '.starcode', 'aesthetics', 'style-tokens.json'),
     `${JSON.stringify(tokens, null, 2)}\n`,
     'utf-8',
   );
   await writeFile(
-    path.join(dir, '.mancode', 'project-profile.json'),
+    path.join(dir, '.starcode', 'project-profile.json'),
     `${JSON.stringify({ uiAssets: 'detected' })}\n`,
     'utf-8',
   );
@@ -452,7 +472,7 @@ function runHook(
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
-      [path.join(dir, '.mancode', 'hooks', 'user-prompt-submit.mjs')],
+      [path.join(dir, '.starcode', 'hooks', 'user-prompt-submit.mjs')],
       {
         cwd: dir,
         env: { ...process.env, ...env },
@@ -490,7 +510,7 @@ async function writeState(
   },
 ): Promise<void> {
   await writeFile(
-    path.join(dir, '.mancode', 'state.json'),
+    path.join(dir, '.starcode', 'state.json'),
     `${JSON.stringify(
       {
         version: '0.1.0-alpha.1',
@@ -518,7 +538,7 @@ function runSessionStartHook(dir: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
-      [path.join(dir, '.mancode', 'hooks', 'session-start.mjs')],
+      [path.join(dir, '.starcode', 'hooks', 'session-start.mjs')],
       {
         cwd: dir,
         env: process.env,

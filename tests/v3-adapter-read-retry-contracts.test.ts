@@ -39,7 +39,7 @@ describe('V3 adapter status reads', () => {
     reads.failuresRemaining = 0;
     root = path.join(
       tmpdir(),
-      `mancode-v3-adapter-read-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-adapter-read-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await installV3Adapter(root, 'claude-code');
@@ -47,7 +47,12 @@ describe('V3 adapter status reads', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('retries one transient adapter read failure', async () => {

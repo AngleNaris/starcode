@@ -25,7 +25,14 @@ const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -73,7 +80,7 @@ describe('confirmed shared decision contract', () => {
       },
     );
     await expect(publishConfirmedDecision(root, structured)).rejects.toThrow(
-      'MANCODE_DECISION_FORMAT_UPGRADE_REQUIRED',
+      'STARCODE_DECISION_FORMAT_UPGRADE_REQUIRED',
     );
     await publishConfirmedDecision(root, structured, {
       confirmFormatUpgrade: true,
@@ -105,7 +112,7 @@ describe('confirmed shared decision contract', () => {
     });
     const old = fixture();
     await publishConfirmedDecision(root, old);
-    await git(root, ['add', '-f', '.mancode/schema.json', '.mancode/shared']);
+    await git(root, ['add', '-f', '.starcode/schema.json', '.starcode/shared']);
     await git(root, ['commit', '-m', 'Initial shared decisions']);
     const clone = await temporaryRoot();
     await git(root, ['clone', '--no-local', root, clone]);
@@ -146,7 +153,7 @@ describe('confirmed shared decision contract', () => {
         ),
         options,
       );
-      await git(cwd, ['add', '-f', '.mancode/shared/memory/decisions']);
+      await git(cwd, ['add', '-f', '.starcode/shared/memory/decisions']);
       await git(cwd, ['commit', '-m', 'Confirmed replacement']);
     }
     await git(root, ['fetch', clone, 'HEAD']);
@@ -161,13 +168,13 @@ describe('confirmed shared decision contract', () => {
   it('refuses privacy-unsafe text, local task references, and conflicting IDs', async () => {
     expect(() =>
       createConfirmedDecision({ ...fixtureInput(), statement: 'token=secret' }),
-    ).toThrow('MANCODE_PRIVACY_BLOCKED');
+    ).toThrow('STARCODE_PRIVACY_BLOCKED');
     expect(() =>
       createConfirmedDecision({
         ...fixtureInput(),
         taskRef: { namespace: 'local', taskId: DECISION_ID },
       }),
-    ).toThrow('MANCODE_CONFIRMED_DECISION_LOCAL_TASK_FORBIDDEN');
+    ).toThrow('STARCODE_CONFIRMED_DECISION_LOCAL_TASK_FORBIDDEN');
 
     const root = await temporaryRoot();
     await publishConfirmedDecision(root, fixture());
@@ -179,7 +186,7 @@ describe('confirmed shared decision contract', () => {
           statement: 'Choose a different shared policy.',
         }),
       ),
-    ).rejects.toThrow('MANCODE_CONFIRMED_DECISION_ID_CONFLICT');
+    ).rejects.toThrow('STARCODE_CONFIRMED_DECISION_ID_CONFLICT');
   });
 });
 
@@ -225,7 +232,7 @@ function fixtureInput() {
 
 async function temporaryRoot(): Promise<string> {
   const root = await mkdtemp(
-    path.join(os.tmpdir(), 'mancode-decision-contract-'),
+    path.join(os.tmpdir(), 'starcode-decision-contract-'),
   );
   roots.push(root);
   return root;

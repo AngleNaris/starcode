@@ -71,13 +71,13 @@ export function prepareTeamJoin(input: PrepareTeamJoinInput): TeamJoinPlan {
   assertUlid(input.operationId, 'team join operationId');
   assertUlid(input.eventId, 'team join eventId');
   if (input.confirmed !== true) {
-    throw new Error('MANCODE_JOIN_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_JOIN_CONFIRMATION_REQUIRED');
   }
   if (typeof input.sync !== 'boolean') {
     throw new Error('team join sync must be boolean');
   }
   if (input.sync && projectConfig.transport.mode !== 'git-ref') {
-    throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+    throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
   }
   const profile = createSharedActorProfile(actor, input.now);
   const event = parseTeamEvent({
@@ -120,7 +120,7 @@ export async function joinTeam(input: JoinTeamInput): Promise<TeamJoinResult> {
   let syncReceipt: string | null = null;
   if (plan.syncRequested) {
     if (input.syncPublisher === undefined) {
-      throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+      throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
     }
     const result = await input.syncPublisher.publishActorProfile({
       operationId: plan.event.operationId,
@@ -144,7 +144,7 @@ export async function joinTeam(input: JoinTeamInput): Promise<TeamJoinResult> {
 
 function parseReceipt(value: unknown): string {
   if (typeof value !== 'string' || !value.trim() || value.includes('\0')) {
-    throw new Error('MANCODE_TRANSPORT_RECEIPT_INVALID');
+    throw new Error('STARCODE_TRANSPORT_RECEIPT_INVALID');
   }
   return value;
 }

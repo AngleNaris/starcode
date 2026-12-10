@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { init } from '../src/commands/init.js';
 import {
   EXIT_INSTALL_FAILED,
   EXIT_OK,
@@ -10,17 +9,23 @@ import {
 } from '../src/commands/install.js';
 import { type StatusResult, status } from '../src/commands/status.js';
 import { uninstall } from '../src/commands/uninstall.js';
+import { init } from './helpers/legacy-init.js';
 
 describe('Kimi Code adapter', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-kimi-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-kimi-'));
     await mkdir(path.join(dir, '.git'), { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('installs AGENTS.md and records kimi-code in config platforms', async () => {
@@ -30,12 +35,12 @@ describe('Kimi Code adapter', () => {
 
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('<!-- mancode:kimi-code:start -->');
-    expect(agents).toContain('# mancode Configuration');
+    expect(agents).toContain('<!-- starcode:kimi-code:start -->');
+    expect(agents).toContain('# starcode Configuration');
     expect(agents).toContain('Platform adapter: Kimi Code (desktop/CLI)');
 
     const config = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     );
     expect(config.platforms).toContain('claude-code');
     expect(config.platforms).toContain('kimi-code');
@@ -54,21 +59,21 @@ describe('Kimi Code adapter', () => {
 
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
     expect(agents).toContain('# User Guidance\n\nKeep this.');
-    expect(count(agents, '<!-- mancode:kimi-code:start -->')).toBe(1);
-    expect(count(agents, '<!-- mancode:kimi-code:end -->')).toBe(1);
+    expect(count(agents, '<!-- starcode:kimi-code:start -->')).toBe(1);
+    expect(count(agents, '<!-- starcode:kimi-code:end -->')).toBe(1);
   });
 
   it('creates .agents/skills/ with 5 mode SKILL.md files', async () => {
     await silentInit(dir);
     await install(dir, 'kimi-code');
 
-    for (const mode of ['manba', 'man', 'manteam', 'manps', 'mansolo']) {
+    for (const mode of ['starba', 'star', 'starteam', 'starps', 'starsolo']) {
       const skill = await readFile(
         path.join(dir, '.agents', 'skills', mode, 'SKILL.md'),
         'utf-8',
       );
       expect(skill).toContain(`name: ${mode}`);
-      expect(skill).toContain('Managed by mancode:kimi-skill');
+      expect(skill).toContain('Managed by starcode:kimi-skill');
       expect(skill).toContain('Mode Persistence');
     }
   });
@@ -79,7 +84,7 @@ describe('Kimi Code adapter', () => {
 
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
@@ -102,9 +107,11 @@ describe('Kimi Code adapter', () => {
   it('status reports Kimi Code not ready when a generated skill is missing', async () => {
     await silentInit(dir);
     await install(dir, 'kimi-code');
-    await rm(path.join(dir, '.agents', 'skills', 'manba'), {
+    await rm(path.join(dir, '.agents', 'skills', 'starba'), {
       recursive: true,
       force: true,
+      maxRetries: 10,
+      retryDelay: 100,
     });
 
     const logs = await captureLog(() => status(dir, { json: true }));
@@ -117,12 +124,12 @@ describe('Kimi Code adapter', () => {
 
   it('refuses to overwrite user-authored same-name skills', async () => {
     await silentInit(dir);
-    await mkdir(path.join(dir, '.agents', 'skills', 'manba'), {
+    await mkdir(path.join(dir, '.agents', 'skills', 'starba'), {
       recursive: true,
     });
     await writeFile(
-      path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
-      '# custom manba\n',
+      path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
+      '# custom starba\n',
       'utf-8',
     );
 
@@ -131,10 +138,10 @@ describe('Kimi Code adapter', () => {
     expect(code).toBe(EXIT_INSTALL_FAILED);
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toBe('# custom manba\n');
+    ).resolves.toBe('# custom starba\n');
   });
 
   it('coexists with Codex and ZCode AGENTS.md managed blocks', async () => {
@@ -144,9 +151,9 @@ describe('Kimi Code adapter', () => {
     await install(dir, 'kimi-code');
 
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('<!-- mancode:start -->');
-    expect(agents).toContain('<!-- mancode:zcode:start -->');
-    expect(agents).toContain('<!-- mancode:kimi-code:start -->');
+    expect(agents).toContain('<!-- starcode:start -->');
+    expect(agents).toContain('<!-- starcode:zcode:start -->');
+    expect(agents).toContain('<!-- starcode:kimi-code:start -->');
     expect(agents).toContain('Platform adapter: Kimi Code (desktop/CLI)');
 
     const logs = await captureLog(() => status(dir, { json: true }));
@@ -165,15 +172,15 @@ describe('Kimi Code adapter', () => {
 
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('<!-- mancode:start -->');
-    expect(agents).not.toContain('<!-- mancode:kimi-code:start -->');
+    expect(agents).toContain('<!-- starcode:start -->');
+    expect(agents).not.toContain('<!-- starcode:kimi-code:start -->');
     // Codex still needs the shared .agents/skills/ directory.
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toContain('name: manba');
+    ).resolves.toContain('name: starba');
 
     const logs = await captureLog(() => status(dir, { json: true }));
     const result: StatusResult = JSON.parse(logs.join('\n'));
@@ -187,7 +194,7 @@ describe('Kimi Code adapter', () => {
     await install(dir, 'kimi-code');
     await writeFile(
       path.join(dir, 'AGENTS.md'),
-      '# My Project\n\nKeep this.\n\n<!-- mancode:kimi-code:start -->\nmanaged\n<!-- mancode:kimi-code:end -->\n',
+      '# My Project\n\nKeep this.\n\n<!-- starcode:kimi-code:start -->\nmanaged\n<!-- starcode:kimi-code:end -->\n',
       'utf-8',
     );
 
@@ -196,10 +203,10 @@ describe('Kimi Code adapter', () => {
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
     expect(agents).toContain('Keep this.');
-    expect(agents).not.toContain('<!-- mancode:kimi-code:start -->');
+    expect(agents).not.toContain('<!-- starcode:kimi-code:start -->');
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
     ).rejects.toThrow();
@@ -209,8 +216,8 @@ describe('Kimi Code adapter', () => {
     await silentInit(dir);
     await install(dir, 'kimi-code');
     await writeFile(
-      path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
-      '# custom manba\n',
+      path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
+      '# custom starba\n',
       'utf-8',
     );
 
@@ -219,10 +226,10 @@ describe('Kimi Code adapter', () => {
     expect(code).toBe(EXIT_OK);
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toBe('# custom manba\n');
+    ).resolves.toBe('# custom starba\n');
   });
 });
 

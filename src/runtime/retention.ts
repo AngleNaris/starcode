@@ -148,7 +148,7 @@ async function planLocalCacheRetention(
   now: Date,
 ): Promise<RetentionCandidate[]> {
   const threshold = now.getTime() - localCacheDays * 86_400_000;
-  const directory = path.join(root, '.mancode', 'local', 'cache');
+  const directory = path.join(root, '.starcode', 'local', 'cache');
   const candidates: RetentionCandidate[] = [];
   for (const target of await listRegularFilesRecursively(directory)) {
     const metadata = await regularFileMetadataOrNull(target);
@@ -251,7 +251,7 @@ async function planCompletedSessionRetention(
   now: Date,
   protectedSessionIds: ReadonlySet<string>,
 ): Promise<RetentionCandidate[]> {
-  const directory = path.join(root, '.mancode', 'local', 'sessions');
+  const directory = path.join(root, '.starcode', 'local', 'sessions');
   const entries = await readDirectoryOrEmpty(directory);
   const threshold = now.getTime() - completedSessionDays * 86_400_000;
   const candidates: RetentionCandidate[] = [];
@@ -425,7 +425,7 @@ function taskRefKeyFromEntityKey(entityKey: string): string | null {
 async function listTaskRefs(root: string): Promise<TaskRef[]> {
   const refs: TaskRef[] = [];
   for (const namespace of ['local', 'shared'] as const) {
-    const directory = path.join(root, '.mancode', namespace, 'workflows');
+    const directory = path.join(root, '.starcode', namespace, 'workflows');
     for (const entry of await readDirectoryOrEmpty(directory)) {
       if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(entry)) continue;
       refs.push({ namespace, taskId: entry });
@@ -453,7 +453,7 @@ async function listTaskCheckpoints(
       !sameTaskRef(checkpoint.taskRef, taskRef) ||
       entry !== `${checkpoint.checkpointId}.json`
     ) {
-      throw new Error('MANCODE_RETENTION_CHECKPOINT_CORRUPT');
+      throw new Error('STARCODE_RETENTION_CHECKPOINT_CORRUPT');
     }
     checkpoints.push(checkpoint);
   }
@@ -488,7 +488,7 @@ async function readDirectoryOrEmpty(directory: string): Promise<string[]> {
   try {
     const entry = await lstat(directory);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_RETENTION_PATH_UNSAFE');
+      throw new Error('STARCODE_RETENTION_PATH_UNSAFE');
     }
     return (await readdir(directory)).sort((left, right) =>
       Buffer.from(left, 'utf8').compare(Buffer.from(right, 'utf8')),
@@ -508,7 +508,7 @@ async function listRegularFilesRecursively(
     const metadata = await lstatOrNull(target);
     if (metadata === null) continue;
     if (metadata.isSymbolicLink()) {
-      throw new Error('MANCODE_RETENTION_PATH_UNSAFE');
+      throw new Error('STARCODE_RETENTION_PATH_UNSAFE');
     }
     if (metadata.isFile()) {
       files.push(target);
@@ -518,7 +518,7 @@ async function listRegularFilesRecursively(
       files.push(...(await listRegularFilesRecursively(target)));
       continue;
     }
-    throw new Error('MANCODE_RETENTION_PATH_UNSAFE');
+    throw new Error('STARCODE_RETENTION_PATH_UNSAFE');
   }
   return files;
 }
@@ -526,7 +526,7 @@ async function listRegularFilesRecursively(
 async function readRegularFile(target: string): Promise<string> {
   const before = await lstat(target);
   if (!before.isFile() || before.isSymbolicLink()) {
-    throw new Error('MANCODE_RETENTION_PATH_UNSAFE');
+    throw new Error('STARCODE_RETENTION_PATH_UNSAFE');
   }
   const content = await readFile(target, 'utf8');
   const after = await lstat(target);
@@ -536,7 +536,7 @@ async function readRegularFile(target: string): Promise<string> {
     before.dev !== after.dev ||
     before.ino !== after.ino
   ) {
-    throw new Error('MANCODE_RETENTION_PATH_UNSAFE');
+    throw new Error('STARCODE_RETENTION_PATH_UNSAFE');
   }
   return content;
 }
@@ -562,7 +562,7 @@ async function regularFileMetadataOrNull(
   const metadata = await lstatOrNull(target);
   if (metadata === null) return null;
   if (!metadata.isFile() || metadata.isSymbolicLink()) {
-    throw new Error('MANCODE_RETENTION_PATH_UNSAFE');
+    throw new Error('STARCODE_RETENTION_PATH_UNSAFE');
   }
   return { mtimeMs: metadata.mtimeMs };
 }

@@ -32,7 +32,7 @@ describe('schema compatibility gate', () => {
     ).toMatchObject({ writeAllowed: false });
     expect(() =>
       assertCompatibilityGate({ ...input, operation: 'v3_business_write' }),
-    ).toThrow('MANCODE_V3_WRITE_REQUIRES_ACTIVATION');
+    ).toThrow('STARCODE_V3_WRITE_REQUIRES_ACTIVATION');
   });
 
   it('blocks reads and writes when the schema epoch differs', () => {
@@ -42,7 +42,7 @@ describe('schema compatibility gate', () => {
         expectedSchemaEpoch: '01JZ4B6W5Z0A1B2C3D4E5F6G7J',
         operation: 'v3_business_write',
       },
-      ['MANCODE_SCHEMA_EPOCH_MISMATCH'],
+      ['STARCODE_SCHEMA_EPOCH_MISMATCH'],
       false,
     );
   });
@@ -53,7 +53,7 @@ describe('schema compatibility gate', () => {
         ...activeInput({ minReaderVersion: '0.4.1' }),
         operation: 'v3_business_write',
       },
-      ['MANCODE_READER_VERSION_TOO_OLD'],
+      ['STARCODE_READER_VERSION_TOO_OLD'],
       false,
     );
   });
@@ -64,7 +64,7 @@ describe('schema compatibility gate', () => {
         ...activeInput({ minWriterVersion: '0.4.1' }),
         operation: 'v3_business_write',
       },
-      ['MANCODE_WRITER_VERSION_TOO_OLD'],
+      ['STARCODE_WRITER_VERSION_TOO_OLD'],
       true,
     );
   });
@@ -88,7 +88,7 @@ describe('schema compatibility gate', () => {
         },
         operation: 'v3_business_write',
       },
-      ['MANCODE_ADAPTER_CONTENT_STALE'],
+      ['STARCODE_ADAPTER_CONTENT_STALE'],
       true,
     );
     try {
@@ -105,7 +105,7 @@ describe('schema compatibility gate', () => {
             {
               platform: 'codex',
               previewCommand:
-                'mancode adapter upgrade --platform codex --dry-run',
+                'starcode adapter upgrade --platform codex --dry-run',
               confirmCommand: expect.stringContaining(
                 '--platform codex --confirm --operation-id <operationId>',
               ),
@@ -121,7 +121,7 @@ describe('schema compatibility gate', () => {
         adapterVersions: withoutCodex(active.adapterVersions),
         operation: 'v3_business_write',
       },
-      ['MANCODE_ADAPTER_VERSION_MISMATCH'],
+      ['STARCODE_ADAPTER_VERSION_MISMATCH'],
       true,
     );
     expectWriteBlocked(
@@ -130,7 +130,7 @@ describe('schema compatibility gate', () => {
         adapterVersions: { ...codexOnly.adapterVersions, cursor: '3' },
         operation: 'v3_business_write',
       },
-      ['MANCODE_ADAPTER_VERSION_MISMATCH'],
+      ['STARCODE_ADAPTER_VERSION_MISMATCH'],
       true,
     );
     expectWriteBlocked(
@@ -139,7 +139,7 @@ describe('schema compatibility gate', () => {
         adapterVersions: { ...active.adapterVersions, codex: '2' },
         operation: 'v3_business_write',
       },
-      ['MANCODE_ADAPTER_VERSION_MISMATCH'],
+      ['STARCODE_ADAPTER_VERSION_MISMATCH'],
       true,
     );
   });
@@ -158,7 +158,7 @@ describe('schema compatibility gate', () => {
         writerCapabilities: ['planning-policy:1'],
         operation: 'v3_business_write',
       },
-      ['MANCODE_WRITER_CAPABILITY_MISSING'],
+      ['STARCODE_WRITER_CAPABILITY_MISSING'],
       true,
     );
     expect(() =>
@@ -193,9 +193,9 @@ describe('schema compatibility gate', () => {
       readAllowed: false,
       writeAllowed: false,
       failures: [
-        'MANCODE_READER_VERSION_TOO_OLD',
-        'MANCODE_WRITER_VERSION_TOO_OLD',
-        'MANCODE_WRITER_CAPABILITY_MISSING',
+        'STARCODE_READER_VERSION_TOO_OLD',
+        'STARCODE_WRITER_VERSION_TOO_OLD',
+        'STARCODE_WRITER_CAPABILITY_MISSING',
       ],
     });
     expect(() =>
@@ -207,7 +207,7 @@ describe('schema compatibility gate', () => {
         writerCapabilities: ['planning-policy:1'],
         operation: 'v3_business_write',
       }),
-    ).toThrow(/^MANCODE_READER_VERSION_TOO_OLD:/);
+    ).toThrow(/^STARCODE_READER_VERSION_TOO_OLD:/);
   });
 
   it('requires the adapter digest and local reframe capabilities for reframe', () => {
@@ -218,7 +218,7 @@ describe('schema compatibility gate', () => {
         writerCapabilities: ['planning-policy:1', 'adapter-digest:1'],
         operation: 'reframe',
       },
-      ['MANCODE_WRITER_CAPABILITY_MISSING'],
+      ['STARCODE_WRITER_CAPABILITY_MISSING'],
       true,
     );
     expect(
@@ -244,7 +244,7 @@ describe('schema compatibility gate', () => {
         },
         operation: 'v3_business_write',
       },
-      ['MANCODE_LEGACY_BASELINE_CHANGED'],
+      ['STARCODE_LEGACY_BASELINE_CHANGED'],
       true,
     );
   });
@@ -267,11 +267,11 @@ describe('schema compatibility gate', () => {
         operation: 'v3_business_write',
       },
       [
-        'MANCODE_SCHEMA_EPOCH_MISMATCH',
-        'MANCODE_READER_VERSION_TOO_OLD',
-        'MANCODE_WRITER_VERSION_TOO_OLD',
-        'MANCODE_ADAPTER_VERSION_MISMATCH',
-        'MANCODE_LEGACY_BASELINE_CHANGED',
+        'STARCODE_SCHEMA_EPOCH_MISMATCH',
+        'STARCODE_READER_VERSION_TOO_OLD',
+        'STARCODE_WRITER_VERSION_TOO_OLD',
+        'STARCODE_ADAPTER_VERSION_MISMATCH',
+        'STARCODE_LEGACY_BASELINE_CHANGED',
       ],
       false,
     );
@@ -284,7 +284,7 @@ describe('schema compatibility gate', () => {
       currentLegacyBaseline: null,
       operation: 'greenfield_initialize',
     });
-    expect(result.failures).toContain('MANCODE_LEGACY_AUTHORITY_PRESENT');
+    expect(result.failures).toContain('STARCODE_LEGACY_AUTHORITY_PRESENT');
   });
 
   it('orders semantic versions including prereleases', () => {

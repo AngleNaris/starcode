@@ -79,14 +79,14 @@ export async function detectUpgradeInstallation(options: {
       version: 'unknown',
       reason: 'CLI entry cannot be resolved.',
       guidance:
-        'Use your original package manager to install a persistent mancode CLI.',
+        'Use your original package manager to install a persistent starcode CLI.',
     };
   }
   let packageRoot = '';
   let metadata: PackageMetadata | null = null;
   for (const root of ancestors(path.dirname(entryPath))) {
     const value = await readPackage(root);
-    if (value?.name === 'mancode') {
+    if (value?.name === 'starcode') {
       packageRoot = root;
       metadata = value;
       break;
@@ -104,26 +104,26 @@ export async function detectUpgradeInstallation(options: {
   ): UpgradeInstallation => ({ ...result, reason, guidance });
   if (!metadata || !valid(result.version))
     return unsupported(
-      'The running entry is not an identifiable mancode package.',
+      'The running entry is not an identifiable starcode package.',
       'Use your original installation method.',
     );
   const bin =
-    typeof metadata.bin === 'string' ? metadata.bin : metadata.bin?.mancode;
+    typeof metadata.bin === 'string' ? metadata.bin : metadata.bin?.starcode;
   if (!bin || path.resolve(packageRoot, bin) !== entryPath)
     return unsupported(
       'The running entry does not match the package bin.',
-      'Run the original mancode package entry.',
+      'Run the original starcode package entry.',
     );
   const segments = packageRoot.split(path.sep);
   if (segments.includes('_npx'))
     return unsupported(
       'This is a temporary npx installation.',
-      'Install mancode persistently with your package manager first.',
+      'Install starcode persistently with your package manager first.',
     );
   if (segments.includes('.pnpm'))
     return unsupported(
       'This installation is managed by pnpm.',
-      'Use pnpm update mancode (or pnpm update -g mancode for a global installation).',
+      'Use pnpm update starcode (or pnpm update -g starcode for a global installation).',
     );
   if (await exists(path.join(packageRoot, '.git')))
     return unsupported(
@@ -131,7 +131,7 @@ export async function detectUpgradeInstallation(options: {
       'Update the source checkout using its development workflow; use --project-only for project entries.',
     );
   if (
-    path.basename(packageRoot) !== 'mancode' ||
+    path.basename(packageRoot) !== 'starcode' ||
     path.basename(path.dirname(packageRoot)) !== 'node_modules'
   )
     return unsupported(
@@ -142,15 +142,15 @@ export async function detectUpgradeInstallation(options: {
   const owner = await readPackage(localRoot);
   const sections = (
     ['dependencies', 'devDependencies', 'optionalDependencies'] as const
-  ).filter((section) => typeof owner?.[section]?.mancode === 'string');
-  if (owner && (sections.length || owner.peerDependencies?.mancode)) {
+  ).filter((section) => typeof owner?.[section]?.starcode === 'string');
+  if (owner && (sections.length || owner.peerDependencies?.starcode)) {
     result.projectRoot = localRoot;
     for (const root of ancestors(localRoot)) {
       const pkg = await readPackage(root);
       if (pkg?.workspaces)
         return unsupported(
           'npm workspaces require their original workspace update workflow.',
-          'Update mancode from the workspace owner using the original package manager.',
+          'Update starcode from the workspace owner using the original package manager.',
         );
       for (const [file, manager] of [
         ['pnpm-lock.yaml', 'pnpm'],
@@ -161,22 +161,22 @@ export async function detectUpgradeInstallation(options: {
         if (await exists(path.join(root, file)))
           return unsupported(
             `This project is managed by ${manager}.`,
-            `Update mancode with ${manager}; --project-only remains available.`,
+            `Update starcode with ${manager}; --project-only remains available.`,
           );
       }
       if (pkg?.packageManager && !pkg.packageManager.startsWith('npm@'))
         return unsupported(
           `This project uses ${pkg.packageManager.split('@')[0]}.`,
-          'Use the declared package manager to update mancode.',
+          'Use the declared package manager to update starcode.',
         );
     }
-    if (sections.length !== 1 || owner.peerDependencies?.mancode)
+    if (sections.length !== 1 || owner.peerDependencies?.starcode)
       return unsupported(
         'The dependency has multiple or peer ownership declarations.',
         'Update the dependency explicitly with the original package manager.',
       );
     const section = sections[0] as UpgradeDependencySection;
-    const declaration = owner[section]?.mancode ?? '';
+    const declaration = owner[section]?.starcode ?? '';
     const prefix =
       declaration[0] === '^' || declaration[0] === '~' ? declaration[0] : '';
     if (
@@ -185,7 +185,7 @@ export async function detectUpgradeInstallation(options: {
         (prefix ? declaration.slice(1) : declaration)
     )
       return unsupported(
-        `Unsupported mancode dependency declaration: ${declaration}`,
+        `Unsupported starcode dependency declaration: ${declaration}`,
         'Update this dependency explicitly; automatic updates preserve only exact, ^ and ~ declarations.',
       );
     Object.assign(result, {
@@ -210,7 +210,7 @@ export async function detectUpgradeInstallation(options: {
     // A normal global install has a public bin beside its verified prefix.
     const shim = path.join(
       prefix,
-      process.platform === 'win32' ? 'mancode.cmd' : 'bin/mancode',
+      process.platform === 'win32' ? 'starcode.cmd' : 'bin/starcode',
     );
     if (!(await exists(shim)))
       return unsupported(
@@ -227,12 +227,12 @@ export async function detectUpgradeInstallation(options: {
   if (!options.selectedInstallation) {
     const conflicts = new Set([entryPath]);
     for (const root of ancestors(options.cwd)) {
-      const localPackage = path.join(root, 'node_modules/mancode');
+      const localPackage = path.join(root, 'node_modules/starcode');
       const pkg = await readPackage(localPackage);
       const localBin =
-        typeof pkg?.bin === 'string' ? pkg.bin : pkg?.bin?.mancode;
+        typeof pkg?.bin === 'string' ? pkg.bin : pkg?.bin?.starcode;
       if (
-        pkg?.name === 'mancode' &&
+        pkg?.name === 'starcode' &&
         localBin &&
         (await exists(path.join(localPackage, localBin)))
       )
@@ -244,12 +244,12 @@ export async function detectUpgradeInstallation(options: {
         ['root', '--global'],
         { cwd: options.cwd, timeoutMs: 10_000 },
       );
-      const globalPackage = path.join(output.stdout.trim(), 'mancode');
+      const globalPackage = path.join(output.stdout.trim(), 'starcode');
       const pkg = await readPackage(globalPackage);
       const globalBin =
-        typeof pkg?.bin === 'string' ? pkg.bin : pkg?.bin?.mancode;
+        typeof pkg?.bin === 'string' ? pkg.bin : pkg?.bin?.starcode;
       if (
-        pkg?.name === 'mancode' &&
+        pkg?.name === 'starcode' &&
         globalBin &&
         (await exists(path.join(globalPackage, globalBin)))
       )

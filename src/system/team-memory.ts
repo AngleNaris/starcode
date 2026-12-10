@@ -90,7 +90,7 @@ export async function upsertActivePlan(
 ): Promise<void> {
   const summary = await ensureTeamMemory(projectRoot);
   const updatedAt = (entry.updatedAt ?? new Date()).toISOString();
-  const line = `- ${entry.taskId} | ${entry.status} | plan v${entry.planVersion} | .mancode/workflows/${entry.taskId}/plan.md | ${updatedAt}`;
+  const line = `- ${entry.taskId} | ${entry.status} | plan v${entry.planVersion} | .starcode/workflows/${entry.taskId}/plan.md | ${updatedAt}`;
   const raw = await readFile(summary.files.spec, 'utf-8');
   const heading = '## Active Plans';
   const start = raw.indexOf(heading);
@@ -131,7 +131,7 @@ export async function upsertActivePlan(
 }
 
 function memoryDir(projectRoot: string): string {
-  return path.join(projectRoot, '.mancode', 'memory');
+  return path.join(projectRoot, '.starcode', 'memory');
 }
 
 async function writeIfMissing(file: string, content: string): Promise<void> {

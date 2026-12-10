@@ -8,11 +8,16 @@ describe('scanAesthetics', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-scan-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-scan-'));
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('returns matchLevel=none when no tailwind config and no tailwind dep', async () => {

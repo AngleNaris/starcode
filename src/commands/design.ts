@@ -70,8 +70,8 @@ export async function designStatus(
   if (!(await initializedKind(rootDir))) {
     return printError(
       options.json,
-      'MANCODE_NOT_INITIALIZED',
-      'Run `mancode init` first.',
+      'STARCODE_NOT_INITIALIZED',
+      'Run `starcode init` first.',
       EXIT_NOT_INITIALIZED,
     );
   }
@@ -105,8 +105,8 @@ export async function designContext(
   if (!kind) {
     return printError(
       options.json,
-      'MANCODE_NOT_INITIALIZED',
-      'Run `mancode init` first.',
+      'STARCODE_NOT_INITIALIZED',
+      'Run `starcode init` first.',
       EXIT_NOT_INITIALIZED,
     );
   }
@@ -170,7 +170,34 @@ export async function designContext(
       optionalSkills: {
         fallback: 'builtin_contract' as const,
         installed: optionalSkills.installedNames,
+        kflProbes:
+          optionalSkills.skills.find(
+            (skill) =>
+              skill.name === 'kasidia-frontend-law' && skill.source === 'host',
+          )?.probes ?? null,
         missing: optionalSkills.missingNames,
+        ...(optionalSkills.skills.some(
+          (skill) =>
+            skill.projectShadow.detected ||
+            (skill.status !== 'installed' && skill.status !== 'missing'),
+        )
+          ? {
+              diagnostics: optionalSkills.skills
+                .filter(
+                  (skill) =>
+                    skill.projectShadow.detected ||
+                    (skill.status !== 'installed' &&
+                      skill.status !== 'missing'),
+                )
+                .map((skill) => ({
+                  name: skill.name,
+                  status: skill.status,
+                  source: skill.source,
+                  reason: skill.reason,
+                  projectShadow: skill.projectShadow,
+                })),
+            }
+          : {}),
         notice:
           optionalSkills.missingNames.length > 0
             ? `Optional host skills not installed (${optionalSkills.missingNames.join(', ')}); using built-in Starcode contract.`
@@ -193,7 +220,7 @@ export async function designContext(
   } catch (error) {
     return printError(
       options.json,
-      'MANCODE_DESIGN_CONTEXT_FAILED',
+      'STARCODE_DESIGN_CONTEXT_FAILED',
       error instanceof Error ? error.message : 'Unable to read design context.',
       EXIT_DESIGN_FAILED,
     );
@@ -211,7 +238,7 @@ export async function designConfigure(
   if (expectedRevision === null || values === null) {
     return printError(
       options.json,
-      'MANCODE_DESIGN_ARGUMENT_INVALID',
+      'STARCODE_DESIGN_ARGUMENT_INVALID',
       'Use valid design policy values and --expected-revision <n>.',
       EXIT_DESIGN_ARGUMENT_INVALID,
     );
@@ -222,7 +249,7 @@ export async function designConfigure(
   ) {
     return printError(
       options.json,
-      'MANCODE_DESIGN_EXPERIMENTAL_CONFIRMATION_REQUIRED',
+      'STARCODE_DESIGN_EXPERIMENTAL_CONFIRMATION_REQUIRED',
       'Pass --confirm-experimental to enable the experimental preset.',
       EXIT_DESIGN_ARGUMENT_INVALID,
     );
@@ -245,14 +272,14 @@ export async function designConfigure(
       ...(warning === null ? [] : [`Warning: ${warning}`]),
     ]);
   } catch (error) {
-    const code = errorCode(error, 'MANCODE_DESIGN_CONFIGURE_FAILED');
+    const code = errorCode(error, 'STARCODE_DESIGN_CONFIGURE_FAILED');
     return printError(
       options.json,
       code,
       error instanceof Error
         ? error.message
         : 'Unable to configure design policy.',
-      code === 'MANCODE_DESIGN_EXPERIMENTAL_CONFIRMATION_REQUIRED'
+      code === 'STARCODE_DESIGN_EXPERIMENTAL_CONFIRMATION_REQUIRED'
         ? EXIT_DESIGN_ARGUMENT_INVALID
         : EXIT_DESIGN_FAILED,
     );
@@ -269,7 +296,7 @@ export async function designDisable(
   if (expectedRevision === null) {
     return printError(
       options.json,
-      'MANCODE_DESIGN_ARGUMENT_INVALID',
+      'STARCODE_DESIGN_ARGUMENT_INVALID',
       'Use --expected-revision <n>.',
       EXIT_DESIGN_ARGUMENT_INVALID,
     );
@@ -287,7 +314,7 @@ export async function designDisable(
   } catch (error) {
     return printError(
       options.json,
-      errorCode(error, 'MANCODE_DESIGN_DISABLE_FAILED'),
+      errorCode(error, 'STARCODE_DESIGN_DISABLE_FAILED'),
       error instanceof Error
         ? error.message
         : 'Unable to disable design policy.',
@@ -359,7 +386,7 @@ async function readProfile(
   try {
     return JSON.parse(
       await readFile(
-        path.join(rootDir, '.mancode', 'project-profile.json'),
+        path.join(rootDir, '.starcode', 'project-profile.json'),
         'utf8',
       ),
     ) as ProjectProfile;
@@ -374,8 +401,8 @@ async function readStyleSummary(
 ): Promise<SafeStyleSummary> {
   const cachePath =
     kind === 'continuity'
-      ? path.join(rootDir, '.mancode', 'local', 'cache', 'style-tokens.json')
-      : path.join(rootDir, '.mancode', 'aesthetics', 'style-tokens.json');
+      ? path.join(rootDir, '.starcode', 'local', 'cache', 'style-tokens.json')
+      : path.join(rootDir, '.starcode', 'aesthetics', 'style-tokens.json');
   try {
     const raw = JSON.parse(await readFile(cachePath, 'utf8')) as unknown;
     return sanitizeStyleSummary(rootDir, raw);
@@ -532,10 +559,10 @@ function emptyStyleSummary(): SafeStyleSummary {
 async function initializedKind(
   rootDir: string,
 ): Promise<'continuity' | 'legacy' | null> {
-  if (await exists(path.join(rootDir, '.mancode', 'schema.json'))) {
+  if (await exists(path.join(rootDir, '.starcode', 'schema.json'))) {
     return 'continuity';
   }
-  if (await exists(path.join(rootDir, '.mancode', 'state.json')))
+  if (await exists(path.join(rootDir, '.starcode', 'state.json')))
     return 'legacy';
   return null;
 }
@@ -548,15 +575,15 @@ async function policyMutationAvailability(
   if (kind === null) {
     return printError(
       json,
-      'MANCODE_NOT_INITIALIZED',
-      'Run `mancode init` first.',
+      'STARCODE_NOT_INITIALIZED',
+      'Run `starcode init` first.',
       EXIT_NOT_INITIALIZED,
     );
   }
   if (kind === 'legacy') {
     return printError(
       json,
-      'MANCODE_DESIGN_POLICY_REQUIRES_CONTINUITY',
+      'STARCODE_DESIGN_POLICY_REQUIRES_CONTINUITY',
       'Legacy projects can read the safe preserve context but cannot configure a shared design policy.',
       EXIT_DESIGN_FAILED,
     );
@@ -702,6 +729,6 @@ function printError(
 
 function errorCode(error: unknown, fallback: string): string {
   if (!(error instanceof Error)) return fallback;
-  const match = error.message.match(/\bMANCODE_[A-Z0-9_]+\b/);
+  const match = error.message.match(/\bSTARCODE_[A-Z0-9_]+\b/);
   return match?.[0] ?? fallback;
 }

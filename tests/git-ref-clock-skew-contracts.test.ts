@@ -35,7 +35,7 @@ import {
   GitRefTeamManifestStore as ManifestStore,
   resolveGitRefRemoteIdentityHash,
 } from '../src/team/git-ref-transport.js';
-import { confirmManteamPlan } from './helpers/manteam-plan.js';
+import { confirmStarteamPlan } from './helpers/starteam-plan.js';
 
 const execFile = promisify(execFileCallback);
 const TASK_REF: TaskRef = { namespace: 'shared', taskId: id(1) };
@@ -52,9 +52,14 @@ const temporaryRoots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    temporaryRoots
-      .splice(0)
-      .map((root) => rm(root, { recursive: true, force: true })),
+    temporaryRoots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -146,7 +151,7 @@ describe('git-ref clock-skew coordination contract', () => {
         claim: pendingClaim(coordinationDomainId, metadata, taskBundle, id(21)),
         now: SKEWED_NOW,
       }),
-    ).toThrow('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+    ).toThrow('STARCODE_CLAIM_REVALIDATION_REQUIRED');
     expect(snapshotA).toEqual(unchangedSnapshot);
     await expect(requireManifest(storeA)).resolves.toEqual(unchangedSnapshot);
 
@@ -156,14 +161,14 @@ describe('git-ref clock-skew coordination contract', () => {
         expectedRemoteRevision: 1,
         expectedClaimRevision: 2,
       }),
-    ).toThrow('MANCODE_EXPECTED_REVISION_CONFLICT');
+    ).toThrow('STARCODE_EXPECTED_REVISION_CONFLICT');
     expect(() =>
       prepareReclaim(snapshotA, {
         operationId: id(23),
         expectedRemoteRevision: 0,
         expectedClaimRevision: 1,
       }),
-    ).toThrow('MANCODE_TRANSPORT_REVISION_CONFLICT');
+    ).toThrow('STARCODE_TRANSPORT_REVISION_CONFLICT');
     await expect(requireManifest(storeB)).resolves.toEqual(unchangedSnapshot);
 
     const reclaimA = prepareReclaim(snapshotA, {
@@ -189,10 +194,10 @@ describe('git-ref clock-skew coordination contract', () => {
     );
     expect(rejected?.reason).toBeInstanceOf(Error);
     expect((rejected?.reason as Error).message).toMatch(
-      /MANCODE_TRANSPORT_(CAS|REVISION)_CONFLICT/,
+      /STARCODE_TRANSPORT_(CAS|REVISION)_CONFLICT/,
     );
     await expect(storeB.mutateCoordination(reclaimB)).rejects.toThrow(
-      'MANCODE_TRANSPORT_REVISION_CONFLICT',
+      'STARCODE_TRANSPORT_REVISION_CONFLICT',
     );
 
     const committed = await requireManifest(storeA);
@@ -353,7 +358,7 @@ async function createTaskBundle(
   const workflow = await createV3Workflow({
     projectRoot,
     task: 'Keep remote claim authority stable across local clock skew.',
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     sessionId: OWNER_SESSION_ID,
     client: 'vitest',
     sharedPrivacyConfirmed: true,
@@ -363,7 +368,7 @@ async function createTaskBundle(
     operationId: id(41),
     now: NOW,
   });
-  await confirmManteamPlan({
+  await confirmStarteamPlan({
     projectRoot,
     taskRef: workflow.taskRef,
     sessionId: OWNER_SESSION_ID,
@@ -396,7 +401,7 @@ async function createFixture(): Promise<{
   cloneB: string;
   head: string;
 }> {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'mancode-clock-skew-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'starcode-clock-skew-'));
   temporaryRoots.push(root);
   const remote = path.join(root, 'remote.git');
   const cloneA = path.join(root, 'clone-a');

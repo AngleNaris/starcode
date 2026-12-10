@@ -12,7 +12,7 @@ import { replaceFileAtomically } from '../runtime/atomic-file.js';
 import { digestCanonicalJson } from './canonical.js';
 import type { ContextIndexSnapshot } from './context-index.js';
 
-const relative = '.mancode/local/cache/context-index';
+const relative = '.starcode/local/cache/context-index';
 const keyPattern = /^sha256:[a-f0-9]{64}$/;
 interface CacheEnvelope {
   schemaVersion: 1;
@@ -25,7 +25,7 @@ async function cachePath(root: string): Promise<string> {
   const folder = path.join(root, relative);
   await mkdir(folder, { recursive: true });
   if ((await realpath(folder)) !== path.join(await realpath(root), relative)) {
-    throw new Error('MANCODE_CONTEXT_CACHE_PATH_UNSAFE');
+    throw new Error('STARCODE_CONTEXT_CACHE_PATH_UNSAFE');
   }
   return path.join(folder, 'current.json');
 }
@@ -36,12 +36,12 @@ export async function readContextIndexCache(
   key: string,
 ): Promise<ContextIndexSnapshot | null> {
   if (!keyPattern.test(key))
-    throw new Error('MANCODE_CONTEXT_CACHE_KEY_INVALID');
+    throw new Error('STARCODE_CONTEXT_CACHE_KEY_INVALID');
   const target = await cachePath(root);
   try {
     const stat = await lstat(target);
     if (!stat.isFile() || stat.isSymbolicLink())
-      throw new Error('MANCODE_CONTEXT_CACHE_PATH_UNSAFE');
+      throw new Error('STARCODE_CONTEXT_CACHE_PATH_UNSAFE');
     const value = JSON.parse(await readFile(target, 'utf8')) as CacheEnvelope;
     if (
       value.schemaVersion !== 1 ||
@@ -89,12 +89,12 @@ export async function writeContextIndexCache(
   snapshot: ContextIndexSnapshot,
 ): Promise<void> {
   if (!keyPattern.test(key))
-    throw new Error('MANCODE_CONTEXT_CACHE_KEY_INVALID');
+    throw new Error('STARCODE_CONTEXT_CACHE_KEY_INVALID');
   const target = await cachePath(root);
   try {
     const stat = await lstat(target);
     if (!stat.isFile() || stat.isSymbolicLink())
-      throw new Error('MANCODE_CONTEXT_CACHE_PATH_UNSAFE');
+      throw new Error('STARCODE_CONTEXT_CACHE_PATH_UNSAFE');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }

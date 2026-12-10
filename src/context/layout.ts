@@ -60,18 +60,18 @@ export interface LegacyAuthorityScan {
   unsafePaths: LegacyAuthorityPath[];
 }
 
-export interface MancodeLayoutInspection {
+export interface StarcodeLayoutInspection {
   legacy: LegacyAuthorityScan;
   v3TargetExists: boolean;
   v3AuthorityPathsPresent: string[];
   /**
-   * True when `.mancode` exists but holds no Continuity authority: no
+   * True when `.starcode` exists but holds no Continuity authority: no
    * schema.json/shared/runtime, and a `local/` with no Continuity business
    * children.  Such a target is safe to move aside; real V3 or legacy
    * authority is never scratch.
    */
   v3ScratchOnly: boolean;
-  /** Sorted top-level entry names of `.mancode`; empty when it is absent. */
+  /** Sorted top-level entry names of `.starcode`; empty when it is absent. */
   v3TargetEntries: string[];
 }
 
@@ -85,7 +85,7 @@ export interface MancodeLayoutInspection {
 export async function scanLegacyAuthority(
   projectRoot: string,
 ): Promise<LegacyAuthorityScan> {
-  const root = path.resolve(projectRoot, '.mancode');
+  const root = path.resolve(projectRoot, '.starcode');
   const entries = await Promise.all(
     LEGACY_AUTHORITY_PATHS.map((legacyPath) =>
       scanLegacyEntry(root, legacyPath),
@@ -107,20 +107,20 @@ export async function scanLegacyAuthority(
  * Inspects the physical layout before an initialization or migration.  The
  * inspection never treats an existing V3 root as permission to overwrite it.
  */
-export async function inspectMancodeLayout(
+export async function inspectStarcodeLayout(
   projectRoot: string,
-): Promise<MancodeLayoutInspection> {
+): Promise<StarcodeLayoutInspection> {
   const root = path.resolve(projectRoot);
-  const mancodeRoot = path.join(root, '.mancode');
+  const starcodeRoot = path.join(root, '.starcode');
   const [legacy, target, entries] = await Promise.all([
     scanLegacyAuthority(root),
-    lstatOrNull(mancodeRoot),
-    targetEntries(mancodeRoot),
+    lstatOrNull(starcodeRoot),
+    targetEntries(starcodeRoot),
   ]);
   const v3AuthorityPathsPresent = (
     await Promise.all(
       V3_AUTHORITY_PATHS.map(async (relativePath) =>
-        (await lstatOrNull(path.join(mancodeRoot, relativePath))) === null
+        (await lstatOrNull(path.join(starcodeRoot, relativePath))) === null
           ? null
           : relativePath,
       ),
@@ -134,7 +134,7 @@ export async function inspectMancodeLayout(
   const v3ScratchOnly =
     target?.isDirectory() === true &&
     !blockingV3AuthorityPresent &&
-    !(await localHasContinuityContent(mancodeRoot));
+    !(await localHasContinuityContent(starcodeRoot));
   return {
     legacy,
     v3TargetExists: target !== null,
@@ -146,7 +146,7 @@ export async function inspectMancodeLayout(
 
 /**
  * Greenfield initialization must not reinterpret an existing legacy project.
- * This preflight is deliberately strict about ANY existing `.mancode`,
+ * This preflight is deliberately strict about ANY existing `.starcode`,
  * scratch included: the journaled initializer never touches a pre-existing
  * directory.  Callers that want to tolerate scratch-only targets must move
  * them aside (or remove an empty one) before invoking the initializer; the
@@ -154,13 +154,13 @@ export async function inspectMancodeLayout(
  */
 export async function assertGreenfieldInitializationPreflight(
   projectRoot: string,
-): Promise<MancodeLayoutInspection> {
-  const inspection = await inspectMancodeLayout(projectRoot);
+): Promise<StarcodeLayoutInspection> {
+  const inspection = await inspectStarcodeLayout(projectRoot);
   if (inspection.legacy.authorityPresent) {
-    throw new Error('MANCODE_LEGACY_AUTHORITY_PRESENT');
+    throw new Error('STARCODE_LEGACY_AUTHORITY_PRESENT');
   }
   if (inspection.v3TargetExists) {
-    throw new Error('MANCODE_V3_TARGET_EXISTS');
+    throw new Error('STARCODE_V3_TARGET_EXISTS');
   }
   return inspection;
 }
@@ -171,7 +171,7 @@ export function assertV3PhysicalIsolation(): void {
     for (const v3Path of V3_AUTHORITY_PATHS) {
       if (pathsOverlap(legacyPath, v3Path)) {
         throw new Error(
-          `MANCODE_LAYOUT_PATH_COLLISION: ${legacyPath} and ${v3Path}`,
+          `STARCODE_LAYOUT_PATH_COLLISION: ${legacyPath} and ${v3Path}`,
         );
       }
     }
@@ -244,7 +244,7 @@ async function describeNode(target: string): Promise<NodeDescription | null> {
     names.map(async (name) => {
       const child = await describeNode(path.join(target, name));
       if (child === null) {
-        throw new Error('MANCODE_LEGACY_TREE_CHANGED_DURING_SCAN');
+        throw new Error('STARCODE_LEGACY_TREE_CHANGED_DURING_SCAN');
       }
       return { name, ...child };
     }),

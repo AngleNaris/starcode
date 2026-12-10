@@ -25,13 +25,18 @@ describe('claim authority store', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-claim-store-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-claim-store-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('creates immutable claim IDs and performs revision-CAS transitions', async () => {
@@ -51,7 +56,7 @@ describe('claim authority store', () => {
     };
     await expect(updateClaim(store, released, 1)).resolves.toEqual(released);
     await expect(updateClaim(store, released, 1)).rejects.toThrow(
-      'MANCODE_EXPECTED_REVISION_CONFLICT',
+      'STARCODE_EXPECTED_REVISION_CONFLICT',
     );
   });
 
@@ -61,7 +66,7 @@ describe('claim authority store', () => {
     await createClaim(store, active);
     await expect(
       createClaim(store, { ...active, ownerActorId: WORKSPACE_ID }),
-    ).rejects.toThrow('MANCODE_CLAIM_ID_CONFLICT');
+    ).rejects.toThrow('STARCODE_CLAIM_ID_CONFLICT');
     expect(claimPath(store, CLAIM_ID)).toContain(`${CLAIM_ID}.json`);
   });
 });

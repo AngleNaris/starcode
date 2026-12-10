@@ -1,6 +1,6 @@
 # 工程约定
 
-mancode 的实现原则是：外科手术式修改、可验证、可恢复。
+starcode 的实现原则是：外科手术式修改、可验证、可恢复。
 
 ## 开发规则
 
@@ -13,7 +13,7 @@ mancode 的实现原则是：外科手术式修改、可验证、可恢复。
 
 ## 主动发现与执行授权
 
-受管 `/man` 与 `/manteam` 把主动发现作为只读证据阶段，而不是隐式扩权：
+受管 `/star` 与 `/starteam` 把主动发现作为只读证据阶段，而不是隐式扩权：
 
 - Scout 保持只读，核验用户前提并只报告最多三个会改变目标、范围、验收、架构或
   风险的高影响项。finding 使用稳定 ID `F-1`…`F-3` 和类型 `premise`、`scope`、
@@ -29,7 +29,7 @@ mancode 的实现原则是：外科手术式修改、可验证、可恢复。
   共同构成现有执行授权。`include` 是 repo-relative 文件写入上限，`exclude` 优先，
   `modules` 只描述归属、不单独授权写文件；没有非空 include 时不能开始 governed
   execution 或 Solo handoff。
-- 升级前已经进入执行阶段的本地 Man 任务若缺少可执行 scope，完成门同样拒绝它。
+- 升级前已经进入执行阶段的本地 Star 任务若缺少可执行 scope，完成门同样拒绝它。
   用户确认完整边界后，可以用内容完全不变的当前 plan 和 `--scope-file` 走一次兼容
   plan revision；该操作只补绑 scope、递增 plan version、使旧 review/verification 失效，
   不允许改变 plan、行为、验收或已存在的非空边界。
@@ -52,11 +52,11 @@ Plan Coach 在写计划前先返回 `READY_FOR_PLAN` 或 `NEEDS_CLARIFICATION`�
 或者涉及跨 workflow、团队、transport、迁移与多版本兼容时，可以在 `plan.md` 中加入
 Domain Matrix。它只辅助计划审查，不是新的 authority。
 
-实施中返回 `NEEDS_REALIGNMENT` 与 `MANCODE_REFRAME_REQUIRED` 是只读诊断。它必须保留
+实施中返回 `NEEDS_REALIGNMENT` 与 `STARCODE_REFRAME_REQUIRED` 是只读诊断。它必须保留
 metadata、requirements、plan、ledger、claim 和 handoff；只有受支持的 reframe operation
 才能归档旧权威、释放 claim 并返回需求澄清步骤。
 
-默认 Solo 不主动运行这套深入发现；普通小任务仍保持轻量。Solo 接手已有 `/man`
+默认 Solo 不主动运行这套深入发现；普通小任务仍保持轻量。Solo 接手已有 `/star`
 计划时必须继承其 requirements、plan、`implementationScope`、必需验收和正式 review/verification 门禁，不能重新规划、扩权或自行降低标准。原 assigned session 登记证据并通过适用的交付检查后，才可完成 handoff；已完成的历史记录不追溯重写。
 这些状态写入既有 ledger、plan revision 和 workflow metadata，不建立第二套提示词 authority。
 
@@ -64,9 +64,9 @@ metadata、requirements、plan、ledger、claim 和 handoff；只有受支持的
 
 ## 长任务质量与接续
 
-`man` 的精简以规则归属和去重为主，不减少工程阶段。实质阶段结束、等待或交接时，保存已知决定、实际进度、剩余工作和有效证据；恢复时读取原模式入口、TaskRef 的 Context Pack、批准计划及当前记录。`plan_only` 不授权实施，普通 Solo 的豁免也不覆盖原治理任务。
+`star` 的精简以规则归属和去重为主，不减少工程阶段。实质阶段结束、等待或交接时，保存已知决定、实际进度、剩余工作和有效证据；恢复时读取原模式入口、TaskRef 的 Context Pack、批准计划及当前记录。`plan_only` 不授权实施，普通 Solo 的豁免也不覆盖原治理任务。
 
-local、single 的 man 可在明确获准实施后，通过原 `plan confirm` 将 Step 4 的
+local、single 的 star 可在明确获准实施后，通过原 `plan confirm` 将 Step 4 的
 `plan_only` 续接为 `governed_execution`；必须保留原批准计划、版本和有效 scope，
 需求仍就绪，session actor 与 owner 一致，状态为 planned 或合法的 in_progress。
 已有阻塞先按原协议解除；resume 和 lifecycle 本身不授予实施权。续接沿用原 TaskRef、
@@ -113,14 +113,14 @@ CMD、PowerShell 和 Git Bash 中执行 smoke。其他系统运行准备检查�
 `release:check` 保留额外的发布、打包安装与跨 clone 验证，不要求每次日常修复重复发布演练。
 
 完整审查必须包含测试、CI、配置、依赖、生成源和契约文档，追查受影响调用方及删除行为。
-使用明确的批准基线运行 `mancode review inspect --base <ref> --json` 可取得只读文件清单；
+使用明确的批准基线运行 `starcode review inspect --base <ref> --json` 可取得只读文件清单；
 成功只表示采集，报告仍须说明行为覆盖、发现与未验证项。必修问题不限制数量，修复后做
 定向复核；本地通过、上游包含提交和准确提交的远端 CI 通过是不同证据。
 
 TDD 按风险执行：可复现缺陷先确认目标失败再修复；适用的新行为测试先行；文档和保持
 行为的重构不制造 Red。CI 失败先核对契约和根因，不能删测试或降阈值换绿灯。基础设施
 最多自动重试一次，同根因两次实质修复失败后停止自动编辑，时间预算由具体任务约定。
-verification policy 1 保持流程指导；新建 man --delivery 任务可用 --execution-policy 显式启用 policy 2，将声明的检查、TDD 场景、修复预算和远端 CI 条件纳入完成门。该门禁不拦截宿主的任意文件编辑。详见 [工作流执行门禁](workflows.md#可选执行门禁)。
+verification policy 1 保持流程指导；新建 star --delivery 任务可用 --execution-policy 显式启用 policy 2，将声明的检查、TDD 场景、修复预算和远端 CI 条件纳入完成门。该门禁不拦截宿主的任意文件编辑。详见 [工作流执行门禁](workflows.md#可选执行门禁)。
 
 从最窄验证开始，再按风险扩大：
 

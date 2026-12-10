@@ -47,7 +47,7 @@ const policy = {
   ci: null,
 };
 async function fixture(enabled = true, executionPolicy = policy) {
-  const root = await mkdtemp(path.join(tmpdir(), 'mancode-execution-cli-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'starcode-execution-cli-'));
   roots.push(root);
   const git = (args: string[]) => execFile('git', args, { cwd: root });
   await git(['init', '-q']);
@@ -55,9 +55,9 @@ async function fixture(enabled = true, executionPolicy = policy) {
   await git(['config', 'user.email', 'fixture@example.test']);
   await mkdir(path.join(root, 'docs'));
   const plan =
-    '<!-- mancode:plan-baseline:start -->\n# Gate fixture\nAC-1 command succeeds.\n<!-- mancode:plan-baseline:end -->\n<!-- mancode:delivery-record:start -->\nPending.\n<!-- mancode:delivery-record:end -->\n';
+    '<!-- starcode:plan-baseline:start -->\n# Gate fixture\nAC-1 command succeeds.\n<!-- starcode:plan-baseline:end -->\n<!-- starcode:delivery-record:start -->\nPending.\n<!-- starcode:delivery-record:end -->\n';
   await writeFile(path.join(root, 'docs/plan.md'), plan);
-  await writeFile(path.join(root, '.gitignore'), '.mancode/\n');
+  await writeFile(path.join(root, '.gitignore'), '.starcode/\n');
   await git(['add', '.']);
   await git(['commit', '-qm', 'fixture']);
   await initializeV3Project({ projectRoot: root });
@@ -70,7 +70,7 @@ async function fixture(enabled = true, executionPolicy = policy) {
   });
   const created = await createV3Workflow({
     projectRoot: root,
-    workflowMode: 'man',
+    workflowMode: 'star',
     task: 'Gate fixture',
     delivery: true,
     sessionId: session.sessionId,
@@ -128,10 +128,10 @@ async function fixture(enabled = true, executionPolicy = policy) {
   const store = new V3ContextStore(root);
   const ref = `local:${taskRef.taskId}`;
   async function call(action: string, input?: unknown, delivery = false) {
-    await mkdir(path.join(root, '.mancode/local/drafts'), { recursive: true });
+    await mkdir(path.join(root, '.starcode/local/drafts'), { recursive: true });
     if (input)
       await writeFile(
-        path.join(root, '.mancode/local/drafts/input.json'),
+        path.join(root, '.starcode/local/drafts/input.json'),
         JSON.stringify(input),
       );
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -143,7 +143,7 @@ async function fixture(enabled = true, executionPolicy = policy) {
         expectedRevision: String(
           (await store.readTaskSnapshot(taskRef)).metadata.revision,
         ),
-        ...(input ? { file: '.mancode/local/drafts/input.json' } : {}),
+        ...(input ? { file: '.starcode/local/drafts/input.json' } : {}),
         ...(delivery ? { acceptance: 'AC-1' } : {}),
       };
       const code = delivery
@@ -162,7 +162,14 @@ async function fixture(enabled = true, executionPolicy = policy) {
 afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -215,7 +222,7 @@ describe('execution command authority boundary', () => {
     expect(inspected.gate.status).toBe('incomplete');
     expect(
       inspected.gate.blockers.some(
-        (item: { code: string }) => item.code === 'MANCODE_RUN_INTERRUPTED',
+        (item: { code: string }) => item.code === 'STARCODE_RUN_INTERRUPTED',
       ),
     ).toBe(false);
     expect(inspected.execution.runs[0].state).toBe('interrupted');

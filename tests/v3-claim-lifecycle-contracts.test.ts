@@ -27,7 +27,7 @@ import {
   revalidateV3Claim,
   transferV3Claim,
 } from '../src/team/claim-operation.js';
-import { confirmManteamPlan } from './helpers/manteam-plan.js';
+import { confirmStarteamPlan } from './helpers/starteam-plan.js';
 
 const execFile = promisify(execFileCallback);
 const NOW = new Date('2026-07-17T16:00:00.000Z');
@@ -38,7 +38,7 @@ describe('V3 local claim lifecycle operations', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-claim-lifecycle-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-claim-lifecycle-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await execFile('git', ['init'], { cwd: root });
@@ -52,7 +52,12 @@ describe('V3 local claim lifecycle operations', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('renews and then releases an owned fresh claim under revision CAS', async () => {
@@ -242,7 +247,7 @@ describe('V3 local claim lifecycle operations', () => {
         operationId: id(46),
         now: new Date(NOW.getTime() + 60_001),
       }),
-    ).rejects.toThrow('MANCODE_CLAIM_NOT_ACTIVE');
+    ).rejects.toThrow('STARCODE_CLAIM_NOT_ACTIVE');
   });
 
   it('routes a duration-based renew through the team command contract', async () => {
@@ -282,7 +287,7 @@ describe('V3 local claim lifecycle operations', () => {
         }),
       ).toBe(2);
       expect(String(logs.mock.calls.at(-1)?.[0])).toContain(
-        'MANCODE_CLAIM_ARGUMENT_INVALID',
+        'STARCODE_CLAIM_ARGUMENT_INVALID',
       );
     } finally {
       logs.mockRestore();
@@ -301,7 +306,7 @@ async function workflowWithOwnerClaim(
   const workflow = await createV3Workflow({
     projectRoot,
     task: `Claim lifecycle task ${offset}.`,
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     sessionId: actors.ownerSessionId,
     client: 'vitest',
     sharedPrivacyConfirmed: true,
@@ -311,7 +316,7 @@ async function workflowWithOwnerClaim(
     operationId: id(offset + 1),
     now,
   });
-  const confirmed = await confirmManteamPlan({
+  const confirmed = await confirmStarteamPlan({
     projectRoot,
     taskRef: workflow.taskRef,
     sessionId: actors.ownerSessionId,

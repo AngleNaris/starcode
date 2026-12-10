@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { realpathSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Command, Option } from 'commander';
 import { adapterStatus, adapterUpgrade } from './commands/adapter.js';
@@ -27,10 +28,11 @@ import {
   designDisable,
   designStatus,
 } from './commands/design.js';
+import { projectDocuments } from './commands/documents.js';
 import { init } from './commands/init.js';
 import { install } from './commands/install.js';
+import { readKflProbeOptionsFile, runKflProbe } from './commands/kfl-probe.js';
 import { listPlatforms } from './commands/list-platforms.js';
-import { manps } from './commands/manps.js';
 import { migrateContext, migrateContextResolve } from './commands/migrate.js';
 import {
   operationAbort,
@@ -44,6 +46,8 @@ import { refreshProject } from './commands/refresh-project.js';
 import { refreshStyle } from './commands/refresh-style.js';
 import { reviewInspect } from './commands/review.js';
 import { registerSecretCommands } from './commands/secret.js';
+import { selfTest } from './commands/self-test.js';
+import { starps } from './commands/starps.js';
 import { status } from './commands/status.js';
 import {
   teamCheckpoint,
@@ -72,6 +76,7 @@ import {
   teamTransportSet,
   teamTransportStatus,
 } from './commands/team.js';
+import { runTestProbe } from './commands/test-probe.js';
 import { uninstall } from './commands/uninstall.js';
 import { upgrade, upgradeInternal } from './commands/upgrade.js';
 import { version } from './commands/version.js';
@@ -87,17 +92,123 @@ export function createCliProgram(): Command {
   const program = new Command();
 
   program
-    .name('mancode')
+    .name('starcode')
     .description(
-      'AI coding agent harness. Modes: solo, man, manba, manteam, manps.',
+      'AI coding agent harness. Modes: solo, star, starba, starteam, starps.',
     )
-    .version(VERSION)
+    .option('-V, --version', 'Show the version')
+    .option('--self-test', 'Run offline runtime and package integrity probes')
+    .option('--json', 'Output as JSON')
     // Root flags stop at a subcommand, whose --version may take a digest.
     .enablePositionalOptions();
+  program.action(async (options) => {
+    if (options.selfTest) {
+      const result = await selfTest();
+      console.log(JSON.stringify(result, null, 2));
+      process.exitCode = result.status === 'passed' ? 0 : 1;
+    } else if (options.version)
+      console.log(
+        options.json
+          ? JSON.stringify({ name: 'starcode', version: VERSION })
+          : VERSION,
+      );
+    else program.outputHelp();
+  });
+  program
+    .command('probe-kfl')
+    .description('Run the installed KFL audit with owned process cleanup')
+    .option('--file <path>', 'JSON probe options including legacy grid input')
+    .option('--manifest <path>', 'Affected components and states')
+    .option('--html <path>', 'Local page')
+    .option(
+      '--html-root <dir>',
+      'Allowed project-local root for file:// routes',
+    )
+    .option('--url <url>', 'Page URL')
+    .option('--geometry <model>', 'Rounded or square corner contract')
+    .option('--adopt-rules <csv>', 'Promote selected KFL rules')
+    .option('--probe <name>', 'Single-page probe selection')
+    .option(
+      '--allow-project-skill',
+      'Explicitly approve a project-local KFL skill (host-only by default)',
+    )
+    .option('--json', 'Output as JSON')
+    .action(async (options) => {
+      try {
+        const probeInput = options.file
+          ? {
+              ...(await readKflProbeOptionsFile(options.file)),
+              ...(options.geometry ? { geometry: options.geometry } : {}),
+              ...(options.adoptRules ? { adoptRules: options.adoptRules } : {}),
+              ...(options.allowProjectSkill ? { allowProjectSkill: true } : {}),
+            }
+          : options;
+        console.log(
+          JSON.stringify(await runKflProbe(process.cwd(), probeInput), null, 2),
+        );
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode =
+          error instanceof Error && 'exitCode' in error && error.exitCode === 1
+            ? 1
+            : 2;
+      }
+    });
+  program
+    .command('documents')
+    .description('List original document mappings or read a mapped original')
+    .option('--read <path>', 'Original mapped project-relative path')
+    .option('--json', 'Output as JSON')
+    .action(async (options) => {
+      try {
+        console.log(
+          JSON.stringify(
+            await projectDocuments(process.cwd(), options.read),
+            null,
+            2,
+          ),
+        );
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
+    });
+  program
+    .command('probe-tests')
+    .description(
+      'Run managed Vitest 3, cargo or pytest with execution and cleanup receipts',
+    )
+    .requiredOption(
+      '--file <path>',
+      'JSON argv (arguments after bundled Node), head, changeDigest, component, state',
+    )
+    .option('--json', 'Output as JSON')
+    .action(async (options) => {
+      try {
+        console.log(
+          JSON.stringify(
+            await runTestProbe(
+              process.cwd(),
+              JSON.parse(await readFile(options.file, 'utf8')),
+            ),
+            null,
+            2,
+          ),
+        );
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
+    });
 
   program
     .command('init')
-    .description('Initialize mancode in the current project')
+    .description('Initialize starcode in the current project')
+    .option(
+      '--dry-run',
+      'Preview entry installation and original document mappings without writes',
+    )
+    .option('--json', 'Output structured onboarding information')
     .option('--force', 'Reinstall even if already initialized')
     .option('--yes', 'Skip all confirmations (CI mode)')
     .option('--team', 'Force enable team mode')
@@ -112,7 +223,7 @@ export function createCliProgram(): Command {
     )
     .option(
       '--style <name>',
-      'Legacy aesthetic style (only supported with mancode init --legacy)',
+      'Legacy aesthetic style (only supported with starcode init --legacy)',
     )
     .option('--platform <platforms>', 'Adapters: comma-separated names or all')
     .option('--empty', 'Initialize a safe empty directory as a generic project')
@@ -194,15 +305,15 @@ export function createCliProgram(): Command {
     )
     .option(
       '--shadow',
-      'Stage a mancode bootstrap candidate without changing live files',
+      'Stage a starcode bootstrap candidate without changing live files',
     )
     .option('--confirm', 'Confirm a journaled adapter install or repair')
     .option('--operation-id <id>', 'Operation ID returned by adapter dry-run')
     .option(
       '--session <id>',
-      'mancode session ID (otherwise MANCODE_SESSION_ID)',
+      'starcode session ID (otherwise STARCODE_SESSION_ID)',
     )
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .action(async (platform, options) => {
       const code = await install(
         process.cwd(),
@@ -238,9 +349,9 @@ export function createCliProgram(): Command {
     .option('--operation-id <id>', 'Operation ID returned by adapter dry-run')
     .option(
       '--session <id>',
-      'mancode session ID (otherwise MANCODE_SESSION_ID)',
+      'starcode session ID (otherwise STARCODE_SESSION_ID)',
     )
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
       process.exitCode = await adapterUpgrade(process.cwd(), options);
@@ -248,9 +359,9 @@ export function createCliProgram(): Command {
 
   program
     .command('status')
-    .description('Show current mancode project status')
+    .description('Show current starcode project status')
     .option('--json', 'Output as JSON (for scripts)')
-    .option('--brief', 'Output compact mancode Continuity runtime status')
+    .option('--brief', 'Output compact starcode Continuity runtime status')
     .action(async (options) => {
       const code = await status(process.cwd(), options);
       process.exitCode = code;
@@ -286,7 +397,7 @@ export function createCliProgram(): Command {
 
   const projectProgram = program
     .command('project')
-    .description('Manage project-level mancode policy and compatibility');
+    .description('Manage project-level starcode policy and compatibility');
 
   projectProgram
     .command('upgrade')
@@ -294,8 +405,8 @@ export function createCliProgram(): Command {
     .requiredOption('--policy <version>', 'Target planning policy version (2)')
     .option('--dry-run', 'Preview the upgrade without writing')
     .option('--operation-id <id>', 'Operation ID returned by project dry-run')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
       process.exitCode = await projectUpgrade(process.cwd(), options);
@@ -303,7 +414,7 @@ export function createCliProgram(): Command {
 
   program
     .command('list-platforms')
-    .description('List available and installed mancode platform adapters')
+    .description('List available and installed starcode platform adapters')
     .action(async () => {
       const code = await listPlatforms(process.cwd());
       process.exitCode = code;
@@ -311,9 +422,9 @@ export function createCliProgram(): Command {
 
   program
     .command('uninstall [platform]')
-    .description('Remove platform adapter or all mancode artifacts')
+    .description('Remove platform adapter or all starcode artifacts')
     .option('--force', 'Skip confirmation message')
-    .option('--all', 'Remove everything including .mancode/ directory')
+    .option('--all', 'Remove everything including .starcode/ directory')
     .action(async (platform, options) => {
       const code = await uninstall(process.cwd(), platform, options);
       process.exitCode = code;
@@ -321,7 +432,7 @@ export function createCliProgram(): Command {
 
   program
     .command('workflow <subcommand> [args...]')
-    .description('Manage mancode workflows')
+    .description('Manage starcode workflows')
     .addHelpText(
       'after',
       `\nPublic Continuity subcommands:\n  ${WORKFLOW_SUBCOMMANDS.join(', ')}\n`,
@@ -332,9 +443,9 @@ export function createCliProgram(): Command {
     .option('--status <status>', 'Update workflow status')
     .option(
       '--parent-task <taskId>',
-      'Parent /man or /manteam workflow for manba',
+      'Parent /star or /starteam workflow for starba',
     )
-    .option('--parent <namespace:id>', 'Parent TaskRef for a manba child')
+    .option('--parent <namespace:id>', 'Parent TaskRef for a starba child')
     .option(
       '--participant <actorId>',
       'Invite a joined team participant',
@@ -348,9 +459,9 @@ export function createCliProgram(): Command {
     )
     .option(
       '--session <id>',
-      'mancode session ID (otherwise MANCODE_SESSION_ID)',
+      'starcode session ID (otherwise STARCODE_SESSION_ID)',
     )
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--expected-revision <n>', 'Expected task revision for mutations')
     .option('--checkpoint-id <id>', 'Checkpoint ID for a requirements reframe')
     .option('--child-revision <n>', 'Expected child task revision for merge')
@@ -359,11 +470,11 @@ export function createCliProgram(): Command {
     .option('--sync', 'Publish shared mutations through git-ref transport')
     .option(
       '--confirm-shared',
-      'Confirm that task metadata may enter shared mancode authority',
+      'Confirm that task metadata may enter shared starcode authority',
     )
     .option('--blocking-reason <reason>', 'Explain why a workflow is blocked')
-    .option('--outcome <outcome>', 'Set manba outcome when completing a task')
-    .option('--plan-version <n>', 'Set the next man/manteam plan revision')
+    .option('--outcome <outcome>', 'Set starba outcome when completing a task')
+    .option('--plan-version <n>', 'Set the next star/starteam plan revision')
     .option(
       '--requirements-status <status>',
       'Planning readiness: ready or needs_clarification',
@@ -381,11 +492,11 @@ export function createCliProgram(): Command {
     .option('--review-depth <depth>', 'Review depth: targeted or full')
     .option(
       '--delivery',
-      'Opt in a new man task to document-bound module delivery',
+      'Opt in a new star task to document-bound module delivery',
     )
     .option(
       '--execution-policy <path>',
-      'Explicit execution policy JSON for a new local man delivery task',
+      'Explicit execution policy JSON for a new local star delivery task',
     )
     .option('--review-domain <domain>', 'Review domain: quality or security')
     .option(
@@ -428,14 +539,14 @@ export function createCliProgram(): Command {
 
   const contextProgram = program
     .command('context')
-    .description('Resolve mancode task context and manage explicit sessions');
+    .description('Resolve starcode task context and manage explicit sessions');
 
   contextProgram
     .command('show')
-    .description('Resolve one mancode Context Pack')
+    .description('Resolve one starcode Context Pack')
     .option('--task <namespace:id>', 'Explicit TaskRef')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--level <level>', 'bootstrap, task, or full')
     .option(
       '--purpose <purpose>',
@@ -512,12 +623,16 @@ export function createCliProgram(): Command {
 
   const contextSessionProgram = contextProgram
     .command('session')
-    .description('Manage mancode session identities');
+    .description('Manage starcode session identities');
 
   contextSessionProgram
     .command('new')
     .description('Create an explicit bootstrap session')
     .requiredOption('--client <name>', 'Client identity')
+    .option(
+      '--reviewer-name <name>',
+      'Create a separate local reviewer actor and session (local_session_only; does not prove external write-isolated or cryptographic independence)',
+    )
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
       process.exitCode = await contextSessionNew(process.cwd(), options);
@@ -569,7 +684,7 @@ export function createCliProgram(): Command {
     )
     .requiredOption(
       '--release-candidate <id>',
-      'Immutable mancode release candidate or source commit identifier',
+      'Immutable starcode release candidate or source commit identifier',
     )
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
@@ -578,9 +693,9 @@ export function createCliProgram(): Command {
 
   contextProgram
     .command('resume <namespace:id>')
-    .description('Validate and bind the current session to a mancode TaskRef')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .description('Validate and bind the current session to a starcode TaskRef')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish shared mutations through git-ref transport')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (task, options) => {
@@ -599,14 +714,14 @@ export function createCliProgram(): Command {
   contextProgram
     .command('doctor')
     .description(
-      'Inspect unfinished mancode operations or repair one explicitly',
+      'Inspect unfinished starcode operations or repair one explicitly',
     )
     .option(
       '--repair <operationId>',
       'Repair this operation with its original session',
     )
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
       process.exitCode = await contextDoctor(process.cwd(), options);
@@ -627,7 +742,7 @@ export function createCliProgram(): Command {
   contextProgram
     .command('compact')
     .description(
-      'List and remove eligible mancode runtime retention candidates',
+      'List and remove eligible starcode runtime retention candidates',
     )
     .option(
       '--task <namespace:id>',
@@ -654,15 +769,15 @@ export function createCliProgram(): Command {
 
   contextProgram
     .command('publish <local:id>')
-    .description('Create a privacy-screened shared man successor')
+    .description('Create a privacy-screened shared star successor')
     .requiredOption('--expected-revision <n>', 'Current local task revision')
     .requiredOption(
       '--confirm-shared',
       'Confirm that the screened task authority may enter shared storage',
     )
     .option('--dry-run', 'Validate the publish preflight without writing')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (task, options) => {
       process.exitCode = await contextPublish(process.cwd(), task, options);
@@ -685,8 +800,8 @@ export function createCliProgram(): Command {
       '--dry-run',
       'Validate adoption without changing the task-head fence',
     )
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (task, options) => {
       process.exitCode = await contextReconcileTaskHead(
@@ -712,8 +827,8 @@ export function createCliProgram(): Command {
       '--expected-revision <n>',
       'Current glossary revision (0 for an empty glossary)',
     )
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (action, options) => {
       process.exitCode = await contextGlossary(process.cwd(), action, options);
@@ -721,12 +836,12 @@ export function createCliProgram(): Command {
 
   const contextWorktreeProgram = contextProgram
     .command('worktree')
-    .description('Register and inspect the current mancode checkout binding');
+    .description('Register and inspect the current starcode checkout binding');
 
   contextWorktreeProgram
     .command('register')
     .description(
-      'Register this linked worktree before using mancode coordination',
+      'Register this linked worktree before using starcode coordination',
     )
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
@@ -735,7 +850,7 @@ export function createCliProgram(): Command {
 
   const operationProgram = program
     .command('operation')
-    .description('Inspect and recover durable mancode operations');
+    .description('Inspect and recover durable starcode operations');
 
   operationProgram
     .command('show <operationId>')
@@ -756,8 +871,8 @@ export function createCliProgram(): Command {
       '--replacement-checkpoint-id <id>',
       'Replace only a conflicted reframe checkpoint target',
     )
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (operationId, options) => {
       process.exitCode = await operationRepair(
@@ -772,8 +887,8 @@ export function createCliProgram(): Command {
     .description(
       'Abort only an operation proven to have no visible business write',
     )
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (operationId, options) => {
       process.exitCode = await operationAbort(
@@ -785,12 +900,12 @@ export function createCliProgram(): Command {
 
   const teamProgram = program
     .command('team')
-    .description('Manage mancode local identity and local-team membership');
+    .description('Manage starcode local identity and local-team membership');
 
   teamProgram
     .command('status')
     .description(
-      'Show mancode team policy, transport, and local identity state',
+      'Show starcode team policy, transport, and local identity state',
     )
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
@@ -800,11 +915,11 @@ export function createCliProgram(): Command {
   teamProgram
     .command('policy <mode>')
     .description(
-      'Set the mancode team recommendation policy with a revision CAS',
+      'Set the starcode team recommendation policy with a revision CAS',
     )
     .requiredOption('--expected-revision <n>', 'Current team policy revision')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (policy, options) => {
       process.exitCode = await teamPolicy(process.cwd(), {
@@ -850,8 +965,8 @@ export function createCliProgram(): Command {
       'Git remote for a git-ref target (default: origin)',
     )
     .option('--dry-run', 'Validate the empty-authority switch without writing')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (mode, options) => {
       process.exitCode = await teamTransportSet(process.cwd(), {
@@ -874,8 +989,8 @@ export function createCliProgram(): Command {
     )
     .option('--dry-run', 'Validate and preview without writing authority state')
     .option('--confirm', 'Explicitly confirm the authority migration')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
       process.exitCode = await teamTransportMigrate(process.cwd(), options);
@@ -891,7 +1006,7 @@ export function createCliProgram(): Command {
     .option('--remote <name>', 'Original Git remote for a git-ref target')
     .option('--abort', 'Abort only before the target authority is established')
     .option('--session <id>', 'Original migration session ID')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (operationId, options) => {
       process.exitCode = await teamTransportRecover(
@@ -907,7 +1022,7 @@ export function createCliProgram(): Command {
 
   teamSyncProgram
     .command('pull')
-    .description('Fetch, validate, and cache refs/mancode/team')
+    .description('Fetch, validate, and cache refs/starcode/team')
     .option('--task <namespace:id>', 'Narrow output to one shared TaskRef')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
@@ -921,8 +1036,8 @@ export function createCliProgram(): Command {
       '--expected-task-revision <n>',
       'Current shared task revision',
     )
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (task, options) => {
       process.exitCode = await teamSyncPush(process.cwd(), {
@@ -974,8 +1089,8 @@ export function createCliProgram(): Command {
       '--confirm',
       'Confirm this decision may enter shared memory',
     )
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
       process.exitCode = await teamDecisionPublish(process.cwd(), options);
@@ -990,8 +1105,8 @@ export function createCliProgram(): Command {
       '--name <displayName>',
       'Must match the local actor identity',
     )
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Request explicit remote sync when transport supports it')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
@@ -1008,8 +1123,8 @@ export function createCliProgram(): Command {
     .requiredOption('--kind <kind>', 'Checkpoint kind')
     .requiredOption('--summary <text>', 'Privacy-safe checkpoint summary')
     .option('--next-action <text>', 'Next action for the receiving workflow')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (task, options) => {
       process.exitCode = await teamCheckpoint(process.cwd(), {
@@ -1029,8 +1144,8 @@ export function createCliProgram(): Command {
     .option('--module <name>', 'Implementation module', collectOption, [])
     .option('--api <name>', 'Public API boundary', collectOption, [])
     .option('--schema <name>', 'Shared schema boundary', collectOption, [])
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish through the active git-ref authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (task, options) => {
@@ -1049,8 +1164,8 @@ export function createCliProgram(): Command {
     .description('Renew one fresh claim lease')
     .requiredOption('--expected-revision <n>', 'Current claim revision')
     .option('--ttl <duration>', 'Lease duration: ms, s, m, h, or d')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish through the active git-ref authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (claimId, options) => {
@@ -1064,8 +1179,8 @@ export function createCliProgram(): Command {
     .command('release <claimId>')
     .description('Release one claim')
     .requiredOption('--expected-revision <n>', 'Current claim revision')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish through the active git-ref authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (claimId, options) => {
@@ -1080,8 +1195,8 @@ export function createCliProgram(): Command {
     .description('Transfer a claim through a new successor identity')
     .requiredOption('--to <actorId>', 'Receiving joined participant actor ID')
     .requiredOption('--expected-revision <n>', 'Current claim revision')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish through the active git-ref authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (claimId, options) => {
@@ -1096,8 +1211,8 @@ export function createCliProgram(): Command {
     .description('Explicitly mark an expired claim terminal')
     .requiredOption('--expected-revision <n>', 'Current claim revision')
     .requiredOption('--reason <text>', 'Privacy-safe expiry reclaim reason')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish through the active git-ref authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (claimId, options) => {
@@ -1111,8 +1226,8 @@ export function createCliProgram(): Command {
     .command('revalidate <claimId>')
     .description('Refresh one claim after task or code snapshot drift')
     .requiredOption('--expected-revision <n>', 'Current claim revision')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish through the active git-ref authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (claimId, options) => {
@@ -1134,8 +1249,8 @@ export function createCliProgram(): Command {
       'Current shared task revision',
     )
     .requiredOption('--to <actorId>', 'Receiving joined participant actor ID')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish through the active git-ref authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (task, options) => {
@@ -1149,8 +1264,8 @@ export function createCliProgram(): Command {
     .command('offer <handoffId>')
     .description('Offer a handoff draft to its receiving actor')
     .requiredOption('--expected-revision <n>', 'Current handoff revision')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish through the active git-ref authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (handoffId, options) => {
@@ -1164,8 +1279,8 @@ export function createCliProgram(): Command {
     .command('accept <handoffId>')
     .description('Accept an offered handoff and transfer ownership atomically')
     .requiredOption('--expected-revision <n>', 'Current handoff revision')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish through the active git-ref authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (handoffId, options) => {
@@ -1180,8 +1295,8 @@ export function createCliProgram(): Command {
     .description('Reject an offered handoff with a durable reason')
     .requiredOption('--expected-revision <n>', 'Current handoff revision')
     .requiredOption('--reason <text>', 'Reason for rejecting the handoff')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish through the active git-ref authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (handoffId, options) => {
@@ -1196,8 +1311,8 @@ export function createCliProgram(): Command {
     .description('Cancel a draft or offered handoff')
     .requiredOption('--expected-revision <n>', 'Current handoff revision')
     .option('--reason <text>', 'Optional cancellation reason')
-    .option('--session <id>', 'Session ID (otherwise MANCODE_SESSION_ID)')
-    .option('--client <name>', 'Client identity (default: mancode-cli)')
+    .option('--session <id>', 'Session ID (otherwise STARCODE_SESSION_ID)')
+    .option('--client <name>', 'Client identity (default: starcode-cli)')
     .option('--sync', 'Publish through the active git-ref authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (handoffId, options) => {
@@ -1209,12 +1324,12 @@ export function createCliProgram(): Command {
 
   const migrateProgram = program
     .command('migrate')
-    .description('Inspect and migrate legacy context into mancode staging');
+    .description('Inspect and migrate legacy context into starcode staging');
 
   const migrateContextProgram = migrateProgram
     .command('context')
     .description(
-      'Manage the isolated legacy-to-mancode context migration stage',
+      'Manage the isolated legacy-to-starcode context migration stage',
     )
     .option('--dry-run', 'Inspect legacy authority without writing files')
     .option('--stage', 'Create or refresh an isolated local migration stage')
@@ -1223,10 +1338,10 @@ export function createCliProgram(): Command {
       'Adapters for dry-run or stage: comma-separated names, all, or none',
     )
     .option('--status', 'Show local migration stages')
-    .option('--activate', 'Attempt the journaled mancode activation')
+    .option('--activate', 'Attempt the journaled starcode activation')
     .option(
       '--rollback <operationId>',
-      'Roll back an untouched mancode activation',
+      'Roll back an untouched starcode activation',
     )
     .option('--stage-id <id>', 'Migration stage ID (required if more than one)')
     .option(
@@ -1234,7 +1349,7 @@ export function createCliProgram(): Command {
       'Expected stage revision for activation',
     )
     .option('--session <id>', 'Active session required for activation')
-    .option('--confirm', 'Explicitly confirm the mancode cutover')
+    .option('--confirm', 'Explicitly confirm the starcode cutover')
     .option('--confirm-shared', 'Confirm promotion of staged shared authority')
     .option('--json', 'Output as JSON (for scripts)')
     .action(async (options) => {
@@ -1270,12 +1385,12 @@ export function createCliProgram(): Command {
     });
 
   program
-    .command('manps [area]')
+    .command('starps [area]')
     .description('Run deterministic preseason health scan')
     .option('--json', 'Output as JSON (for scripts)')
     .option('--remediate', 'Review scan issues with y/n/skip prompts')
     .action(async (area, options) => {
-      const code = await manps(process.cwd(), area ?? 'all', options);
+      const code = await starps(process.cwd(), area ?? 'all', options);
       process.exitCode = code;
     });
 

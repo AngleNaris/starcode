@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { init } from '../src/commands/init.js';
 import { install } from '../src/commands/install.js';
 import {
   type ContinuityStatusResult,
@@ -14,20 +13,26 @@ import {
 } from '../src/commands/status.js';
 import { createWorkflow, updateWorkflow } from '../src/system/workflow.js';
 import { VERSION } from '../src/version.js';
+import { init } from './helpers/legacy-init.js';
 
-describe('mancode status', () => {
+describe('starcode status', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-status-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-status-'));
     await mkdir(path.join(dir, '.git'), { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
-  it('returns EXIT_NOT_INITIALIZED when mancode is not initialized', async () => {
+  it('returns EXIT_NOT_INITIALIZED when starcode is not initialized', async () => {
     const code = await status(dir);
     expect(code).toBe(EXIT_NOT_INITIALIZED);
   });
@@ -64,7 +69,7 @@ describe('mancode status', () => {
 
   it('shows a confirmed plan handed to solo', async () => {
     await silentInit(dir);
-    const statePath = path.join(dir, '.mancode', 'state.json');
+    const statePath = path.join(dir, '.starcode', 'state.json');
     const state = JSON.parse(await readFile(statePath, 'utf-8'));
     state.activeSoloPlan = {
       taskId: '20260713-040000-prototype',
@@ -104,7 +109,12 @@ describe('mancode status', () => {
   });
 
   it('recommends refreshing a generic project after source is added', async () => {
-    await rm(path.join(dir, '.git'), { recursive: true, force: true });
+    await rm(path.join(dir, '.git'), {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
     await silentInit(dir, { empty: true, platform: 'codex' });
     await writeFile(path.join(dir, 'game.js'), 'console.log("game");\n');
 
@@ -116,7 +126,7 @@ describe('mancode status', () => {
   it('detects missing hook files', async () => {
     await silentInit(dir);
 
-    await rm(path.join(dir, '.mancode', 'hooks', 'session-start.mjs'), {
+    await rm(path.join(dir, '.starcode', 'hooks', 'session-start.mjs'), {
       force: true,
     });
 
@@ -130,9 +140,11 @@ describe('mancode status', () => {
 
   it('reports a full Claude adapter incomplete when a generated skill is missing', async () => {
     await silentInit(dir);
-    await rm(path.join(dir, '.claude', 'skills', 'manba'), {
+    await rm(path.join(dir, '.claude', 'skills', 'starba'), {
       recursive: true,
       force: true,
+      maxRetries: 10,
+      retryDelay: 100,
     });
 
     const logs = await captureLog(() => status(dir, { json: true }));
@@ -164,7 +176,7 @@ describe('mancode status', () => {
     const logs = await captureLog(() => status(dir));
     const output = logs.join('\n');
 
-    expect(output).toContain(`mancode v${VERSION}`);
+    expect(output).toContain(`starcode v${VERSION}`);
     expect(output).toContain('Project:');
     expect(output).toContain('Mode:');
     expect(output).toContain('solo (default)');
@@ -180,15 +192,15 @@ describe('mancode status', () => {
     expect(output).toContain('settings.json');
   });
 
-  it('uses mancode terminology in current text output', async () => {
+  it('uses starcode terminology in current text output', async () => {
     await silentInit(dir, { v3: true, platform: 'codex' });
 
     const logs = await captureLog(() => status(dir));
     const output = logs.join('\n');
 
-    expect(output).toContain(`mancode Continuity v${VERSION}`);
+    expect(output).toContain(`starcode Continuity v${VERSION}`);
     expect(output).toContain('Activation:  active');
-    expect(output).toContain('mancode adapter status:');
+    expect(output).toContain('starcode adapter status:');
     expect(output).not.toContain('(V3 authority)');
     expect(output).not.toContain('V3 adapter status:');
     expect(output).not.toContain('v3_active');
@@ -205,7 +217,7 @@ describe('mancode status', () => {
 
     expect(result).toMatchObject({
       schemaVersion: 1,
-      runtime: 'mancode-continuity',
+      runtime: 'starcode-continuity',
       state: 'active',
       version: VERSION,
       project: path.basename(dir),
@@ -223,7 +235,7 @@ describe('mancode status', () => {
 
   it('--brief keeps an unregistered checkout in registration-required state', async () => {
     await silentInit(dir, { v3: true, platform: 'codex' });
-    await rm(path.join(dir, '.mancode', 'local', 'runtime', 'checkout.json'));
+    await rm(path.join(dir, '.starcode', 'local', 'runtime', 'checkout.json'));
 
     const logs = await captureLog(() =>
       status(dir, { brief: true, json: true }),
@@ -233,7 +245,7 @@ describe('mancode status', () => {
     expect(result).toMatchObject({
       state: 'unavailable',
       ready: false,
-      blockers: expect.arrayContaining(['MANCODE_WORKSPACE_BINDING_MISMATCH']),
+      blockers: expect.arrayContaining(['STARCODE_WORKSPACE_BINDING_MISMATCH']),
     });
   });
 
@@ -254,13 +266,13 @@ describe('mancode status', () => {
     const workflowMeta = await createWorkflow(
       dir,
       'active workflow task',
-      'man',
+      'star',
     );
-    const statePath = path.join(dir, '.mancode', 'state.json');
+    const statePath = path.join(dir, '.starcode', 'state.json');
     const state = JSON.parse(await readFile(statePath, 'utf-8'));
-    state.currentMode = 'man';
+    state.currentMode = 'star';
     state.currentTask = workflowMeta.taskId;
-    state.currentWorkflowMode = 'man';
+    state.currentWorkflowMode = 'star';
     await writeFile(statePath, `${JSON.stringify(state, null, 2)}\n`, 'utf-8');
 
     const jsonLogs = await captureLog(() => status(dir, { json: true }));
@@ -278,16 +290,16 @@ describe('mancode status', () => {
 
   it('shows workflow relationships and blocking details', async () => {
     await silentInit(dir);
-    const parent = await createWorkflow(dir, 'parent workflow', 'man');
+    const parent = await createWorkflow(dir, 'parent workflow', 'star');
     await updateWorkflow(dir, parent.taskId, { currentStep: 6 });
     const child = await createWorkflow(dir, 'child workflow', 'mamba', {
       parentTaskId: parent.taskId,
     });
-    const statePath = path.join(dir, '.mancode', 'state.json');
+    const statePath = path.join(dir, '.starcode', 'state.json');
     const state = JSON.parse(await readFile(statePath, 'utf-8'));
-    state.currentMode = 'man';
+    state.currentMode = 'star';
     state.currentTask = parent.taskId;
-    state.currentWorkflowMode = 'man';
+    state.currentWorkflowMode = 'star';
     await writeFile(statePath, `${JSON.stringify(state, null, 2)}\n`, 'utf-8');
 
     const jsonLogs = await captureLog(() => status(dir, { json: true }));
@@ -305,23 +317,23 @@ describe('mancode status', () => {
     expect(blockedLogs.join('\n')).toContain(child.taskId);
   });
 
-  it('shows manteam active workflow as a 9-step workflow', async () => {
+  it('shows starteam active workflow as a 9-step workflow', async () => {
     await silentInit(dir);
     const workflowMeta = await createWorkflow(
       dir,
       'coordinate team login',
-      'manteam',
+      'starteam',
     );
-    const statePath = path.join(dir, '.mancode', 'state.json');
+    const statePath = path.join(dir, '.starcode', 'state.json');
     const state = JSON.parse(await readFile(statePath, 'utf-8'));
-    state.currentMode = 'manteam';
+    state.currentMode = 'starteam';
     state.currentTask = workflowMeta.taskId;
-    state.currentWorkflowMode = 'manteam';
+    state.currentWorkflowMode = 'starteam';
     await writeFile(statePath, `${JSON.stringify(state, null, 2)}\n`, 'utf-8');
 
     const jsonLogs = await captureLog(() => status(dir, { json: true }));
     const result: StatusResult = JSON.parse(jsonLogs.join('\n'));
-    expect(result.currentWorkflow?.mode).toBe('manteam');
+    expect(result.currentWorkflow?.mode).toBe('starteam');
 
     const textLogs = await captureLog(() => status(dir));
     const output = textLogs.join('\n');
@@ -331,9 +343,9 @@ describe('mancode status', () => {
   });
 
   it('returns EXIT_CORRUPT_STATE for malformed state.json', async () => {
-    await mkdir(path.join(dir, '.mancode'), { recursive: true });
+    await mkdir(path.join(dir, '.starcode'), { recursive: true });
     await writeFile(
-      path.join(dir, '.mancode', 'state.json'),
+      path.join(dir, '.starcode', 'state.json'),
       '{ invalid json',
       'utf-8',
     );
@@ -354,7 +366,7 @@ describe('mancode status', () => {
     await silentInit(dir);
 
     // 删除 config.json，迫使 fallback 到 state.json 的 platform 字段
-    await rm(path.join(dir, '.mancode', 'config.json'), { force: true });
+    await rm(path.join(dir, '.starcode', 'config.json'), { force: true });
 
     const logs = await captureLog(() => status(dir, { json: true }));
     const result: StatusResult = JSON.parse(logs.join('\n'));
@@ -416,7 +428,7 @@ describe('mancode status', () => {
   it('reports a non-minimal Cursor adapter incomplete when a mode command is missing', async () => {
     await silentInit(dir);
     await install(dir, 'cursor');
-    await rm(path.join(dir, '.cursor', 'commands', 'manba.md'));
+    await rm(path.join(dir, '.cursor', 'commands', 'starba.md'));
 
     const logs = await captureLog(() => status(dir, { json: true }));
     const result: StatusResult = JSON.parse(logs.join('\n'));
@@ -430,9 +442,9 @@ describe('mancode status', () => {
     await writeFile(
       path.join(dir, 'AGENTS.md'),
       [
-        '<!-- mancode:start -->',
+        '<!-- starcode:start -->',
         '# stale codex block',
-        '<!-- mancode:end -->',
+        '<!-- starcode:end -->',
         '',
       ].join('\n'),
       'utf-8',
@@ -454,8 +466,8 @@ describe('mancode status', () => {
         '# User Guidance',
         '',
         '```html',
-        '<!-- mancode:start -->',
-        '<!-- mancode:end -->',
+        '<!-- starcode:start -->',
+        '<!-- starcode:end -->',
         '```',
         '',
       ].join('\n'),
@@ -473,7 +485,7 @@ describe('mancode status', () => {
   it('times out hook injection estimates instead of hanging status', async () => {
     await silentInit(dir);
     await writeFile(
-      path.join(dir, '.mancode', 'hooks', 'user-prompt-submit.mjs'),
+      path.join(dir, '.starcode', 'hooks', 'user-prompt-submit.mjs'),
       'setTimeout(() => {}, 5000);\n',
       'utf-8',
     );

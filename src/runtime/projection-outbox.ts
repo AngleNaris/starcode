@@ -209,7 +209,7 @@ export async function readProjectionIntent(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_PROJECTION_INTENT_CORRUPT');
+      throw new Error('STARCODE_PROJECTION_INTENT_CORRUPT');
     }
     throw error;
   }
@@ -237,7 +237,7 @@ export async function listProjectionIntents(
     try {
       assertUlid(operationId, 'projection outbox operationId');
     } catch {
-      throw new Error('MANCODE_PROJECTION_INTENT_CORRUPT');
+      throw new Error('STARCODE_PROJECTION_INTENT_CORRUPT');
     }
     const directory = projectionOperationDirectory(projectRoot, operationId);
     let entries: string[];
@@ -398,7 +398,7 @@ export async function supersedeProjectionIntents(
 export function projectionOutboxDirectory(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'runtime',
     'projections',
@@ -413,7 +413,7 @@ export function projectionCachePath(
   const cacheKind = parseCacheKind(target.cacheKind);
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'cache',
     cacheKind === 'context_pack' ? 'context-packs' : 'status-index',
@@ -501,7 +501,7 @@ async function enqueueProjection(
     ) {
       return existing;
     }
-    throw new Error('MANCODE_PROJECTION_INTENT_CONFLICT');
+    throw new Error('STARCODE_PROJECTION_INTENT_CONFLICT');
   }
 }
 
@@ -517,7 +517,8 @@ async function transitionProjectionIntent(
     operationId,
     projectionId,
   );
-  if (existing === null) throw new Error('MANCODE_PROJECTION_INTENT_NOT_FOUND');
+  if (existing === null)
+    throw new Error('STARCODE_PROJECTION_INTENT_NOT_FOUND');
   if (existing.state !== 'pending') return existing;
   const updated = parseProjectionIntent({
     ...existing,
@@ -661,7 +662,7 @@ async function assertAuditEventAuthority(
 ): Promise<void> {
   const authority = await auditEventAuthority(projectRoot, event);
   if (authority !== 'present') {
-    throw new Error('MANCODE_PROJECTION_AUTHORITY_UNVERIFIABLE');
+    throw new Error('STARCODE_PROJECTION_AUTHORITY_UNVERIFIABLE');
   }
 }
 
@@ -746,7 +747,7 @@ async function applySessionProjection(
     task.metadata.transitionState !== 'stable' ||
     task.metadata.workflowMode !== target.workflowMode
   ) {
-    throw new Error('MANCODE_PROJECTION_AUTHORITY_UNVERIFIABLE');
+    throw new Error('STARCODE_PROJECTION_AUTHORITY_UNVERIFIABLE');
   }
   if (task.metadata.revision < target.taskRevision) return;
   if (
@@ -792,7 +793,7 @@ async function readProjectionTask(projectRoot: string, taskRef: TaskRef) {
   try {
     return await new V3ContextStore(projectRoot).readTaskSnapshot(taskRef);
   } catch (error) {
-    if (error instanceof Error && error.message === 'MANCODE_TASK_NOT_FOUND') {
+    if (error instanceof Error && error.message === 'STARCODE_TASK_NOT_FOUND') {
       return null;
     }
     throw error;

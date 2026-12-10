@@ -21,10 +21,15 @@ const roots: string[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
   for (const root of roots.splice(0))
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
 });
 async function fixture() {
-  const root = await mkdtemp(path.join(tmpdir(), 'mancode-progress-events-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'starcode-progress-events-'));
   roots.push(root);
   await initializeV3Project({ projectRoot: root });
   await bindProjectProgress(root);
@@ -53,15 +58,15 @@ describe('committed progress notifications', () => {
         createV3Workflow({
           projectRoot: root,
           task: 'Committed before notification',
-          workflowMode: 'man',
+          workflowMode: 'star',
           sessionId,
           client: 'vitest',
           operationId,
         }),
       ),
-    ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+    ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
     await expect(readProgressNotification(root)).rejects.toThrow(
-      'MANCODE_PROGRESS_COMMIT_PENDING',
+      'STARCODE_PROGRESS_COMMIT_PENDING',
     );
     const result = await executeOperationRecovery({
       projectRoot: root,
@@ -83,7 +88,7 @@ describe('committed progress notifications', () => {
     const root = await fixture();
     await notifyCommittedProgress(root, { full: true });
     await writeFile(
-      path.join(root, '.mancode/local/project-progress/pending.json'),
+      path.join(root, '.starcode/local/project-progress/pending.json'),
       'broken',
     );
     const actorId = createUlid();
@@ -99,7 +104,7 @@ describe('committed progress notifications', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Committed despite projection failure',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
     });
@@ -140,7 +145,7 @@ describe('committed progress notifications', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Track a committed task',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
     });
@@ -156,7 +161,7 @@ describe('committed progress notifications', () => {
     const root = await fixture();
     await notifyCommittedProgress(root, { full: true });
     await writeFile(
-      path.join(root, '.mancode/local/project-progress/cache.json'),
+      path.join(root, '.starcode/local/project-progress/cache.json'),
       'broken',
     );
     const list = vi.spyOn(V3ContextStore.prototype, 'listWorkflowMetadata');
@@ -181,7 +186,7 @@ describe('committed progress notifications', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect((await notifyCommittedProgress(root, {})).status).toBe('pending');
     await expect(readProgressNotification(root)).rejects.toThrow(
-      'MANCODE_PROGRESS_REPAIR_REQUIRED',
+      'STARCODE_PROGRESS_REPAIR_REQUIRED',
     );
     expect(await readFile(html, 'utf8')).toBe('<h1>User page</h1>');
     await writeFile(html, original);

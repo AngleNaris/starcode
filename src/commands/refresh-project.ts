@@ -27,21 +27,21 @@ export const EXIT_REFRESH_FAILED = 3;
 export async function refreshProject(
   rootDir: string = process.cwd(),
 ): Promise<number> {
-  const mancodeDir = path.join(rootDir, '.mancode');
-  const statePath = path.join(mancodeDir, 'state.json');
-  if (await pathExists(path.join(mancodeDir, 'schema.json'))) {
+  const starcodeDir = path.join(rootDir, '.starcode');
+  const statePath = path.join(starcodeDir, 'state.json');
+  if (await pathExists(path.join(starcodeDir, 'schema.json'))) {
     return refreshV3Project(rootDir);
   }
   if (!(await pathExists(statePath))) {
-    console.error('✗  mancode not initialized.');
-    console.error('   Run `mancode init` first.');
+    console.error('✗  starcode not initialized.');
+    console.error('   Run `starcode init` first.');
     return EXIT_NOT_INITIALIZED;
   }
 
   const state = await readRequiredState(statePath);
   if (!state) {
-    console.error('✗  .mancode/state.json is corrupt or incomplete.');
-    console.error('   Run `mancode init --force` to repair it.');
+    console.error('✗  .starcode/state.json is corrupt or incomplete.');
+    console.error('   Run `starcode init --force` to repair it.');
     return EXIT_CORRUPT_STATE;
   }
 
@@ -55,7 +55,7 @@ export async function refreshProject(
     ]);
     const uiLibrary = primaryUiLibrary(profile);
     const stack = [...profile.languages, ...profile.frameworks];
-    const config = await readJson(path.join(mancodeDir, 'config.json'));
+    const config = await readJson(path.join(starcodeDir, 'config.json'));
     const configuredTeam =
       config.forceTeamMode === true
         ? true
@@ -74,7 +74,7 @@ export async function refreshProject(
     };
     await writeProjectFacts(
       statePath,
-      path.join(mancodeDir, 'project-profile.json'),
+      path.join(starcodeDir, 'project-profile.json'),
       `${JSON.stringify(nextState, null, 2)}\n`,
       `${JSON.stringify(profile, null, 2)}\n`,
     );
@@ -99,7 +99,7 @@ export async function refreshProject(
       console.log(`   Refreshed adapters: ${refreshedPlatforms.join(', ')}`);
     }
     console.log(
-      '   Run `mancode refresh-style` if UI files or dependencies changed.',
+      '   Run `starcode refresh-style` if UI files or dependencies changed.',
     );
     return EXIT_OK;
   } catch (error) {
@@ -118,24 +118,24 @@ async function refreshV3Project(rootDir: string): Promise<number> {
   try {
     const project = await new V3ContextStore(rootDir).readProjectSnapshot();
     if (project.manifest.activationState !== 'v3_active') {
-      throw new Error('MANCODE_V3_REFRESH_REQUIRES_ACTIVE');
+      throw new Error('STARCODE_V3_REFRESH_REQUIRES_ACTIVE');
     }
     const profile = await detectProjectProfile(rootDir);
     const facts = createProjectFacts(profile, {
       revision: (project.projectFacts?.revision ?? 0) + 1,
     });
     await writeV3ProjectFacts(rootDir, facts);
-    console.log('✓  mancode project facts refreshed.');
+    console.log('✓  starcode project facts refreshed.');
     console.log(
       `   Kind: ${facts.profile.projectKind} | Stack: ${[...facts.profile.languages, ...facts.profile.frameworks].join(' + ') || 'unknown'}`,
     );
     console.log(
-      '   mancode adapters remain unchanged because their bootstrap is static.',
+      '   starcode adapters remain unchanged because their bootstrap is static.',
     );
     return EXIT_OK;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`✗  mancode project facts refresh failed: ${message}`);
+    console.error(`✗  starcode project facts refresh failed: ${message}`);
     return EXIT_REFRESH_FAILED;
   }
 }

@@ -6,7 +6,7 @@ import {
 } from './task-ref.js';
 import { assertKnownKeys, assertRecord } from './validation.js';
 
-export type WorkflowMode = 'man' | 'manba' | 'manteam';
+export type WorkflowMode = 'star' | 'starba' | 'starteam';
 export type Coordination = 'single' | 'team';
 export type WorkflowStatus =
   | 'in_progress'
@@ -39,7 +39,7 @@ export interface WorkflowStatusTransition {
   successorTaskRef?: TaskRef | null;
 }
 
-const WORKFLOW_MODES = new Set<WorkflowMode>(['man', 'manba', 'manteam']);
+const WORKFLOW_MODES = new Set<WorkflowMode>(['star', 'starba', 'starteam']);
 const WORKFLOW_STATUSES = new Set<WorkflowStatus>([
   'in_progress',
   'planned',
@@ -51,7 +51,7 @@ const WORKFLOW_STATUSES = new Set<WorkflowStatus>([
 
 export function parseWorkflowMode(value: unknown): WorkflowMode {
   if (typeof value !== 'string' || !WORKFLOW_MODES.has(value as WorkflowMode)) {
-    throw new Error('workflowMode must be man, manba, or manteam');
+    throw new Error('workflowMode must be star, starba, or starteam');
   }
   return value as WorkflowMode;
 }
@@ -70,7 +70,7 @@ export function parseWorkflowStatus(value: unknown): WorkflowStatus {
 export function normalizeLegacyWorkflowMode(
   value: unknown,
 ): WorkflowMode | null {
-  if (value === 'mamba') return 'manba';
+  if (value === 'mamba') return 'starba';
   return typeof value === 'string' && WORKFLOW_MODES.has(value as WorkflowMode)
     ? (value as WorkflowMode)
     : null;
@@ -104,40 +104,41 @@ export function parseWorkflowDescriptor(value: unknown): WorkflowDescriptor {
 
 export function assertWorkflowDescriptor(value: WorkflowDescriptor): void {
   const { workflowMode, visibility, coordination, parent } = value;
-  if (workflowMode === 'man') {
+  if (workflowMode === 'star') {
     if (coordination !== 'single' || parent !== null) {
-      throw new Error('man requires single coordination and no parent');
+      throw new Error('star requires single coordination and no parent');
     }
     return;
   }
-  if (workflowMode === 'manteam') {
+  if (workflowMode === 'starteam') {
     if (visibility !== 'shared' || coordination !== 'team' || parent !== null) {
       throw new Error(
-        'manteam requires shared visibility, team coordination, and no parent',
+        'starteam requires shared visibility, team coordination, and no parent',
       );
     }
     return;
   }
 
   if (visibility === 'local' && coordination === 'single') {
-    if (parent !== null) assertMatchingParent(parent, 'man', 'local', 'single');
+    if (parent !== null)
+      assertMatchingParent(parent, 'star', 'local', 'single');
     return;
   }
   if (visibility === 'shared' && coordination === 'single') {
     if (parent === null) {
-      throw new Error('shared single manba requires a shared man parent');
+      throw new Error('shared single starba requires a shared star parent');
     }
-    assertMatchingParent(parent, 'man', 'shared', 'single');
+    assertMatchingParent(parent, 'star', 'shared', 'single');
     return;
   }
   if (visibility === 'shared' && coordination === 'team') {
     if (parent === null) {
-      throw new Error('shared team manba requires a shared manteam parent');
+      throw new Error('shared team starba requires a shared starteam parent');
     }
-    assertMatchingParent(parent, 'manteam', 'shared', 'team');
+    assertMatchingParent(parent, 'starteam', 'shared', 'team');
     return;
   }
-  throw new Error('local team manba is not a legal workflow combination');
+  throw new Error('local team starba is not a legal workflow combination');
 }
 
 export function assertWorkflowStatusTransition(

@@ -208,7 +208,7 @@ describe('structured decision records', () => {
     const b = successor(a);
     const c = successor(a, 3);
     expect(() => assertDecisionRelationsPublishable([a, b], c)).toThrow(
-      'MANCODE_DECISION_RELATION_STALE',
+      'STARCODE_DECISION_RELATION_STALE',
     );
     expect(
       projectDecisions([a, b, c]).entries.map((entry) => entry.state),
@@ -337,7 +337,7 @@ describe('structured decision records', () => {
     ).toThrow();
     const e = successor(a, 5);
     expect(() => assertDecisionRelationsPublishable([a, b, c, e], d)).toThrow(
-      'MANCODE_DECISION_RESOLUTION_STALE',
+      'STARCODE_DECISION_RESOLUTION_STALE',
     );
     expect(
       projectDecisions([a, b, c, d, e]).entries.find(

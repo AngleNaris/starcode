@@ -150,7 +150,7 @@ describe('execution completion gate', () => {
       initialExecutionState({ ...policy, scenarios: [scenario] }),
     );
     expect(inspect(state).blockers.map((b) => b.code)).toContain(
-      'MANCODE_TDD_EVIDENCE_MISSING',
+      'STARCODE_TDD_EVIDENCE_MISSING',
     );
     const approved = reduceExecution(
       state,
@@ -189,7 +189,7 @@ describe('execution completion gate', () => {
       }),
     );
     expect(inspect(state).blockers.map((b) => b.code)).toContain(
-      'MANCODE_CI_UNVERIFIED',
+      'STARCODE_CI_UNVERIFIED',
     );
   });
   it('rejects historical CI records produced by a generic command while retaining legitimate observer evidence', () => {
@@ -274,7 +274,7 @@ describe('execution completion gate', () => {
     run.argv = ['node', '-e', 'console.log("passed")', JSON.stringify(target)];
     run.runnerArgv = run.argv;
     expect(evaluate().blockers.map((item) => item.code)).toContain(
-      'MANCODE_CI_UNVERIFIED',
+      'STARCODE_CI_UNVERIFIED',
     );
     expect(state.ciObservations).toHaveLength(1);
   });
@@ -375,7 +375,7 @@ describe('execution completion gate', () => {
     if (!green) throw new Error('missing green');
     green.testIdentity = digestCanonicalJson('weakened test');
     expect(inspect(state).blockers.map((b) => b.code)).toContain(
-      'MANCODE_TDD_PAIR_STALE',
+      'STARCODE_TDD_PAIR_STALE',
     );
   });
 });

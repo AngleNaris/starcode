@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { designContext } from '../src/commands/design.js';
-import { init } from '../src/commands/init.js';
 import { install } from '../src/commands/install.js';
 import {
   EXIT_NOT_INITIALIZED,
@@ -11,20 +10,26 @@ import {
   EXIT_V3_REFRESH_FAILED,
   refreshStyle,
 } from '../src/commands/refresh-style.js';
+import { init } from './helpers/legacy-init.js';
 
-describe('mancode refresh-style', () => {
+describe('starcode refresh-style', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-refresh-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-refresh-'));
     await mkdir(path.join(dir, '.git'), { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
-  it('returns EXIT_NOT_INITIALIZED when mancode is not initialized', async () => {
+  it('returns EXIT_NOT_INITIALIZED when starcode is not initialized', async () => {
     const code = await refreshStyle(dir);
     expect(code).toBe(EXIT_NOT_INITIALIZED);
   });
@@ -79,7 +84,7 @@ describe('mancode refresh-style', () => {
     await refreshStyle(dir);
 
     const tokensRaw = await readFile(
-      path.join(dir, '.mancode', 'aesthetics', 'style-tokens.json'),
+      path.join(dir, '.starcode', 'aesthetics', 'style-tokens.json'),
       'utf-8',
     );
     const tokens = JSON.parse(tokensRaw);
@@ -108,7 +113,7 @@ describe('mancode refresh-style', () => {
     expect(await refreshStyle(dir, { root: 'apps/web' })).toBe(EXIT_OK);
     const tokens = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'aesthetics', 'style-tokens.json'),
+        path.join(dir, '.starcode', 'aesthetics', 'style-tokens.json'),
         'utf8',
       ),
     );
@@ -142,7 +147,7 @@ describe('mancode refresh-style', () => {
     await refreshStyle(dir);
     const tokens1 = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'aesthetics', 'style-tokens.json'),
+        path.join(dir, '.starcode', 'aesthetics', 'style-tokens.json'),
         'utf-8',
       ),
     );
@@ -158,7 +163,7 @@ describe('mancode refresh-style', () => {
     await refreshStyle(dir);
     const tokens2 = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'aesthetics', 'style-tokens.json'),
+        path.join(dir, '.starcode', 'aesthetics', 'style-tokens.json'),
         'utf-8',
       ),
     );
@@ -194,7 +199,7 @@ describe('mancode refresh-style', () => {
     const output = logs.join('\n');
 
     expect(output).toContain('Non-Claude-Code platforms (codex, cursor)');
-    expect(output).toContain('mancode install <platform> --force');
+    expect(output).toContain('starcode install <platform> --force');
   });
 
   it('recreates missing aesthetics directory before writing tokens', async () => {
@@ -216,9 +221,11 @@ describe('mancode refresh-style', () => {
     );
 
     await silentInit(dir);
-    await rm(path.join(dir, '.mancode', 'aesthetics'), {
+    await rm(path.join(dir, '.starcode', 'aesthetics'), {
       recursive: true,
       force: true,
+      maxRetries: 10,
+      retryDelay: 100,
     });
 
     const code = await refreshStyle(dir);
@@ -226,7 +233,7 @@ describe('mancode refresh-style', () => {
     expect(code).toBe(EXIT_OK);
     const tokens = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'aesthetics', 'style-tokens.json'),
+        path.join(dir, '.starcode', 'aesthetics', 'style-tokens.json'),
         'utf-8',
       ),
     );
@@ -235,7 +242,7 @@ describe('mancode refresh-style', () => {
 
   it('clears a stale UI library while retaining detected native CSS assets', async () => {
     await silentInit(dir);
-    const statePath = path.join(dir, '.mancode', 'state.json');
+    const statePath = path.join(dir, '.starcode', 'state.json');
     const state = JSON.parse(await readFile(statePath, 'utf-8'));
     await writeFile(
       statePath,
@@ -253,7 +260,7 @@ describe('mancode refresh-style', () => {
     const refreshedState = JSON.parse(await readFile(statePath, 'utf-8'));
     const tokens = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'aesthetics', 'style-tokens.json'),
+        path.join(dir, '.starcode', 'aesthetics', 'style-tokens.json'),
         'utf-8',
       ),
     );
@@ -277,13 +284,13 @@ describe('mancode refresh-style', () => {
     expect(await refreshStyle(dir)).toBe(EXIT_OK);
     const facts = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'shared', 'context', 'project.json'),
+        path.join(dir, '.starcode', 'shared', 'context', 'project.json'),
         'utf8',
       ),
     );
     const tokens = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'local', 'cache', 'style-tokens.json'),
+        path.join(dir, '.starcode', 'local', 'cache', 'style-tokens.json'),
         'utf8',
       ),
     );
@@ -293,7 +300,7 @@ describe('mancode refresh-style', () => {
     });
     expect(tokens.colors).toHaveProperty('primary', '#3b82f6');
     await expect(
-      readFile(path.join(dir, '.mancode', 'state.json'), 'utf8'),
+      readFile(path.join(dir, '.starcode', 'state.json'), 'utf8'),
     ).rejects.toThrow();
   });
 

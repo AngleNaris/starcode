@@ -136,7 +136,7 @@ export function parseProjectFacts(value: unknown): ProjectFactsV1 {
 export function projectFactsPath(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'shared',
     'context',
     'project.json',
@@ -154,7 +154,7 @@ export async function readProjectFacts(
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
       throw new Error(
-        'MANCODE_CONTEXT_ENTITY_CORRUPT: shared/context/project.json',
+        'STARCODE_CONTEXT_ENTITY_CORRUPT: shared/context/project.json',
       );
     }
     throw error;

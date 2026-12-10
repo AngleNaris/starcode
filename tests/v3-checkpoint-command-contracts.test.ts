@@ -25,7 +25,7 @@ describe('V3 team checkpoint command', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-checkpoint-command-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-checkpoint-command-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await execFile('git', ['init'], { cwd: root });
@@ -46,7 +46,12 @@ describe('V3 team checkpoint command', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('routes a shared checkpoint through the session, revision, and journal gates', async () => {
@@ -70,7 +75,7 @@ describe('V3 team checkpoint command', () => {
     const created = await createV3Workflow({
       projectRoot: root,
       task: 'Create a checkpoint through the V3 command.',
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       sessionId,
       client: 'vitest',
       sharedPrivacyConfirmed: true,

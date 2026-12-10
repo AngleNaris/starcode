@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_MANCODE_END_MARKER,
-  DEFAULT_MANCODE_START_MARKER,
+  DEFAULT_STARCODE_END_MARKER,
+  DEFAULT_STARCODE_START_MARKER,
   hasManagedBlock,
   replaceManagedBlock,
 } from '../src/installers/managed-block.js';
@@ -9,13 +9,13 @@ import {
 describe('replaceManagedBlock', () => {
   it('creates a managed block for an empty file', () => {
     expect(replaceManagedBlock('', 'hello')).toBe(
-      `${DEFAULT_MANCODE_START_MARKER}\nhello\n${DEFAULT_MANCODE_END_MARKER}\n`,
+      `${DEFAULT_STARCODE_START_MARKER}\nhello\n${DEFAULT_STARCODE_END_MARKER}\n`,
     );
   });
 
   it('appends a managed block after existing user content', () => {
     expect(replaceManagedBlock('# User Notes\n\nKeep this.\n', 'managed')).toBe(
-      `# User Notes\n\nKeep this.\n\n${DEFAULT_MANCODE_START_MARKER}\nmanaged\n${DEFAULT_MANCODE_END_MARKER}\n`,
+      `# User Notes\n\nKeep this.\n\n${DEFAULT_STARCODE_START_MARKER}\nmanaged\n${DEFAULT_STARCODE_END_MARKER}\n`,
     );
   });
 
@@ -23,9 +23,9 @@ describe('replaceManagedBlock', () => {
     const existing = [
       '# User Notes',
       '',
-      DEFAULT_MANCODE_START_MARKER,
+      DEFAULT_STARCODE_START_MARKER,
       'old managed',
-      DEFAULT_MANCODE_END_MARKER,
+      DEFAULT_STARCODE_END_MARKER,
       '',
       '## User Footer',
       '',
@@ -35,9 +35,9 @@ describe('replaceManagedBlock', () => {
       [
         '# User Notes',
         '',
-        DEFAULT_MANCODE_START_MARKER,
+        DEFAULT_STARCODE_START_MARKER,
         'new managed',
-        DEFAULT_MANCODE_END_MARKER,
+        DEFAULT_STARCODE_END_MARKER,
         '',
         '## User Footer',
         '',
@@ -50,8 +50,8 @@ describe('replaceManagedBlock', () => {
       '# User Notes',
       '',
       '```html',
-      DEFAULT_MANCODE_START_MARKER,
-      DEFAULT_MANCODE_END_MARKER,
+      DEFAULT_STARCODE_START_MARKER,
+      DEFAULT_STARCODE_END_MARKER,
       '```',
       '',
     ].join('\n');
@@ -61,48 +61,48 @@ describe('replaceManagedBlock', () => {
         '# User Notes',
         '',
         '```html',
-        DEFAULT_MANCODE_START_MARKER,
-        DEFAULT_MANCODE_END_MARKER,
+        DEFAULT_STARCODE_START_MARKER,
+        DEFAULT_STARCODE_END_MARKER,
         '```',
         '',
-        DEFAULT_MANCODE_START_MARKER,
+        DEFAULT_STARCODE_START_MARKER,
         'managed',
-        DEFAULT_MANCODE_END_MARKER,
+        DEFAULT_STARCODE_END_MARKER,
         '',
       ].join('\n'),
     );
   });
 
   it('ignores inline marker text that is not on its own line', () => {
-    const existing = `example: ${DEFAULT_MANCODE_START_MARKER}\n`;
+    const existing = `example: ${DEFAULT_STARCODE_START_MARKER}\n`;
 
     expect(replaceManagedBlock(existing, 'managed')).toBe(
-      `example: ${DEFAULT_MANCODE_START_MARKER}\n\n${DEFAULT_MANCODE_START_MARKER}\nmanaged\n${DEFAULT_MANCODE_END_MARKER}\n`,
+      `example: ${DEFAULT_STARCODE_START_MARKER}\n\n${DEFAULT_STARCODE_START_MARKER}\nmanaged\n${DEFAULT_STARCODE_END_MARKER}\n`,
     );
   });
 
   it('accepts a block that already includes both markers', () => {
-    const block = `${DEFAULT_MANCODE_START_MARKER}\nmanaged\n${DEFAULT_MANCODE_END_MARKER}`;
+    const block = `${DEFAULT_STARCODE_START_MARKER}\nmanaged\n${DEFAULT_STARCODE_END_MARKER}`;
 
     expect(replaceManagedBlock('', block)).toBe(`${block}\n`);
   });
 
   it('throws when the existing file has only a start marker', () => {
     expect(() =>
-      replaceManagedBlock(`${DEFAULT_MANCODE_START_MARKER}\nold`, 'new'),
+      replaceManagedBlock(`${DEFAULT_STARCODE_START_MARKER}\nold`, 'new'),
     ).toThrow('managed block is malformed');
   });
 
   it('throws when the existing file has only an end marker', () => {
     expect(() =>
-      replaceManagedBlock(`${DEFAULT_MANCODE_END_MARKER}\nold`, 'new'),
+      replaceManagedBlock(`${DEFAULT_STARCODE_END_MARKER}\nold`, 'new'),
     ).toThrow('managed block is malformed');
   });
 
   it('throws when the end marker appears before the start marker', () => {
     expect(() =>
       replaceManagedBlock(
-        `${DEFAULT_MANCODE_END_MARKER}\nold\n${DEFAULT_MANCODE_START_MARKER}`,
+        `${DEFAULT_STARCODE_END_MARKER}\nold\n${DEFAULT_STARCODE_START_MARKER}`,
         'new',
       ),
     ).toThrow('end marker precedes start');
@@ -110,7 +110,7 @@ describe('replaceManagedBlock', () => {
 
   it('throws when replacement content includes only one marker', () => {
     expect(() =>
-      replaceManagedBlock('', `${DEFAULT_MANCODE_START_MARKER}\nnew`),
+      replaceManagedBlock('', `${DEFAULT_STARCODE_START_MARKER}\nnew`),
     ).toThrow('managed block content includes only one marker');
   });
 
@@ -127,8 +127,8 @@ describe('hasManagedBlock', () => {
       '# User Notes',
       '',
       '```html',
-      DEFAULT_MANCODE_START_MARKER,
-      DEFAULT_MANCODE_END_MARKER,
+      DEFAULT_STARCODE_START_MARKER,
+      DEFAULT_STARCODE_END_MARKER,
       '```',
       '',
     ].join('\n');
@@ -140,9 +140,9 @@ describe('hasManagedBlock', () => {
     const existing = [
       '# User Notes',
       '',
-      DEFAULT_MANCODE_START_MARKER,
+      DEFAULT_STARCODE_START_MARKER,
       'managed',
-      DEFAULT_MANCODE_END_MARKER,
+      DEFAULT_STARCODE_END_MARKER,
       '',
     ].join('\n');
 

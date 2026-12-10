@@ -316,7 +316,7 @@ export async function acquireGitRefClaim(
       requireRemoteBundle(manifest, taskRef),
     );
     const remote = context.project.config.transport.remote;
-    if (remote === null) throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+    if (remote === null) throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
     const remoteIdentityHash = await resolveGitRefRemoteIdentityHash(
       context.projectRoot,
       remote,
@@ -360,7 +360,7 @@ export async function acquireGitRefClaim(
       (candidate) => candidate.claimId === claimId,
     );
     if (claim === undefined || claim.state !== 'active') {
-      throw new Error('MANCODE_REMOTE_RECEIPT_MISMATCH');
+      throw new Error('STARCODE_REMOTE_RECEIPT_MISMATCH');
     }
     return {
       claim,
@@ -383,7 +383,7 @@ export async function mutateGitRefClaim(
     !Number.isSafeInteger(input.expectedClaimRevision) ||
     input.expectedClaimRevision < 1
   ) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   const now = input.now ?? new Date();
   const operationId = input.operationId ?? createUlid(now.getTime());
@@ -399,7 +399,7 @@ export async function mutateGitRefClaim(
   const claim = manifest.claims.find(
     (candidate) => candidate.claimId === input.claimId,
   );
-  if (claim === undefined) throw new Error('MANCODE_CLAIM_NOT_FOUND');
+  if (claim === undefined) throw new Error('STARCODE_CLAIM_NOT_FOUND');
   const taskRef = claim.taskRef;
   const bundle = requireRemoteBundle(manifest, taskRef);
   const fence = requireRemoteFence(manifest, taskRef);
@@ -523,7 +523,7 @@ export async function createGitRefHandoffDraft(
       checkpoint === null ||
       bundle.aggregate.latestCheckpointId !== checkpoint.checkpointId
     ) {
-      throw new Error('MANCODE_HANDOFF_CHECKPOINT_REQUIRED');
+      throw new Error('STARCODE_HANDOFF_CHECKPOINT_REQUIRED');
     }
     const claimIds =
       input.claimIds ??
@@ -709,7 +709,7 @@ export async function acceptGitRefHandoff(
       now,
     });
     if (mutation.forwardRepair === null) {
-      throw new Error('MANCODE_REMOTE_FORWARD_REPAIR_TARGET_MISSING');
+      throw new Error('STARCODE_REMOTE_FORWARD_REPAIR_TARGET_MISSING');
     }
     const forwardRepair: GitRefHandoffForwardRepairPlanV1 = {
       schemaVersion: 1,
@@ -783,9 +783,9 @@ async function openRemoteHandoffOperation(input: {
   const handoff = manifest.handoffs.find(
     (candidate) => candidate.handoffId === input.handoffId,
   );
-  if (handoff === undefined) throw new Error('MANCODE_HANDOFF_NOT_FOUND');
+  if (handoff === undefined) throw new Error('STARCODE_HANDOFF_NOT_FOUND');
   if (handoff.revision !== input.expectedHandoffRevision) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   const bundle = requireRemoteBundle(manifest, handoff.taskRef);
   const fence = requireRemoteFence(manifest, handoff.taskRef);
@@ -838,7 +838,7 @@ async function finishHandoffMutation(
     manifest.revision !== result.remoteRevision ||
     refreshed.receipt !== result.receipt
   ) {
-    throw new Error('MANCODE_REMOTE_RECEIPT_MISMATCH');
+    throw new Error('STARCODE_REMOTE_RECEIPT_MISMATCH');
   }
   return {
     operationId,
@@ -905,14 +905,14 @@ async function assertCleanGitWorktree(
     args.push(
       '--',
       '.',
-      `:(exclude,top).mancode/shared/workflows/${materializedTaskRef.taskId}/**`,
+      `:(exclude,top).starcode/shared/workflows/${materializedTaskRef.taskId}/**`,
     );
   }
   const { stdout } = await execFile('git', args, {
     cwd: projectRoot,
     windowsHide: true,
   });
-  if (stdout.trim()) throw new Error('MANCODE_GIT_REF_DIRTY_WORKTREE');
+  if (stdout.trim()) throw new Error('STARCODE_GIT_REF_DIRTY_WORKTREE');
 }
 
 async function hasCommittedHandoffCheckpoint(
@@ -975,7 +975,7 @@ async function synchronizeBundle(
     };
   }
   if (fence !== undefined && fence.ownerActorId !== context.session.actorId) {
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   }
   const remoteBundle =
     fence === undefined ? null : requireRemoteBundle(manifest, context.taskRef);
@@ -985,7 +985,7 @@ async function synchronizeBundle(
       (remoteBase === null ||
         remoteBundle.bundleDigest !== remoteBase.bundleDigest))
   ) {
-    throw new Error('MANCODE_TASK_BUNDLE_DIVERGED');
+    throw new Error('STARCODE_TASK_BUNDLE_DIVERGED');
   }
   if (remoteBundle !== null) {
     await assertCodeRefFastForward(context.projectRoot, remoteBundle, bundle);
@@ -1010,7 +1010,7 @@ async function bundleFromContext(
   now: Date,
 ): Promise<GitRefTaskBundleV1> {
   if (context.codeHead === null) {
-    throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+    throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
   }
   return createGitRefTaskBundle({
     task: context.task,
@@ -1090,7 +1090,7 @@ async function assertCodeRefFastForward(
   next: GitRefTaskBundleV1,
 ): Promise<void> {
   if (previous.codeRef.branch !== next.codeRef.branch) {
-    throw new Error('MANCODE_TASK_BUNDLE_DIVERGED');
+    throw new Error('STARCODE_TASK_BUNDLE_DIVERGED');
   }
   if (previous.codeRef.head === next.codeRef.head) return;
   try {
@@ -1100,13 +1100,13 @@ async function assertCodeRefFastForward(
       { cwd: projectRoot, windowsHide: true },
     );
   } catch {
-    throw new Error('MANCODE_TASK_BUNDLE_DIVERGED');
+    throw new Error('STARCODE_TASK_BUNDLE_DIVERGED');
   }
 }
 
 function requireRemoteManifest(snapshot: GitRefTeamManifestSnapshot) {
   if (snapshot.manifest === null) {
-    throw new Error('MANCODE_TRANSPORT_ACTOR_NOT_JOINED');
+    throw new Error('STARCODE_TRANSPORT_ACTOR_NOT_JOINED');
   }
   return snapshot.manifest;
 }
@@ -1119,7 +1119,7 @@ function requireRemoteFence(
     sameTaskRef(candidate.taskRef, taskRef),
   );
   if (fence === undefined) {
-    throw new Error('MANCODE_REMOTE_OWNERSHIP_FENCE_MISSING');
+    throw new Error('STARCODE_REMOTE_OWNERSHIP_FENCE_MISSING');
   }
   return fence;
 }
@@ -1131,7 +1131,7 @@ function requireRemoteBundle(
   const bundle = manifest.taskBundles.find((candidate) =>
     sameTaskRef(candidate.taskRef, taskRef),
   );
-  if (bundle === undefined) throw new Error('MANCODE_TASK_UNAVAILABLE');
+  if (bundle === undefined) throw new Error('STARCODE_TASK_UNAVAILABLE');
   return bundle;
 }
 
@@ -1144,14 +1144,14 @@ function assertContextMatchesRemoteBundle(
     taskAggregateDigest(context.task.aggregate) !== bundle.aggregateDigest ||
     context.codeHead !== bundle.codeRef.head
   ) {
-    throw new Error('MANCODE_TASK_BUNDLE_DIVERGED');
+    throw new Error('STARCODE_TASK_BUNDLE_DIVERGED');
   }
 }
 
 function requireSharedTask(value: TaskRef): TaskRef {
   const taskRef = parseTaskRefValue(value);
   if (taskRef.namespace !== 'shared') {
-    throw new Error('MANCODE_REMOTE_COORDINATION_REQUIRES_SHARED_TASK');
+    throw new Error('STARCODE_REMOTE_COORDINATION_REQUIRES_SHARED_TASK');
   }
   return taskRef;
 }

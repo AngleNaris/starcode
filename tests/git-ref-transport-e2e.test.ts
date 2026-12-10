@@ -17,7 +17,14 @@ const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -62,7 +69,7 @@ describe('git-ref profile transport cross-clone E2E', () => {
         expectedRemoteRevision: 1,
         profile: profile(id(3), 'Carol'),
       }),
-    ).rejects.toThrow('MANCODE_TRANSPORT_REVISION_CONFLICT');
+    ).rejects.toThrow('STARCODE_TRANSPORT_REVISION_CONFLICT');
   });
 
   it('allows exactly one concurrent compare-and-swap push', async () => {
@@ -97,7 +104,7 @@ describe('git-ref profile transport cross-clone E2E', () => {
     );
     expect(rejected?.reason).toBeInstanceOf(Error);
     expect((rejected?.reason as Error).message).toMatch(
-      /MANCODE_TRANSPORT_(CAS|REVISION)_CONFLICT/,
+      /STARCODE_TRANSPORT_(CAS|REVISION)_CONFLICT/,
     );
     await expect(storeA.pull()).resolves.toMatchObject({
       manifest: { revision: 2, actorProfiles: expect.any(Array) },
@@ -115,7 +122,7 @@ describe('git-ref profile transport cross-clone E2E', () => {
     });
     const configPath = path.join(
       fixture.cloneA,
-      '.mancode',
+      '.starcode',
       'shared',
       'config.json',
     );
@@ -209,7 +216,7 @@ async function createFixture(): Promise<{
   cloneA: string;
   cloneB: string;
 }> {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'mancode-git-ref-e2e-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'starcode-git-ref-e2e-'));
   roots.push(root);
   const remote = path.join(root, 'remote.git');
   const cloneA = path.join(root, 'clone-a');

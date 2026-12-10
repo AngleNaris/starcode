@@ -23,6 +23,10 @@ const profiles = {
       'tests/local-lock.test.ts',
       'tests/local-lock-crash.test.ts',
       'tests/entity-home-store-contracts.test.ts',
+      'tests/execution-worker.test.ts',
+      'tests/execution-runner.test.ts',
+      'tests/windows-process-tree.test.ts',
+      'tests/tdd-evidence.test.ts',
     ],
   ],
 };
@@ -44,8 +48,8 @@ function main() {
   const cli = path.join(root, 'dist', 'cli.js');
   const env = {
     ...process.env,
-    MANCODE_CLI_BINARY: cli,
-    MANCODE_PROGRESS_CLI_BINARY: cli,
+    STARCODE_CLI_BINARY: cli,
+    STARCODE_PROGRESS_CLI_BINARY: cli,
   };
   for (const argv of profiles[profile]) {
     console.log(`Project check: npm ${argv.join(' ')}`);
@@ -53,6 +57,7 @@ function main() {
       cwd: root,
       env,
       stdio: 'inherit',
+      windowsHide: true,
     });
     if (result.error || result.signal || result.status !== 0) {
       console.error(

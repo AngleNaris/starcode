@@ -129,11 +129,11 @@ export interface WorkflowCreateScope {
 export interface CreateV3WorkflowInput {
   /** Explicit opt-in for a new task only; no implicit old-task migration. */
   executionPolicy?: ExecutionPolicy;
-  /** Opt in a new man task; never silently upgrade existing tasks or other modes. */
+  /** Opt in a new star task; never silently upgrade existing tasks or other modes. */
   delivery?: boolean;
   projectRoot: string;
   task: string;
-  workflowMode: 'man' | 'manba' | 'manteam';
+  workflowMode: 'star' | 'starba' | 'starteam';
   sessionId: Ulid;
   client: string;
   parentTaskRef?: TaskRef | null;
@@ -193,12 +193,12 @@ export async function createV3Workflow(
   const timestamp = now.toISOString();
   assertUlid(input.sessionId, 'workflow sessionId');
   const workflowMode = parseWorkflowMode(input.workflowMode);
-  if (input.delivery && (workflowMode !== 'man' || input.parentTaskRef)) {
-    throw new Error('MANCODE_MAN_DELIVERY_MODE_REQUIRED');
+  if (input.delivery && (workflowMode !== 'star' || input.parentTaskRef)) {
+    throw new Error('STARCODE_STAR_DELIVERY_MODE_REQUIRED');
   }
   const session = await readSession(projectRoot, input.sessionId);
   if (session === null || session.status !== 'active') {
-    throw new Error('MANCODE_SESSION_NOT_FOUND');
+    throw new Error('STARCODE_SESSION_NOT_FOUND');
   }
 
   const runtime = await readProjectRuntimeContext(projectRoot);
@@ -293,7 +293,7 @@ export async function createV3Workflow(
     planningPolicyVersion: input.delivery
       ? 3
       : parent === null
-        ? project.manifest.manifestVersion !== 1 && workflowMode === 'man'
+        ? project.manifest.manifestVersion !== 1 && workflowMode === 'star'
           ? project.manifest.workflowPolicyDefaults.planning
           : 1
         : parent.metadata.governance.policyVersions.planning === 3
@@ -305,7 +305,7 @@ export async function createV3Workflow(
     taskRef,
   );
   if (taskRef.namespace === 'shared' && codeHead === null) {
-    throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+    throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
   }
   const taskHeadFence =
     taskRef.namespace === 'shared'
@@ -395,7 +395,7 @@ export async function createV3Workflow(
   try {
     const lockedProject = await contextStore.readProjectSnapshot();
     if (lockedProject.fingerprint !== project.fingerprint) {
-      throw new Error('MANCODE_REVISION_CONFLICT');
+      throw new Error('STARCODE_REVISION_CONFLICT');
     }
     const taskParent = await ensureSafeTaskParent(projectRoot, taskRef);
     const targetDirectory = path.join(taskParent, taskRef.taskId);
@@ -420,16 +420,16 @@ export async function createV3Workflow(
         session.actorId,
       );
       if (!sameParentCreationContext(parent, lockedParent)) {
-        throw new Error('MANCODE_PARENT_STALE');
+        throw new Error('STARCODE_PARENT_STALE');
       }
     }
     await assertDirectoryAbsent(
       targetDirectory,
-      'MANCODE_WORKFLOW_ALREADY_EXISTS',
+      'STARCODE_WORKFLOW_ALREADY_EXISTS',
     );
     await assertDirectoryAbsent(
       stagingDirectory,
-      'MANCODE_WORKFLOW_STAGING_CONFLICT',
+      'STARCODE_WORKFLOW_STAGING_CONFLICT',
     );
     assertPrivacyRecoveryActionsAllowed(
       await readPrivacyPolicySnapshot(projectRoot),
@@ -574,27 +574,27 @@ async function resolveParentCreationContext(
   actorId: Ulid,
 ): Promise<ParentCreationContext | null> {
   if (parentTaskRef === null) return null;
-  if (workflowMode !== 'manba') {
-    throw new Error('MANCODE_PARENT_MODE_INVALID');
+  if (workflowMode !== 'starba') {
+    throw new Error('STARCODE_PARENT_MODE_INVALID');
   }
   const snapshot = await store.readTaskSnapshot(
     parseTaskRefValue(parentTaskRef),
   );
   const parent = snapshot.metadata;
   if (
-    (parent.workflowMode !== 'man' && parent.workflowMode !== 'manteam') ||
+    (parent.workflowMode !== 'star' && parent.workflowMode !== 'starteam') ||
     parent.status !== 'in_progress' ||
     parent.currentStep !== 6 ||
     parent.transitionState !== 'stable' ||
     snapshot.aggregate === null
   ) {
-    throw new Error('MANCODE_PARENT_NOT_ELIGIBLE');
+    throw new Error('STARCODE_PARENT_NOT_ELIGIBLE');
   }
   if (parent.ownerActorId !== actorId) {
-    throw new Error('MANCODE_PARENT_OWNER_REQUIRED');
+    throw new Error('STARCODE_PARENT_OWNER_REQUIRED');
   }
   if (!parent.participants.includes(actorId)) {
-    throw new Error('MANCODE_PARENT_PARTICIPANT_REQUIRED');
+    throw new Error('STARCODE_PARENT_PARTICIPANT_REQUIRED');
   }
   return {
     metadata: parent,
@@ -619,17 +619,17 @@ async function assertSharedCreationPrerequisites(
   participants: readonly Ulid[],
 ): Promise<void> {
   if (!privacyConfirmed) {
-    throw new Error('MANCODE_PRIVACY_CONFIRMATION_REQUIRED');
+    throw new Error('STARCODE_PRIVACY_CONFIRMATION_REQUIRED');
   }
   if (!(await actorHasSharedProfile(projectRoot, config, actorId))) {
-    throw new Error('MANCODE_JOIN_REQUIRED');
+    throw new Error('STARCODE_JOIN_REQUIRED');
   }
   for (const participantActorId of participants) {
     if (participantActorId === actorId) continue;
     if (
       !(await actorHasSharedProfile(projectRoot, config, participantActorId))
     ) {
-      throw new Error('MANCODE_PARTICIPANT_JOIN_REQUIRED');
+      throw new Error('STARCODE_PARTICIPANT_JOIN_REQUIRED');
     }
   }
 }
@@ -646,7 +646,7 @@ async function actorHasSharedProfile(
   if (
     capabilitiesFromGitRefCache(config, cache).transportFreshness !== 'fresh'
   ) {
-    throw new Error('MANCODE_TRANSPORT_NOT_FRESH');
+    throw new Error('STARCODE_TRANSPORT_NOT_FRESH');
   }
   return (
     cache?.manifest?.actorProfiles.some(
@@ -657,7 +657,7 @@ async function actorHasSharedProfile(
 
 async function requireSharedCodeHead(projectRoot: string): Promise<string> {
   const head = await readCheckoutCodeHead(projectRoot);
-  if (head === null) throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+  if (head === null) throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
   return head;
 }
 
@@ -669,7 +669,7 @@ function resolveInitialParticipants(
 ): Ulid[] {
   if (parent !== null) {
     if (requested !== undefined) {
-      throw new Error('MANCODE_PARENT_PARTICIPANT_INHERITANCE_REQUIRED');
+      throw new Error('STARCODE_PARENT_PARTICIPANT_INHERITANCE_REQUIRED');
     }
     return [...parent.metadata.participants];
   }
@@ -678,15 +678,15 @@ function resolveInitialParticipants(
   for (const actorId of extras) {
     assertUlid(actorId, 'workflow participant actorId');
     if (actorId === ownerActorId) {
-      throw new Error('MANCODE_OWNER_PARTICIPANT_REDUNDANT');
+      throw new Error('STARCODE_OWNER_PARTICIPANT_REDUNDANT');
     }
     if (seen.has(actorId)) {
-      throw new Error('MANCODE_WORKFLOW_PARTICIPANT_DUPLICATE');
+      throw new Error('STARCODE_WORKFLOW_PARTICIPANT_DUPLICATE');
     }
     seen.add(actorId);
   }
   if (extras.length > 0 && coordination !== 'team') {
-    throw new Error('MANCODE_WORKFLOW_PARTICIPANTS_REQUIRE_TEAM');
+    throw new Error('STARCODE_WORKFLOW_PARTICIPANTS_REQUIRE_TEAM');
   }
   return sortUtf8StringSet([ownerActorId, ...extras]) as Ulid[];
 }
@@ -713,12 +713,12 @@ function buildInitialEntities(input: {
       ? null
       : parseExecutionPolicy(input.executionPolicy);
   if (executionPolicy !== null && input.taskRef.namespace !== 'local')
-    throw new Error('MANCODE_EXECUTION_SHARED_UNSUPPORTED');
+    throw new Error('STARCODE_EXECUTION_SHARED_UNSUPPORTED');
   if (
     executionPolicy !== null &&
-    (input.workflowMode !== 'man' || input.planningPolicyVersion !== 3)
+    (input.workflowMode !== 'star' || input.planningPolicyVersion !== 3)
   )
-    throw new Error('MANCODE_EXECUTION_DELIVERY_REQUIRED');
+    throw new Error('STARCODE_EXECUTION_DELIVERY_REQUIRED');
   assertExecutionWriterCapability(
     executionPolicy === null ? 1 : 2,
     CURRENT_WRITER_CAPABILITIES,
@@ -728,12 +728,12 @@ function buildInitialEntities(input: {
     (executionPolicy !== null ||
       input.parent.metadata.governance.policyVersions.verification === 2)
   ) {
-    throw new Error('MANCODE_EXECUTION_CROSS_TASK_BUDGET_UNSUPPORTED');
+    throw new Error('STARCODE_EXECUTION_CROSS_TASK_BUDGET_UNSUPPORTED');
   }
   const scope = initialScope(input.parent, input.explicitScope);
   const requirementsDraft: RequirementsLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: input.taskRef,
     revision: 1,
     status: 'draft',
@@ -756,7 +756,7 @@ function buildInitialEntities(input: {
   });
   const reviewDraft: ReviewLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: input.taskRef,
     revision: 1,
     status: 'pending',
@@ -788,7 +788,7 @@ function buildInitialEntities(input: {
           schemaVersion: 2 as const,
           execution: initialExecutionState(executionPolicy),
         }),
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: input.taskRef,
     revision: 1,
     status: 'pending',
@@ -878,7 +878,7 @@ function initialScope(
 ): WorkflowMetadataV3['implementationScope'] {
   if (parent !== null) {
     if (explicitScope !== undefined) {
-      throw new Error('MANCODE_PARENT_SCOPE_INHERITANCE_REQUIRED');
+      throw new Error('STARCODE_PARENT_SCOPE_INHERITANCE_REQUIRED');
     }
     const inherited = {
       source: 'inherited' as const,
@@ -991,7 +991,7 @@ async function ensureSafeTaskParent(
   projectRoot: string,
   taskRef: TaskRef,
 ): Promise<string> {
-  const segments = ['.mancode', taskRef.namespace, 'workflows'];
+  const segments = ['.starcode', taskRef.namespace, 'workflows'];
   let current = projectRoot;
   for (const segment of segments) {
     current = path.join(current, segment);
@@ -1001,7 +1001,7 @@ async function ensureSafeTaskParent(
       continue;
     }
     if (!existing.isDirectory() || existing.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   }
   return current;
@@ -1050,7 +1050,7 @@ async function writeStagedJson(
   });
   const entry = await lstat(target);
   if (!entry.isFile() || entry.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
 }
 
@@ -1087,7 +1087,7 @@ async function readStagedJson<T>(
   const target = path.join(stagingDirectory, fileName);
   const before = await lstat(target);
   if (!before.isFile() || before.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const parsed = parser(JSON.parse(await readFile(target, 'utf8')));
   const after = await lstat(target);
@@ -1097,7 +1097,7 @@ async function readStagedJson<T>(
     before.dev !== after.dev ||
     before.ino !== after.ino
   ) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   return parsed;
 }
@@ -1110,7 +1110,7 @@ async function publishStagedTask(
   await validateStagedEntities(stagingDirectory);
   await assertDirectoryAbsent(
     targetDirectory,
-    'MANCODE_WORKFLOW_ALREADY_EXISTS',
+    'STARCODE_WORKFLOW_ALREADY_EXISTS',
   );
   await rename(stagingDirectory, targetDirectory);
   await assertDirectory(targetDirectory);
@@ -1174,12 +1174,12 @@ function completeJournalStep(
   requestedStepId: string,
 ): OperationStep[] {
   const index = steps.findIndex((step) => step.id === requestedStepId);
-  if (index < 0) throw new Error('MANCODE_OPERATION_STEP_INVALID');
+  if (index < 0) throw new Error('STARCODE_OPERATION_STEP_INVALID');
   if (steps[index]?.state === 'completed') {
-    throw new Error('MANCODE_OPERATION_STEP_ALREADY_COMPLETED');
+    throw new Error('STARCODE_OPERATION_STEP_ALREADY_COMPLETED');
   }
   if (steps.slice(0, index).some((step) => step.state !== 'completed')) {
-    throw new Error('MANCODE_OPERATION_STEP_ORDER_INVALID');
+    throw new Error('STARCODE_OPERATION_STEP_ORDER_INVALID');
   }
   return steps.map((step, stepIndex) =>
     stepIndex === index ? { ...step, state: 'completed' as const } : step,
@@ -1233,7 +1233,7 @@ async function abortPreparedCreate(
 async function assertDirectory(target: string): Promise<void> {
   const entry = await lstat(target);
   if (!entry.isDirectory() || entry.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
 }
 

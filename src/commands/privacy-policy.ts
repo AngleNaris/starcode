@@ -118,15 +118,15 @@ export async function privacyPolicyCommand(
         ? (retry?.expectedRevision ?? current?.policy.revision ?? 0)
         : Number(options.expectedRevision);
     if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
-      throw new Error('MANCODE_PRIVACY_EXPECTED_REVISION_REQUIRED');
+      throw new Error('STARCODE_PRIVACY_EXPECTED_REVISION_REQUIRED');
     let candidate: PrivacyPolicyCandidate;
     if (enabled === undefined) {
       if (options.file === undefined)
-        throw new Error('MANCODE_PRIVACY_CANDIDATE_REQUIRED');
+        throw new Error('STARCODE_PRIVACY_CANDIDATE_REQUIRED');
       const file = path.resolve(options.file);
       const stat = await lstat(file);
       if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 64 * 1024)
-        throw new Error('MANCODE_PRIVACY_CANDIDATE_INVALID');
+        throw new Error('STARCODE_PRIVACY_CANDIDATE_INVALID');
       candidate = parsePrivacyPolicyCandidate(
         JSON.parse(await readFile(file, 'utf8')),
       );
@@ -181,7 +181,7 @@ export async function privacyPolicyCommand(
       session.status !== 'active' ||
       (options.client !== undefined && session.client !== options.client)
     )
-      throw new Error('MANCODE_SESSION_NOT_FOUND');
+      throw new Error('STARCODE_SESSION_NOT_FOUND');
     const result = await updatePrivacyPolicy({
       projectRoot: root,
       candidate,
@@ -203,7 +203,7 @@ export async function privacyPolicyCommand(
       basicChecksRemainEnabled: true,
     });
   } catch (error) {
-    const code = v3ErrorCode(error, 'MANCODE_PRIVACY_POLICY_FAILED');
+    const code = v3ErrorCode(error, 'STARCODE_PRIVACY_POLICY_FAILED');
     return printV3Error(options.json, code, code);
   }
 }

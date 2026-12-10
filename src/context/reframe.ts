@@ -144,7 +144,7 @@ export async function reframeV3Workflow(
       'requirements.json',
     );
     if (archivedRequirementsContent === null) {
-      throw new Error('MANCODE_REFRAME_REQUIREMENTS_MISSING');
+      throw new Error('STARCODE_REFRAME_REQUIREMENTS_MISSING');
     }
     const pendingMetadata = markReframeOperationPending(
       context.task.metadata,
@@ -336,7 +336,7 @@ export async function reframeV3Workflow(
     await assertReframeCodeHeadUnchanged(context);
     for (const [index, claim] of releasedClaims.entries()) {
       const previous = activeClaims[index];
-      if (previous === undefined) throw new Error('MANCODE_CLAIM_SET_CHANGED');
+      if (previous === undefined) throw new Error('STARCODE_CLAIM_SET_CHANGED');
       await updateClaim(context.homeStore, claim, previous.revision);
     }
 
@@ -467,7 +467,7 @@ async function openReframeContext(
     const store = new V3ContextStore(input.projectRoot);
     const project = await store.readProjectSnapshot();
     if (project.config.transport.mode !== 'local') {
-      throw new Error('MANCODE_REFRAME_GIT_REF_UNSUPPORTED');
+      throw new Error('STARCODE_REFRAME_GIT_REF_UNSUPPORTED');
     }
     const homeStore = resolveTaskEntityHomeStore(
       runtime.entityHomeStoreContext,
@@ -526,7 +526,7 @@ async function openReframeContext(
     }
     await context.release();
   }
-  throw new Error('MANCODE_REFRAME_COORDINATION_SET_CHANGED');
+  throw new Error('STARCODE_REFRAME_COORDINATION_SET_CHANGED');
 }
 
 function assertReframeEligible(
@@ -537,28 +537,31 @@ function assertReframeEligible(
 ): void {
   const metadata = context.task.metadata;
   if (context.project.config.transport.mode !== 'local') {
-    throw new Error('MANCODE_REFRAME_GIT_REF_UNSUPPORTED');
+    throw new Error('STARCODE_REFRAME_GIT_REF_UNSUPPORTED');
   }
-  if (metadata.workflowMode !== 'man' && metadata.workflowMode !== 'manteam') {
-    throw new Error('MANCODE_REFRAME_WORKFLOW_MODE_INVALID');
+  if (
+    metadata.workflowMode !== 'star' &&
+    metadata.workflowMode !== 'starteam'
+  ) {
+    throw new Error('STARCODE_REFRAME_WORKFLOW_MODE_INVALID');
   }
   if (!['in_progress', 'planned', 'blocked'].includes(metadata.status)) {
-    throw new Error('MANCODE_REFRAME_WORKFLOW_NOT_ACTIVE');
+    throw new Error('STARCODE_REFRAME_WORKFLOW_NOT_ACTIVE');
   }
   if (metadata.ownerActorId !== context.session.actorId) {
-    throw new Error('MANCODE_TASK_OWNER_REQUIRED');
+    throw new Error('STARCODE_TASK_OWNER_REQUIRED');
   }
   if (activeChildren.length > 0) {
-    throw new Error('MANCODE_REFRAME_ACTIVE_CHILD');
+    throw new Error('STARCODE_REFRAME_ACTIVE_CHILD');
   }
   if (openHandoffs.length > 0) {
-    throw new Error('MANCODE_REFRAME_OPEN_HANDOFF');
+    throw new Error('STARCODE_REFRAME_OPEN_HANDOFF');
   }
   if (metadata.soloExecution !== null) {
-    throw new Error('MANCODE_REFRAME_ACTIVE_SOLO');
+    throw new Error('STARCODE_REFRAME_ACTIVE_SOLO');
   }
   if (context.task.requirements.status !== 'confirmed') {
-    throw new Error('MANCODE_REFRAME_REQUIREMENTS_NOT_CONFIRMED');
+    throw new Error('STARCODE_REFRAME_REQUIREMENTS_NOT_CONFIRMED');
   }
 }
 
@@ -569,7 +572,7 @@ function assertReframeClaimsFresh(
   if (claims.length === 0) return;
   const codeHead = context.codeHead;
   if (codeHead === null)
-    throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+    throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
   for (const claim of claims) {
     const validity = deriveClaimValidity(claim, {
       taskRef: context.taskRef,
@@ -582,7 +585,7 @@ function assertReframeClaimsFresh(
       transportFreshness: 'fresh',
     });
     if (validity !== 'fresh') {
-      throw new Error('MANCODE_CLAIM_REVALIDATION_REQUIRED');
+      throw new Error('STARCODE_CLAIM_REVALIDATION_REQUIRED');
     }
   }
 }

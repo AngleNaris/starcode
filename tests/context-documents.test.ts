@@ -20,7 +20,14 @@ const roots: string[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -47,7 +54,7 @@ function metadata(id = 'gateway'): ContextDocumentMetadata {
 }
 
 function document(meta = metadata()): string {
-  return `<!-- mancode:context-document\n${JSON.stringify(meta)}\n-->\n<!-- mancode:section limits -->\n# Conditions\nOnly retry idempotent operations.\nException: never retry authorization failures.\n<!-- mancode:section behavior -->\n# Behavior\nPublish atomically.\n<!-- mancode:section other -->\n# Other\nPreserve ordering.\n`;
+  return `<!-- starcode:context-document\n${JSON.stringify(meta)}\n-->\n<!-- starcode:section limits -->\n# Conditions\nOnly retry idempotent operations.\nException: never retry authorization failures.\n<!-- starcode:section behavior -->\n# Behavior\nPublish atomically.\n<!-- starcode:section other -->\n# Other\nPreserve ordering.\n`;
 }
 
 describe('declared repository context documents', () => {
@@ -160,7 +167,7 @@ describe('declared repository context documents', () => {
     const target = path.join(root, 'docs', 'one.md');
     await writeFile(
       target,
-      document().replace('<!-- mancode:section other -->', ''),
+      document().replace('<!-- starcode:section other -->', ''),
     );
     expect((await loadContextDocuments(root)).gaps).toContain(
       'document_corrupt',
@@ -168,8 +175,8 @@ describe('declared repository context documents', () => {
     await writeFile(
       target,
       document().replace(
-        '\n<!-- mancode:section limits -->',
-        '\nForgotten exception\n<!-- mancode:section limits -->',
+        '\n<!-- starcode:section limits -->',
+        '\nForgotten exception\n<!-- starcode:section limits -->',
       ),
     );
     result = await loadContextDocuments(root);
@@ -194,12 +201,12 @@ describe('declared repository context documents', () => {
     const target = path.join(root, 'docs', 'one.md');
     await writeFile(
       target,
-      `${document()}\n\`\`\`md\n<!-- mancode:section invented -->\n\`\`\`\n`,
+      `${document()}\n\`\`\`md\n<!-- starcode:section invented -->\n\`\`\`\n`,
     );
     const result = await loadContextDocuments(root);
     expect(
       result.records.find((record) => record.ref.endsWith('#other'))?.content,
-    ).toContain('<!-- mancode:section invented -->');
+    ).toContain('<!-- starcode:section invented -->');
     await writeFile(target, `${document()}\n\`\`\`md\nexception`);
     expect((await loadContextDocuments(root)).gaps).toContain(
       'document_corrupt',

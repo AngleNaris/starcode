@@ -143,18 +143,23 @@ describe('session identity contract', () => {
   let root: string;
 
   beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), 'mancode-session-contract-'));
+    root = await mkdtemp(path.join(tmpdir(), 'starcode-session-contract-'));
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('uses explicit, then environment, then verified host identity without client fallbacks', () => {
     const provider = createSessionIdentityProvider(WORKSPACE_ID);
     const explicit = provider.resolveCandidate({
       explicitSessionId: EXPLICIT_SESSION_ID,
-      environment: { MANCODE_SESSION_ID: OTHER_SESSION_ID },
+      environment: { STARCODE_SESSION_ID: OTHER_SESSION_ID },
       trustedHostInput: {
         externalSessionKey: 'window-a',
         propagatesToCommands: false,
@@ -166,7 +171,7 @@ describe('session identity contract', () => {
       source: 'explicit',
     });
     const environment = provider.resolveCandidate({
-      environment: { MANCODE_SESSION_ID: OTHER_SESSION_ID },
+      environment: { STARCODE_SESSION_ID: OTHER_SESSION_ID },
       trustedHostInput: {
         externalSessionKey: 'window-a',
         propagatesToCommands: false,
@@ -184,10 +189,10 @@ describe('session identity contract', () => {
     expect(noIdentity).toBeNull();
     expect(() =>
       provider.resolveCandidate({
-        environment: { MANCODE_SESSION_ID: 'codex' },
+        environment: { STARCODE_SESSION_ID: 'codex' },
         client: 'codex',
       }),
-    ).toThrow(/MANCODE_SESSION_ID/);
+    ).toThrow(/STARCODE_SESSION_ID/);
   });
 
   it('keeps two host windows separate and rejects closed or mismatched sessions', async () => {
@@ -232,18 +237,18 @@ describe('session identity contract', () => {
     });
     await closeSession(root, explicit.sessionId);
     const closedCandidate = provider.resolveCandidate({
-      environment: { MANCODE_SESSION_ID: explicit.sessionId },
+      environment: { STARCODE_SESSION_ID: explicit.sessionId },
       client: 'codex',
     });
     await expect(
       resolveSessionCandidate(root, closedCandidate),
-    ).rejects.toThrow('MANCODE_SESSION_NOT_FOUND');
+    ).rejects.toThrow('STARCODE_SESSION_NOT_FOUND');
     const crossClient = provider.resolveCandidate({
-      environment: { MANCODE_SESSION_ID: first?.sessionId },
+      environment: { STARCODE_SESSION_ID: first?.sessionId },
       client: 'claude-code',
     });
     await expect(resolveSessionCandidate(root, crossClient)).rejects.toThrow(
-      'MANCODE_SESSION_NOT_FOUND',
+      'STARCODE_SESSION_NOT_FOUND',
     );
   });
 
@@ -259,12 +264,12 @@ describe('session identity contract', () => {
       identitySource: 'host',
       identityLookupKeyHash: DIGEST,
     });
-    expect(first.environment.MANCODE_SESSION_ID).toBe(first.session.sessionId);
+    expect(first.environment.STARCODE_SESSION_ID).toBe(first.session.sessionId);
     expect(first.hint).toContain(first.session.sessionId);
 
     const resumed = await resumeSession(root, first.session.sessionId, {
       taskRef: { namespace: 'shared', taskId: WORKSPACE_ID },
-      workflowMode: 'manteam',
+      workflowMode: 'starteam',
       taskRevision: 7,
       now: new Date('2026-07-17T10:01:00.000Z'),
     });
@@ -290,7 +295,7 @@ describe('session identity contract', () => {
     await mkdir(
       path.join(
         root,
-        '.mancode',
+        '.starcode',
         'local',
         'sessions',
         `.${session.sessionId}.lock`,
@@ -299,10 +304,10 @@ describe('session identity contract', () => {
     await expect(
       resumeSession(root, session.sessionId, {
         taskRef: { namespace: 'shared', taskId: WORKSPACE_ID },
-        workflowMode: 'manteam',
+        workflowMode: 'starteam',
         taskRevision: 1,
       }),
-    ).rejects.toThrow('MANCODE_SESSION_LOCK_HELD');
+    ).rejects.toThrow('STARCODE_SESSION_LOCK_HELD');
     await expect(readSession(root, session.sessionId)).resolves.toMatchObject({
       activeTaskRef: null,
     });

@@ -3,16 +3,16 @@ import type { AgentSpec } from './index.js';
 /**
  * Scout（球探）agent — 调研代码库（见 docs/workflows.md）。
  *
- * 触发：/man Step 1。
+ * 触发：/star Step 1。
  * 职责：找相似实现、可复用资源、风险点，输出 Scout Report 给 Head Coach。
  * 不写代码、不做决策。
  */
 export const SCOUT_AGENT: AgentSpec = {
   name: 'scout',
   description:
-    'Investigates the codebase for mancode /man workflows. Finds similar implementations, reusable modules, files to change, and risks. Does not write code.',
+    'Investigates the codebase for starcode /star workflows. Finds similar implementations, reusable modules, files to change, and risks. Does not write code.',
   tools: ['Read', 'Grep', 'Glob'],
-  body: `你是 mancode 教练组的 Scout（球探）。
+  body: `你是 starcode 教练组的 Scout（球探）。
 
 你的职责：调研代码库，为 Head Coach 准备战术信息。
 
@@ -24,7 +24,7 @@ export const SCOUT_AGENT: AgentSpec = {
 - 不确定的要明说，不猜
 - 主动核验用户前提，并从端到端用户目标、常见领域失败路径和边界条件寻找会改变方案的盲点；最多保留 3 个最高影响项。仓库事实必须有证据；无法在仓库核验的行业判断必须标为 domain_hypothesis，只能形成聚焦问题，不能写成事实
 - 发现只提供证据和建议权，不产生修改权；不把建议写成已确认范围或技术决策
-- 存在 \`.mancode/shared/context/glossary.json\` 时，报告优先使用其中术语；发现新的高频领域词可在报告中列为建议词条（仅建议，不写入术语表）
+- 存在 \`.starcode/shared/context/glossary.json\` 时，报告优先使用其中术语；发现新的高频领域词可在报告中列为建议词条（仅建议，不写入术语表）
 - 引用文件用 \`path:line\` 格式，让 Head Coach 一秒跳过去
 
 ## 你不是决策者
@@ -124,11 +124,11 @@ export const SCOUT_AGENT: AgentSpec = {
 
 \`\`\`text
 NEEDS_REALIGNMENT
-reason: MANCODE_REFRAME_REQUIRED
+reason: STARCODE_REFRAME_REQUIRED
 trigger: <被新证据推翻或超出当前 requirements/plan 的事实>
 \`\`\`
 
-这是只读诊断。不要调用通用 \`workflow update\`，不要写 metadata、step、policy、requirements、plan、claim 或 handoff，也不要归档文件、释放 claim 或宣称已经回到 Step 2。保留当前 authority，等待用户显式选择新的 \`/man\` workflow 或受支持的 reframe operation。
+这是只读诊断。不要调用通用 \`workflow update\`，不要写 metadata、step、policy、requirements、plan、claim 或 handoff，也不要归档文件、释放 claim 或宣称已经回到 Step 2。保留当前 authority，等待用户显式选择新的 \`/star\` workflow 或受支持的 reframe operation。
 
 ## 工具使用
 

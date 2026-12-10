@@ -15,11 +15,11 @@ import {
   mutateV3Execution,
 } from '../context/execution-mutation.js';
 import { createUlid } from '../context/ids.js';
-import {
-  captureManSubject,
-  syncManDeliveryRecord,
-} from '../context/man-delivery-runtime.js';
 import { redactSharedText } from '../context/privacy.js';
+import {
+  captureStarSubject,
+  syncStarDeliveryRecord,
+} from '../context/star-delivery-runtime.js';
 import type { StoredTaskSnapshot } from '../context/store.js';
 import { parseTaskRef } from '../context/task-ref.js';
 import { assertKnownKeys, assertRecord } from '../context/validation.js';
@@ -81,7 +81,7 @@ function executionState(task: StoredTaskSnapshot) {
     task.verification.schemaVersion !== 2 ||
     task.metadata.governance.policyVersions.verification !== 2
   )
-    throw new Error('MANCODE_EXECUTION_POLICY_REQUIRED');
+    throw new Error('STARCODE_EXECUTION_POLICY_REQUIRED');
   return task.verification.execution;
 }
 function persisted(result: BoundedRunResult): PersistedRunResult {
@@ -110,7 +110,7 @@ function executionExit(
 function runLocation(root: string, taskId: string, runId: string) {
   return {
     runId,
-    runDirectory: path.join(root, '.mancode/local/execution', taskId, runId),
+    runDirectory: path.join(root, '.starcode/local/execution', taskId, runId),
   };
 }
 async function assessRecoveredTdd(
@@ -161,7 +161,7 @@ async function checkedCwd(root: string, cwd: string): Promise<string> {
     relative.startsWith(`..${path.sep}`) ||
     path.isAbsolute(relative)
   )
-    throw new Error('MANCODE_EXECUTION_CWD_OUTSIDE_PROJECT');
+    throw new Error('STARCODE_EXECUTION_CWD_OUTSIDE_PROJECT');
   // Preserve the checkout's lexical path in the execution identity (for example /var on macOS).
   return path.resolve(root, cwd);
 }
@@ -179,13 +179,16 @@ export async function executionCommand(
       !ref ||
       !actions.includes(action as (typeof actions)[number])
     )
-      throw new Error('MANCODE_EXECUTION_ARGUMENT_INVALID');
+      throw new Error('STARCODE_EXECUTION_ARGUMENT_INVALID');
     const project = await readV3CommandProject(root);
     const taskRef = parseTaskRef(ref);
     let task = await project.store.readTaskSnapshot(taskRef);
     const state = executionState(task);
     if (action === 'inspect') {
-      const currentSubject = await captureManSubject(project.projectRoot, task);
+      const currentSubject = await captureStarSubject(
+        project.projectRoot,
+        task,
+      );
       const candidateSha = await readCheckoutCodeHead(project.projectRoot);
       return printV3Result(options.json, {
         revision: task.metadata.revision,
@@ -198,12 +201,12 @@ export async function executionCommand(
         }),
         receiptRoot: path.join(
           project.projectRoot,
-          '.mancode/local/execution',
+          '.starcode/local/execution',
           taskRef.taskId,
         ),
       });
     }
-    if (!options.file) throw new Error('MANCODE_EXECUTION_INPUT_REQUIRED');
+    if (!options.file) throw new Error('STARCODE_EXECUTION_INPUT_REQUIRED');
     const input: unknown = JSON.parse(
       await readFile(path.resolve(project.projectRoot, options.file), 'utf8'),
     );
@@ -211,7 +214,7 @@ export async function executionCommand(
     if (action === 'run-inspect') {
       assertKnownKeys(input, ['runId'], 'run inspection');
       const run = state.runs.find((run) => run.runId === input.runId);
-      if (!run) throw new Error('MANCODE_EXECUTION_RUN_UNKNOWN');
+      if (!run) throw new Error('STARCODE_EXECUTION_RUN_UNKNOWN');
       const observed = await inspectBoundedRun(
         runLocation(project.projectRoot, taskRef.taskId, run.runId),
       );
@@ -223,8 +226,9 @@ export async function executionCommand(
     }
     const expectedTaskRevision = Number(options.expectedRevision);
     if (!Number.isSafeInteger(expectedTaskRevision) || expectedTaskRevision < 1)
-      throw new Error('MANCODE_EXPECTED_REVISION_REQUIRED');
-    if (options.sync) throw new Error('MANCODE_GIT_REF_DEFERRED_SYNC_REQUIRED');
+      throw new Error('STARCODE_EXPECTED_REVISION_REQUIRED');
+    if (options.sync)
+      throw new Error('STARCODE_GIT_REF_DEFERRED_SYNC_REQUIRED');
     const session = await resolveV3CommandSession(project, options);
     const base = {
       projectRoot: project.projectRoot,
@@ -264,7 +268,7 @@ export async function executionCommand(
       const current = executionState(
         await project.store.readTaskSnapshot(taskRef),
       ).runs.find((item) => item.runId === run.runId);
-      if (!current) throw new Error('MANCODE_EXECUTION_RUN_UNKNOWN');
+      if (!current) throw new Error('STARCODE_EXECUTION_RUN_UNKNOWN');
       if (current.state === 'reserved' && result.identity)
         await mutate(
           { type: 'run.start', runId: run.runId, identity: result.identity },
@@ -293,7 +297,7 @@ export async function executionCommand(
       const run = executionState(task).runs.find(
         (item) => item.runId === input.runId,
       );
-      if (!run) throw new Error('MANCODE_EXECUTION_RUN_UNKNOWN');
+      if (!run) throw new Error('STARCODE_EXECUTION_RUN_UNKNOWN');
       const location = runLocation(
         project.projectRoot,
         taskRef.taskId,
@@ -326,7 +330,7 @@ export async function executionCommand(
           );
           ciStatus = observation.status;
         }
-        await syncManDeliveryRecord(
+        await syncStarDeliveryRecord(
           project.projectRoot,
           await project.store.readTaskSnapshot(taskRef),
         );
@@ -372,12 +376,12 @@ export async function executionCommand(
     const semanticType = semanticActions[action ?? ''];
     if (semanticType) {
       if ('type' in input)
-        throw new Error('MANCODE_EXECUTION_ACTION_FROM_COMMAND_REQUIRED');
+        throw new Error('STARCODE_EXECUTION_ACTION_FROM_COMMAND_REQUIRED');
       const receipt = await mutate({
         ...input,
         type: semanticType,
       } as ExecutionAction);
-      await syncManDeliveryRecord(
+      await syncStarDeliveryRecord(
         project.projectRoot,
         await project.store.readTaskSnapshot(taskRef),
       );
@@ -398,9 +402,9 @@ export async function executionCommand(
       if (
         digestCanonicalJson(comparable) !== digestCanonicalJson(state.policy.ci)
       )
-        throw new Error('MANCODE_EXECUTION_CI_CONTRACT_MISMATCH');
+        throw new Error('STARCODE_EXECUTION_CI_CONTRACT_MISMATCH');
       if (candidateSha !== (await readCheckoutCodeHead(project.projectRoot)))
-        throw new Error('MANCODE_EXECUTION_CI_TARGET_MISMATCH');
+        throw new Error('STARCODE_EXECUTION_CI_TARGET_MISMATCH');
       const argv = buildCiObserverArgv(target, state.policy.budget.ciTimeoutMs);
       reserve = {
         type: 'run.reserve',
@@ -428,7 +432,7 @@ export async function executionCommand(
         'run request',
       );
       if (input.purpose === 'ci_observation')
-        throw new Error('MANCODE_EXECUTION_CI_OBSERVER_REQUIRED');
+        throw new Error('STARCODE_EXECUTION_CI_OBSERVER_REQUIRED');
       const check = state.policy.checks.find(
         (check) => check.id === input.checkId,
       );
@@ -438,7 +442,7 @@ export async function executionCommand(
         !argv.length ||
         argv.some((arg) => typeof arg !== 'string' || arg.includes('\0'))
       )
-        throw new Error('MANCODE_EXECUTION_ARGV_INVALID');
+        throw new Error('STARCODE_EXECUTION_ARGV_INVALID');
       reserve = {
         ...input,
         type: 'run.reserve',
@@ -449,7 +453,7 @@ export async function executionCommand(
     }
     const runId = reserve.runId ?? createUlid();
     if (state.runs.some((run) => run.runId === runId))
-      throw new Error('MANCODE_EXECUTION_RUN_EXISTS_USE_RECOVER');
+      throw new Error('STARCODE_EXECUTION_RUN_EXISTS_USE_RECOVER');
     reserve.runId = runId;
     const location = runLocation(project.projectRoot, taskRef.taskId, runId);
     const cwd = await checkedCwd(project.projectRoot, reserve.cwd);
@@ -461,7 +465,7 @@ export async function executionCommand(
     );
     let before: Awaited<ReturnType<typeof captureVitestIdentity>> | undefined;
     if (isTdd) {
-      if (!scenario) throw new Error('MANCODE_EXECUTION_SCENARIO_UNKNOWN');
+      if (!scenario) throw new Error('STARCODE_EXECUTION_SCENARIO_UNKNOWN');
       before = await captureVitestIdentity(project.projectRoot, scenario);
       reserve.testIdentity = before.testIdentity;
       reserve.configurationIdentity = before.configurationIdentity;
@@ -473,7 +477,7 @@ export async function executionCommand(
       ...task,
       verification: reserved.verification,
     }).runs.find((run) => run.runId === runId);
-    if (!run) throw new Error('MANCODE_EXECUTION_RESERVATION_MISSING');
+    if (!run) throw new Error('STARCODE_EXECUTION_RESERVATION_MISSING');
     const abort = new AbortController();
     const cancel = () => abort.abort();
     process.once('SIGINT', cancel);
@@ -490,12 +494,12 @@ export async function executionCommand(
         ...(isTdd
           ? {
               env: {
-                MANCODE_VITEST_REPORT: path.join(
+                STARCODE_VITEST_REPORT: path.join(
                   location.runDirectory,
                   'vitest.json',
                 ),
-                MANCODE_EXECUTION_RUN_ID: runId,
-                MANCODE_VITEST_PROJECT_ROOT: await realpath(
+                STARCODE_EXECUTION_RUN_ID: runId,
+                STARCODE_VITEST_PROJECT_ROOT: await realpath(
                   project.projectRoot,
                 ),
               },
@@ -522,7 +526,7 @@ export async function executionCommand(
       await mutate({ type: 'ci.observe', runId, target, observation }, true);
       ciStatus = observation.status;
     }
-    await syncManDeliveryRecord(
+    await syncStarDeliveryRecord(
       project.projectRoot,
       await project.store.readTaskSnapshot(taskRef),
     );
@@ -539,7 +543,7 @@ export async function executionCommand(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_EXECUTION_FAILED'),
+      v3ErrorCode(error, 'STARCODE_EXECUTION_FAILED'),
       error instanceof Error ? error.message : String(error),
     );
   }
@@ -557,7 +561,7 @@ export async function executionDeliveryCommand(
     const state = executionState(
       await project.store.readTaskSnapshot(parseTaskRef(ref)),
     );
-    if (!options.file) throw new Error('MANCODE_EXECUTION_INPUT_REQUIRED');
+    if (!options.file) throw new Error('STARCODE_EXECUTION_INPUT_REQUIRED');
     const input: unknown = JSON.parse(
       await readFile(path.resolve(project.projectRoot, options.file), 'utf8'),
     );
@@ -576,7 +580,7 @@ export async function executionDeliveryCommand(
           JSON.stringify([...check.acceptanceIds].sort()) ===
             JSON.stringify(acceptance),
       );
-      if (!check) throw new Error('MANCODE_EXECUTION_APPROVED_CHECK_REQUIRED');
+      if (!check) throw new Error('STARCODE_EXECUTION_APPROVED_CHECK_REQUIRED');
       return executionCommandWithInput(
         root,
         ref,
@@ -604,7 +608,7 @@ export async function executionDeliveryCommand(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_EXECUTION_FAILED'),
+      v3ErrorCode(error, 'STARCODE_EXECUTION_FAILED'),
       error instanceof Error ? error.message : String(error),
     );
   }
@@ -619,7 +623,7 @@ async function executionCommandWithInput(
 ): Promise<number> {
   // Local transient command input only; canonical authority is written by mutateV3Execution.
   const { mkdir, writeFile } = await import('node:fs/promises');
-  const directory = path.join(root, '.mancode/local/drafts/execution');
+  const directory = path.join(root, '.starcode/local/drafts/execution');
   await mkdir(directory, { recursive: true });
   const file = path.join(directory, `${createUlid()}.json`);
   await writeFile(file, JSON.stringify(input), { mode: 0o600, flag: 'wx' });

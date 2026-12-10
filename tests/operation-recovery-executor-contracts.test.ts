@@ -47,7 +47,7 @@ describe('operation recovery executor', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-operation-recovery-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-operation-recovery-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     await initializeV3Project({
@@ -75,7 +75,7 @@ describe('operation recovery executor', () => {
     await createV3Workflow({
       projectRoot: root,
       task: 'Exercise exact operation recovery targets.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId,
@@ -99,7 +99,7 @@ describe('operation recovery executor', () => {
         schemaVersion: 1,
         operationId: id(14),
         type: 'adapter_upgrade',
-        primaryStoreId: 'project-local:.mancode/local',
+        primaryStoreId: 'project-local:.starcode/local',
         actions: [action],
         noOpStepIds: [],
       }).actions,
@@ -107,7 +107,12 @@ describe('operation recovery executor', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('replays only durable targets after a visible write and commits idempotently', async () => {
@@ -124,7 +129,7 @@ describe('operation recovery executor', () => {
         sessionId,
         mode: 'abort',
       }),
-    ).rejects.toThrow('MANCODE_OPERATION_ABORT_UNSAFE');
+    ).rejects.toThrow('STARCODE_OPERATION_ABORT_UNSAFE');
 
     await expect(
       executeOperationRecovery({
@@ -190,7 +195,7 @@ describe('operation recovery executor', () => {
         sessionId,
         replacementCheckpointId: id(13),
       }),
-    ).rejects.toThrow('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
+    ).rejects.toThrow('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_UNSUPPORTED');
   });
 
   it('removes only the abandoned private workflow staging directory before a safe abort', async () => {

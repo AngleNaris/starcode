@@ -9,7 +9,6 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { init } from '../src/commands/init.js';
 import {
   EXIT_INSTALL_FAILED,
   EXIT_NOT_INITIALIZED,
@@ -19,20 +18,26 @@ import {
 } from '../src/commands/install.js';
 import { ACCEPTED_STATE_NARRATIVE_GUIDANCE } from '../src/context/accepted-state-narrative-guidance.js';
 import { DEFAULT_CONFIG } from '../src/templates/defaults.js';
+import { init } from './helpers/legacy-init.js';
 
-describe('mancode install', () => {
+describe('starcode install', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-install-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-install-'));
     await mkdir(path.join(dir, '.git'), { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
-  it('returns EXIT_NOT_INITIALIZED when mancode is not initialized', async () => {
+  it('returns EXIT_NOT_INITIALIZED when starcode is not initialized', async () => {
     const code = await install(dir, 'claude-code');
     expect(code).toBe(EXIT_NOT_INITIALIZED);
   });
@@ -44,9 +49,9 @@ describe('mancode install', () => {
 
     for (const relativePath of [
       ['.claude', 'skills', 'solo', 'SKILL.md'],
-      ['.claude', 'skills', 'man', 'SKILL.md'],
-      ['.claude', 'skills', 'manba', 'SKILL.md'],
-      ['.claude', 'skills', 'manteam', 'SKILL.md'],
+      ['.claude', 'skills', 'star', 'SKILL.md'],
+      ['.claude', 'skills', 'starba', 'SKILL.md'],
+      ['.claude', 'skills', 'starteam', 'SKILL.md'],
       ['.claude', 'agents', 'head-coach.md'],
     ]) {
       const content = await readFile(path.join(dir, ...relativePath), 'utf-8');
@@ -61,7 +66,7 @@ describe('mancode install', () => {
     await silentInit(dir);
 
     // 删掉一个 hook 文件
-    await rm(path.join(dir, '.mancode', 'hooks', 'session-start.mjs'), {
+    await rm(path.join(dir, '.starcode', 'hooks', 'session-start.mjs'), {
       force: true,
     });
 
@@ -69,32 +74,32 @@ describe('mancode install', () => {
     expect(code).toBe(EXIT_OK);
 
     // hook 文件应该恢复
-    const hookPath = path.join(dir, '.mancode', 'hooks', 'session-start.mjs');
+    const hookPath = path.join(dir, '.starcode', 'hooks', 'session-start.mjs');
     const content = await readFile(hookPath, 'utf-8');
-    expect(content).toContain('mancode');
+    expect(content).toContain('starcode');
     await expect(
       readFile(
-        path.join(dir, '.claude', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.claude', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toContain('Managed by mancode:claude-skill');
+    ).resolves.toContain('Managed by starcode:claude-skill');
     await expect(
       readFile(path.join(dir, '.claude', 'agents', 'scout.md'), 'utf-8'),
-    ).resolves.toContain('Managed by mancode:claude-agent');
+    ).resolves.toContain('Managed by starcode:claude-agent');
   });
 
   it('force install refuses to overwrite user-authored same-name Claude files', async () => {
     await silentInit(dir);
-    const skillPath = path.join(dir, '.claude', 'skills', 'manba', 'SKILL.md');
+    const skillPath = path.join(dir, '.claude', 'skills', 'starba', 'SKILL.md');
     const agentPath = path.join(dir, '.claude', 'agents', 'scout.md');
-    await writeFile(skillPath, '# custom manba\n', 'utf-8');
+    await writeFile(skillPath, '# custom starba\n', 'utf-8');
     await writeFile(agentPath, '# custom scout\n', 'utf-8');
 
     const code = await install(dir, 'claude-code', { force: true });
 
     expect(code).toBe(EXIT_INSTALL_FAILED);
     await expect(readFile(skillPath, 'utf-8')).resolves.toBe(
-      '# custom manba\n',
+      '# custom starba\n',
     );
     await expect(readFile(agentPath, 'utf-8')).resolves.toBe(
       '# custom scout\n',
@@ -104,20 +109,20 @@ describe('mancode install', () => {
   it('keeps working legacy hooks when a forced migration fails', async () => {
     await silentInit(dir);
     const settingsPath = path.join(dir, '.claude', 'settings.json');
-    const legacyHook = path.join(dir, '.mancode', 'hooks', 'session-start.sh');
+    const legacyHook = path.join(dir, '.starcode', 'hooks', 'session-start.sh');
     await writeFile(legacyHook, 'legacy session hook\n', 'utf-8');
     await writeFile(
       settingsPath,
       `${JSON.stringify({
         hooks: {
-          SessionStart: [{ command: 'bash .mancode/hooks/session-start.sh' }],
+          SessionStart: [{ command: 'bash .starcode/hooks/session-start.sh' }],
         },
       })}\n`,
       'utf-8',
     );
     await writeFile(
-      path.join(dir, '.claude', 'skills', 'manba', 'SKILL.md'),
-      '# custom manba\n',
+      path.join(dir, '.claude', 'skills', 'starba', 'SKILL.md'),
+      '# custom starba\n',
       'utf-8',
     );
 
@@ -128,7 +133,7 @@ describe('mancode install', () => {
       'legacy session hook\n',
     );
     await expect(readFile(settingsPath, 'utf-8')).resolves.toContain(
-      'bash .mancode/hooks/session-start.sh',
+      'bash .starcode/hooks/session-start.sh',
     );
   });
 
@@ -139,7 +144,7 @@ describe('mancode install', () => {
     const legacyPath = path.join(legacyDir, 'SKILL.md');
     await writeFile(
       legacyPath,
-      '---\nname: man8\n---\n\n# mancode custom workflow\n',
+      '---\nname: man8\n---\n\n# starcode custom workflow\n',
       'utf-8',
     );
 
@@ -147,18 +152,18 @@ describe('mancode install', () => {
 
     expect(code).toBe(EXIT_OK);
     await expect(readFile(legacyPath, 'utf-8')).resolves.toContain(
-      '# mancode custom workflow',
+      '# starcode custom workflow',
     );
   });
 
-  it('replaces a managed legacy Claude mamba skill with manba during upgrade', async () => {
+  it('replaces a managed legacy Claude mamba skill with starba during upgrade', async () => {
     await silentInit(dir);
     const legacyDir = path.join(dir, '.claude', 'skills', 'mamba');
     const legacyPath = path.join(legacyDir, 'SKILL.md');
     await mkdir(legacyDir, { recursive: true });
     await writeFile(
       legacyPath,
-      '<!-- Managed by mancode:claude-skill. Do not edit this marker. -->\n---\nname: mamba\n---\n',
+      '<!-- Managed by starcode:claude-skill. Do not edit this marker. -->\n---\nname: mamba\n---\n',
       'utf-8',
     );
 
@@ -168,10 +173,10 @@ describe('mancode install', () => {
     await expect(readFile(legacyPath, 'utf-8')).rejects.toThrow();
     await expect(
       readFile(
-        path.join(dir, '.claude', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.claude', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toContain('name: manba');
+    ).resolves.toContain('name: starba');
   });
 
   it('keeps the managed legacy mamba skill when a forced upgrade conflicts', async () => {
@@ -179,16 +184,21 @@ describe('mancode install', () => {
     const skillsDir = path.join(dir, '.claude', 'skills');
     const legacyDir = path.join(skillsDir, 'mamba');
     const legacyPath = path.join(legacyDir, 'SKILL.md');
-    await rm(path.join(skillsDir, 'manba'), { recursive: true, force: true });
+    await rm(path.join(skillsDir, 'starba'), {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
     await mkdir(legacyDir, { recursive: true });
     await writeFile(
       legacyPath,
-      '<!-- Managed by mancode:claude-skill. Do not edit this marker. -->\n---\nname: mamba\n---\n',
+      '<!-- Managed by starcode:claude-skill. Do not edit this marker. -->\n---\nname: mamba\n---\n',
       'utf-8',
     );
     await writeFile(
-      path.join(skillsDir, 'man', 'SKILL.md'),
-      '# user-authored man skill\n',
+      path.join(skillsDir, 'star', 'SKILL.md'),
+      '# user-authored star skill\n',
       'utf-8',
     );
 
@@ -199,7 +209,7 @@ describe('mancode install', () => {
       'name: mamba',
     );
     await expect(
-      readFile(path.join(skillsDir, 'manba', 'SKILL.md'), 'utf-8'),
+      readFile(path.join(skillsDir, 'starba', 'SKILL.md'), 'utf-8'),
     ).rejects.toThrow();
   });
 
@@ -208,11 +218,16 @@ describe('mancode install', () => {
     const skillsDir = path.join(dir, '.claude', 'skills');
     const legacyDir = path.join(skillsDir, 'mamba');
     const legacyPath = path.join(legacyDir, 'SKILL.md');
-    await rm(path.join(skillsDir, 'manba'), { recursive: true, force: true });
+    await rm(path.join(skillsDir, 'starba'), {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
     await mkdir(legacyDir, { recursive: true });
     await writeFile(
       legacyPath,
-      '<!-- Managed by mancode:claude-skill. Do not edit this marker. -->\n---\nname: mamba\n---\n',
+      '<!-- Managed by starcode:claude-skill. Do not edit this marker. -->\n---\nname: mamba\n---\n',
       'utf-8',
     );
     await writeFile(
@@ -228,7 +243,7 @@ describe('mancode install', () => {
       'name: mamba',
     );
     await expect(
-      readFile(path.join(skillsDir, 'manba', 'SKILL.md'), 'utf-8'),
+      readFile(path.join(skillsDir, 'starba', 'SKILL.md'), 'utf-8'),
     ).rejects.toThrow();
   });
 
@@ -237,14 +252,19 @@ describe('mancode install', () => {
     const skillsDir = path.join(dir, '.claude', 'skills');
     const legacyDir = path.join(skillsDir, 'mamba');
     const legacyPath = path.join(legacyDir, 'SKILL.md');
-    await rm(path.join(skillsDir, 'manba'), { recursive: true, force: true });
+    await rm(path.join(skillsDir, 'starba'), {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
     await mkdir(legacyDir, { recursive: true });
     await writeFile(
       legacyPath,
-      '<!-- Managed by mancode:claude-skill. Do not edit this marker. -->\n---\nname: mamba\n---\n',
+      '<!-- Managed by starcode:claude-skill. Do not edit this marker. -->\n---\nname: mamba\n---\n',
       'utf-8',
     );
-    const invalidTarget = path.join(skillsDir, 'man', 'SKILL.md');
+    const invalidTarget = path.join(skillsDir, 'star', 'SKILL.md');
     await rm(invalidTarget, { force: true });
     await mkdir(invalidTarget);
 
@@ -271,14 +291,14 @@ describe('mancode install', () => {
     );
   });
 
-  it('install --minimal --force keeps only solo skill and removes only mancode agents', async () => {
+  it('install --minimal --force keeps only solo skill and removes only starcode agents', async () => {
     await silentInit(dir);
     const customAgentPath = path.join(dir, '.claude', 'agents', 'custom.md');
     await writeFile(customAgentPath, '# custom agent\n', 'utf-8');
 
     expect(
       await pathExists(
-        path.join(dir, '.claude', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.claude', 'skills', 'starba', 'SKILL.md'),
       ),
     ).toBe(true);
     expect(
@@ -300,11 +320,11 @@ describe('mancode install', () => {
     );
     expect(solo).toContain(ACCEPTED_STATE_NARRATIVE_GUIDANCE);
     expect(countOccurrences(solo, ACCEPTED_STATE_NARRATIVE_GUIDANCE)).toBe(1);
-    expect(await pathExists(path.join(dir, '.claude', 'skills', 'manba'))).toBe(
-      false,
-    );
     expect(
-      await pathExists(path.join(dir, '.claude', 'skills', 'manteam')),
+      await pathExists(path.join(dir, '.claude', 'skills', 'starba')),
+    ).toBe(false);
+    expect(
+      await pathExists(path.join(dir, '.claude', 'skills', 'starteam')),
     ).toBe(false);
     expect(
       await pathExists(path.join(dir, '.claude', 'agents', 'scout.md')),
@@ -321,9 +341,9 @@ describe('mancode install', () => {
     expect(
       await pathExists(path.join(dir, '.claude', 'skills', 'solo', 'SKILL.md')),
     ).toBe(true);
-    expect(await pathExists(path.join(dir, '.claude', 'skills', 'manba'))).toBe(
-      false,
-    );
+    expect(
+      await pathExists(path.join(dir, '.claude', 'skills', 'starba')),
+    ).toBe(false);
     expect(
       await pathExists(path.join(dir, '.claude', 'agents', 'scout.md')),
     ).toBe(false);
@@ -331,16 +351,16 @@ describe('mancode install', () => {
 
   it('minimal install preserves user-authored same-name Claude files', async () => {
     await silentInit(dir);
-    const skillPath = path.join(dir, '.claude', 'skills', 'manba', 'SKILL.md');
+    const skillPath = path.join(dir, '.claude', 'skills', 'starba', 'SKILL.md');
     const agentPath = path.join(dir, '.claude', 'agents', 'scout.md');
-    await writeFile(skillPath, '# custom manba\n', 'utf-8');
+    await writeFile(skillPath, '# custom starba\n', 'utf-8');
     await writeFile(agentPath, '# custom scout\n', 'utf-8');
 
     const code = await install(dir, 'claude-code', { minimal: true });
 
     expect(code).toBe(EXIT_OK);
     await expect(readFile(skillPath, 'utf-8')).resolves.toBe(
-      '# custom manba\n',
+      '# custom starba\n',
     );
     await expect(readFile(agentPath, 'utf-8')).resolves.toBe(
       '# custom scout\n',
@@ -360,9 +380,9 @@ describe('mancode install', () => {
                 type: 'command',
                 command: 'echo user legacy hook',
               },
-              oldMancodeHook: {
+              oldStarcodeHook: {
                 type: 'command',
-                command: 'bash .mancode/hooks/session-start.sh',
+                command: 'bash .starcode/hooks/session-start.sh',
               },
             },
           },
@@ -385,10 +405,10 @@ describe('mancode install', () => {
     expect(
       commands.filter(
         (command: string) =>
-          command === 'node ".mancode/hooks/session-start.mjs"',
+          command === 'node ".starcode/hooks/session-start.mjs"',
       ),
     ).toHaveLength(1);
-    expect(commands).not.toContain('bash .mancode/hooks/session-start.sh');
+    expect(commands).not.toContain('bash .starcode/hooks/session-start.sh');
   });
 
   it('preserves raw user hook arrays from legacy object-mapped settings', async () => {
@@ -407,7 +427,7 @@ describe('mancode install', () => {
                 },
                 {
                   type: 'command',
-                  command: 'bash .mancode/hooks/session-start.sh',
+                  command: 'bash .starcode/hooks/session-start.sh',
                 },
               ],
             },
@@ -431,13 +451,13 @@ describe('mancode install', () => {
     expect(
       commands.filter(
         (command: string) =>
-          command === 'node ".mancode/hooks/session-start.mjs"',
+          command === 'node ".starcode/hooks/session-start.mjs"',
       ),
     ).toHaveLength(1);
-    expect(commands).not.toContain('bash .mancode/hooks/session-start.sh');
+    expect(commands).not.toContain('bash .starcode/hooks/session-start.sh');
   });
 
-  it('removes only exact legacy mancode skill mappings from Claude settings', async () => {
+  it('removes only exact legacy starcode skill mappings from Claude settings', async () => {
     await silentInit(dir);
     const settingsPath = path.join(dir, '.claude', 'settings.json');
     await writeFile(
@@ -447,7 +467,7 @@ describe('mancode install', () => {
           hooks: {},
           skills: {
             solo: '.claude/skills/custom-solo.md',
-            man: '.claude/skills/mancode-man.md',
+            star: '.claude/skills/starcode-star.md',
             custom: '.claude/skills/custom.md',
           },
         },
@@ -471,9 +491,16 @@ describe('mancode install', () => {
     await silentInit(dir);
 
     // User customizes a skill
-    const manbaPath = path.join(dir, '.claude', 'skills', 'manba', 'SKILL.md');
-    const customContent = '# Custom manba skill\n\nUser customizations here.\n';
-    await writeFile(manbaPath, customContent, 'utf-8');
+    const starbaPath = path.join(
+      dir,
+      '.claude',
+      'skills',
+      'starba',
+      'SKILL.md',
+    );
+    const customContent =
+      '# Custom starba skill\n\nUser customizations here.\n';
+    await writeFile(starbaPath, customContent, 'utf-8');
 
     // Break readiness by deleting settings.json
     await rm(path.join(dir, '.claude', 'settings.json'), { force: true });
@@ -489,8 +516,8 @@ describe('mancode install', () => {
     expect(settings.hooks.SessionStart).toBeDefined();
 
     // User-customized skill should be preserved (not overwritten)
-    const manbaContent = await readFile(manbaPath, 'utf-8');
-    expect(manbaContent).toBe(customContent);
+    const starbaContent = await readFile(starbaPath, 'utf-8');
+    expect(starbaContent).toBe(customContent);
   });
 
   it('returns EXIT_OK when already installed (idempotent, no --force)', async () => {
@@ -510,7 +537,7 @@ describe('mancode install', () => {
 
     // 清空 config.json 的 platforms
     await writeFile(
-      path.join(dir, '.mancode', 'config.json'),
+      path.join(dir, '.starcode', 'config.json'),
       JSON.stringify({ ...DEFAULT_CONFIG, platforms: [] }, null, 2),
       'utf-8',
     );
@@ -518,7 +545,7 @@ describe('mancode install', () => {
     await install(dir, 'claude-code');
 
     const configRaw = await readFile(
-      path.join(dir, '.mancode', 'config.json'),
+      path.join(dir, '.starcode', 'config.json'),
       'utf-8',
     );
     const config = JSON.parse(configRaw);
@@ -532,7 +559,7 @@ describe('mancode install', () => {
     await install(dir, 'claude-code', { force: true });
 
     const configRaw = await readFile(
-      path.join(dir, '.mancode', 'config.json'),
+      path.join(dir, '.starcode', 'config.json'),
       'utf-8',
     );
     const config = JSON.parse(configRaw);
@@ -550,7 +577,7 @@ describe('mancode install', () => {
     expect(code).toBe(EXIT_OK);
 
     const configRaw = await readFile(
-      path.join(dir, '.mancode', 'config.json'),
+      path.join(dir, '.starcode', 'config.json'),
       'utf-8',
     );
     const config = JSON.parse(configRaw);
@@ -561,14 +588,14 @@ describe('mancode install', () => {
     await silentInit(dir);
 
     // 删除 config.json
-    await rm(path.join(dir, '.mancode', 'config.json'), { force: true });
+    await rm(path.join(dir, '.starcode', 'config.json'), { force: true });
 
     const code = await install(dir, 'claude-code');
     expect(code).toBe(EXIT_OK);
 
     // config.json 应该被重建
     const configRaw = await readFile(
-      path.join(dir, '.mancode', 'config.json'),
+      path.join(dir, '.starcode', 'config.json'),
       'utf-8',
     );
     const config = JSON.parse(configRaw);
@@ -582,20 +609,20 @@ describe('mancode install', () => {
   it('rebuilds missing config.json from the initialized platform', async () => {
     await silentInit(dir, { platform: 'codex' });
 
-    await rm(path.join(dir, '.mancode', 'config.json'), { force: true });
+    await rm(path.join(dir, '.starcode', 'config.json'), { force: true });
 
     const code = await install(dir, 'cursor');
     expect(code).toBe(EXIT_OK);
 
     const config = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     );
     expect(config.platforms).toEqual(['codex', 'cursor']);
   });
 
   it('does not overwrite corrupt config.json', async () => {
     await silentInit(dir, { platform: 'codex' });
-    const configPath = path.join(dir, '.mancode', 'config.json');
+    const configPath = path.join(dir, '.starcode', 'config.json');
     const corruptConfig = '{ invalid config';
     await writeFile(configPath, corruptConfig, 'utf-8');
 
@@ -626,16 +653,16 @@ describe('mancode install', () => {
     const code = await install(dir, 'codex');
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
     const config = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     );
 
     expect(code).toBe(EXIT_OK);
-    expect(agents).toContain('mancode Practice Rules');
-    expect(agents).not.toContain('mancode Modes');
+    expect(agents).toContain('starcode Practice Rules');
+    expect(agents).not.toContain('starcode Modes');
     expect(config.platformOptions.codex.minimal).toBe(true);
     expect(
       await pathExists(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
       ),
     ).toBe(false);
   });
@@ -663,7 +690,7 @@ describe('mancode install', () => {
 
     expect(code).toBe(EXIT_OK);
     const configRaw = await readFile(
-      path.join(dir, '.mancode', 'config.json'),
+      path.join(dir, '.starcode', 'config.json'),
       'utf-8',
     );
     const config = JSON.parse(configRaw);
@@ -705,7 +732,7 @@ describe('mancode install', () => {
     // 确认 style-tokens.json 有扫描结果
     const tokensBefore = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'aesthetics', 'style-tokens.json'),
+        path.join(dir, '.starcode', 'aesthetics', 'style-tokens.json'),
         'utf-8',
       ),
     );
@@ -717,7 +744,7 @@ describe('mancode install', () => {
 
     const tokensAfter = JSON.parse(
       await readFile(
-        path.join(dir, '.mancode', 'aesthetics', 'style-tokens.json'),
+        path.join(dir, '.starcode', 'aesthetics', 'style-tokens.json'),
         'utf-8',
       ),
     );
@@ -728,10 +755,10 @@ describe('mancode install', () => {
   it('fails without rewriting invalid .claude/settings.json', async () => {
     await silentInit(dir);
     const settingsPath = path.join(dir, '.claude', 'settings.json');
-    const configPath = path.join(dir, '.mancode', 'config.json');
-    const logPath = path.join(dir, '.mancode', 'logs', 'hooks.log');
-    const hookPath = path.join(dir, '.mancode', 'hooks', 'session-start.mjs');
-    const skillPath = path.join(dir, '.claude', 'skills', 'manba', 'SKILL.md');
+    const configPath = path.join(dir, '.starcode', 'config.json');
+    const logPath = path.join(dir, '.starcode', 'logs', 'hooks.log');
+    const hookPath = path.join(dir, '.starcode', 'hooks', 'session-start.mjs');
+    const skillPath = path.join(dir, '.claude', 'skills', 'starba', 'SKILL.md');
     const agentPath = path.join(dir, '.claude', 'agents', 'scout.md');
     const invalidSettings = '{ invalid json';
     const existingConfig = {

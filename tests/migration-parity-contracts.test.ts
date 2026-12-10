@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { MancodeState } from '../src/commands/init.js';
 import {
   type LegacyTaskMigrationInput,
   assertMigrationParity,
@@ -11,6 +10,7 @@ import {
   type WorkflowMetadataV3,
   assertParentWorkflowRelation,
 } from '../src/context/workflow-metadata.js';
+import type { StarcodeState } from './helpers/legacy-init.js';
 
 const TASK_ID = '20260717-120000-login-rate-limit';
 const PARENT_TASK_ID = '20260717-120001-team-rate-limit';
@@ -33,7 +33,7 @@ describe('legacy to V3 migration parity contract', () => {
     const candidate = migrateLegacyTaskToV3(input);
     const report = createMigrationParityReport(input, candidate, input.aliases);
 
-    expect(candidate.metadata.workflowMode).toBe('man');
+    expect(candidate.metadata.workflowMode).toBe('star');
     expect(candidate.verification.checks[0]?.manual?.confirmationSource).toBe(
       'legacy_migration',
     );
@@ -70,7 +70,7 @@ describe('legacy to V3 migration parity contract', () => {
     expect(report.activationBlockers).toContain('completionGate');
     expect(report.activationBlockers).toContain('contextPackShadow:plan');
     expect(() => assertMigrationParity(report)).toThrow(
-      /MANCODE_MIGRATION_PARITY_FAILED/,
+      /STARCODE_MIGRATION_PARITY_FAILED/,
     );
   });
 
@@ -79,11 +79,11 @@ describe('legacy to V3 migration parity contract', () => {
     input.review.reports.quality = '/Users/alice/private-review.md';
 
     expect(() => migrateLegacyTaskToV3(input)).toThrow(
-      /MANCODE_MIGRATION_ARTIFACT_PATH_UNSAFE/,
+      /STARCODE_MIGRATION_ARTIFACT_PATH_UNSAFE/,
     );
   });
 
-  it('stages a shared manteam parent and manba child with all three governed ledgers', () => {
+  it('stages a shared starteam parent and starba child with all three governed ledgers', () => {
     const allocator = createDeterministicMigrationIdAllocator(
       'parent-child-migration-fixture',
     );
@@ -96,7 +96,7 @@ describe('legacy to V3 migration parity contract', () => {
       ...parentInput.workflow,
       taskId: PARENT_TASK_ID,
       task: 'Coordinate shared rate-limit implementation.',
-      mode: 'manteam',
+      mode: 'starteam',
     };
     parentInput.aliases = aliases;
     parentInput.idAllocator = allocator;
@@ -142,7 +142,7 @@ function migrationInput(): LegacyTaskMigrationInput {
     workflow: {
       taskId: TASK_ID,
       task: 'Add login rate limits.',
-      mode: 'man',
+      mode: 'star',
       currentStep: 9,
       skippedSteps: [],
       startedAt: '2026-07-17T10:00:00.000Z',
@@ -235,17 +235,17 @@ function migrationInput(): LegacyTaskMigrationInput {
   };
 }
 
-function legacyState(): Partial<MancodeState> {
+function legacyState(): Partial<StarcodeState> {
   return {
     version: '0.3.9',
-    currentMode: 'man',
+    currentMode: 'star',
     lastMode: 'solo',
     platform: 'claude-code',
     initializedAt: '2026-07-17T09:00:00.000Z',
     techStack: 'TypeScript',
     uiLibrary: 'none',
     currentTask: TASK_ID,
-    currentWorkflowMode: 'man',
+    currentWorkflowMode: 'star',
     skippedSteps: [],
     activeSoloPlan: null,
     teamModeAutoDetected: false,

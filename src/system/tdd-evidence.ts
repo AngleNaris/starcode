@@ -26,7 +26,14 @@ export function packagedVitestReporterPath(): string {
 }
 
 export function buildVitestArgv(argv: string[]): string[] {
-  return [...argv, '--reporter', packagedVitestReporterPath()];
+  return [argv[0] as string, packagedVitestLauncherPath(), ...argv.slice(1)];
+}
+
+export function packagedVitestLauncherPath(): string {
+  return path.join(
+    path.dirname(packagedVitestReporterPath()),
+    'vitest-launcher.js',
+  );
 }
 
 export async function readProjectVitestVersion(
@@ -39,7 +46,7 @@ export async function readProjectVitestVersion(
     await readFile(require.resolve('vitest/package.json'), 'utf8'),
   );
   if (typeof metadata.version !== 'string')
-    throw new Error('MANCODE_VITEST_VERSION_UNAVAILABLE');
+    throw new Error('STARCODE_VITEST_VERSION_UNAVAILABLE');
   return metadata.version;
 }
 
@@ -57,15 +64,15 @@ export async function captureVitestIdentity(
       (target) => !target.name || !scenario.testInputs.includes(target.file),
     )
   )
-    throw new Error('MANCODE_TDD_INPUT_INVALID');
+    throw new Error('STARCODE_TDD_INPUT_INVALID');
   const root = await realpath(projectRoot);
   const digest = async (files: string[], extra: unknown) => {
     if (new Set(files).size !== files.length)
-      throw new Error('MANCODE_TDD_DUPLICATE_INPUT');
+      throw new Error('STARCODE_TDD_DUPLICATE_INPUT');
     const hash = createHash('sha256').update(JSON.stringify(extra));
     for (const file of [...files].sort()) {
       if (!file || path.isAbsolute(file) || file.split(/[\\/]/).includes('..'))
-        throw new Error('MANCODE_TDD_PATH_INVALID');
+        throw new Error('STARCODE_TDD_PATH_INVALID');
       const target = path.resolve(root, file);
       const resolved = await realpath(target);
       if (
@@ -73,7 +80,7 @@ export async function captureVitestIdentity(
         !resolved.startsWith(`${root}${path.sep}`) ||
         !(await lstat(target)).isFile()
       )
-        throw new Error('MANCODE_TDD_PATH_INVALID');
+        throw new Error('STARCODE_TDD_PATH_INVALID');
       const bytes = await readFile(target);
       hash.update(JSON.stringify([file, bytes.length])).update(bytes);
     }
@@ -190,6 +197,12 @@ export async function readVitestAssessment(input: {
         test.status === 'pending'
       )
         throw new Error('TARGET_SKIPPED_RETRIED_OR_INVERTED');
+      if (
+        test.status === 'passed' &&
+        (!Number.isSafeInteger(test.assertionCount) ||
+          (test.assertionCount ?? 0) < 1)
+      )
+        throw new Error('TARGET_HAS_NO_ASSERTIONS');
     }
     if (
       report.tests.some(

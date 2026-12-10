@@ -26,7 +26,7 @@ export function localTransportAuthorityStatePath(
   store: EntityHomeStore,
 ): string {
   if (store.kind === 'checkout_local') {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_OPERATION_STORE_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_OPERATION_STORE_INVALID');
   }
   return path.join(store.root, 'transport-authority', 'state.json');
 }
@@ -39,7 +39,7 @@ export async function readLocalTransportAuthorityState(
     await assertSafeStateDirectory(path.dirname(target));
     const before = await lstat(target);
     if (!before.isFile() || before.isSymbolicLink()) {
-      throw new Error('MANCODE_TRANSPORT_AUTHORITY_STATE_UNSAFE');
+      throw new Error('STARCODE_TRANSPORT_AUTHORITY_STATE_UNSAFE');
     }
     const state = parseLocalTransportAuthorityState(
       JSON.parse(await readFile(target, 'utf8')),
@@ -51,13 +51,13 @@ export async function readLocalTransportAuthorityState(
       before.dev !== after.dev ||
       before.ino !== after.ino
     ) {
-      throw new Error('MANCODE_TRANSPORT_AUTHORITY_STATE_UNSAFE');
+      throw new Error('STARCODE_TRANSPORT_AUTHORITY_STATE_UNSAFE');
     }
     return state;
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_TRANSPORT_AUTHORITY_STATE_CORRUPT');
+      throw new Error('STARCODE_TRANSPORT_AUTHORITY_STATE_CORRUPT');
     }
     throw error;
   }
@@ -72,19 +72,19 @@ export async function assertLocalCoordinationWriteAllowed(
     !Number.isSafeInteger(expectedTransportEpoch) ||
     expectedTransportEpoch < 1
   ) {
-    throw new Error('MANCODE_TRANSPORT_EPOCH_CONFLICT');
+    throw new Error('STARCODE_TRANSPORT_EPOCH_CONFLICT');
   }
   const state = await readLocalTransportAuthorityState(store);
   // Marker-less authorities remain valid for projects that never migrated.
   if (state === null) return;
   if (state.transportEpoch !== expectedTransportEpoch) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_SPLIT_BRAIN');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_SPLIT_BRAIN');
   }
   if (state.state === 'frozen') {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_FROZEN');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_FROZEN');
   }
   if (state.state === 'tombstoned') {
-    throw new Error('MANCODE_TRANSPORT_AUTHORITY_TOMBSTONED');
+    throw new Error('STARCODE_TRANSPORT_AUTHORITY_TOMBSTONED');
   }
 }
 
@@ -97,7 +97,7 @@ export async function assertTransportCoordinationWriteAllowed(
     (journal) => journal.type === 'transport_migrate',
   );
   if (migrations.length > 0) {
-    throw new Error('MANCODE_TRANSPORT_MIGRATION_FROZEN');
+    throw new Error('STARCODE_TRANSPORT_MIGRATION_FROZEN');
   }
   if (config.transport.mode === 'local') {
     await assertLocalCoordinationWriteAllowed(store, config.transport.epoch);
@@ -325,7 +325,7 @@ async function unlinkIfExists(target: string): Promise<void> {
 async function assertSafeStateDirectory(target: string): Promise<void> {
   const stat = await lstat(target);
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
-    throw new Error('MANCODE_TRANSPORT_AUTHORITY_STATE_UNSAFE');
+    throw new Error('STARCODE_TRANSPORT_AUTHORITY_STATE_UNSAFE');
   }
 }
 

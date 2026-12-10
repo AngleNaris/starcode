@@ -13,7 +13,7 @@ V1 executors are self-contained **Node entry packages**, not arbitrary shell com
 In an independent local terminal, from an initialized project:
 
 ```sh
-mancode secret set contact-email
+starcode secret set contact-email
 ```
 
 Choose a type and neutral purpose. Enter the protected value without echo; Ctrl+D finishes, including multiline input, and Ctrl+C cancels. There is no `--value`, stdin import, plaintext get/reveal/decrypt/export or environment-key fallback. TTY is an interaction convention, not proof of a trusted human. Updates create a new revision and invalidate old approvals.
@@ -46,7 +46,7 @@ Create a candidate action JSON using only references and non-sensitive configura
 All declared input fields are required; extra fields are rejected. Flat fields support string/maxBytes, integer, boolean and an exact secret binding. Nested business schemas and optional fields are not supported in V1. Fixed configuration and credential slots cannot be overridden through input. Review the program and its full dependency/configuration chain, destination, redirects, proxy behavior, log and file outputs. A target label is not a firewall.
 
 ```sh
-mancode secret action approve --file send-notice.action.json
+starcode secret action approve --file send-notice.action.json
 ```
 
 The command displays the captured executable, selected entry, package file identities, non-system runtime library identities, project, secret revisions, credential-slot mappings, input requirements, fixed configuration, destination, side effects and budgets. Type `approve` to confirm that snapshot. Candidate scripts do not gain access automatically. Timeout must be explicit, at most 300 seconds; 60 seconds is recommended. Output budget is at most 256 KiB.
@@ -54,9 +54,9 @@ The command displays the captured executable, selected entry, package file ident
 ## Agent usage
 
 ```sh
-mancode secret list --json
-mancode secret action list --json
-mancode secret run send-notice --input request.json --json
+starcode secret list --json
+starcode secret action list --json
+starcode secret run send-notice --input request.json --json
 ```
 
 Example request:
@@ -80,8 +80,8 @@ Writes use the existing exclusive owner lock and atomic ciphertext replacement. 
 Calls currently serialize per workspace vault. Pause related calls before rotation. A running action keeps its approved snapshot; removal/updates block calls whose authorization checks happen after the commit. Already disclosed data and external actions cannot be recalled.
 
 ```sh
-mancode secret remove contact-email
-mancode secret action remove send-notice
+starcode secret remove contact-email
+starcode secret action remove send-notice
 ```
 
 Both require explicit local confirmation. Removal does not revoke remote API keys or erase backups. Old executor snapshots may remain on disk without active approval; they contain code, not secret values. V1 has no plaintext backup or cross-device export. Losing the Keychain key can make ciphertext unrecoverable; re-enter data instead of expecting a plaintext fallback.

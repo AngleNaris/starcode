@@ -9,6 +9,7 @@ import {
   type PlatformName,
   getPlatformInstaller,
 } from '../installers/registry.js';
+import { inspectSkillExposure } from '../installers/skill-exposure.js';
 import {
   V3_ADAPTER_PLATFORMS,
   inspectV3Adapter,
@@ -25,6 +26,8 @@ import {
 export interface AdapterStatusOptions {
   platform?: string;
   json?: boolean;
+  homeDir?: string;
+  env?: NodeJS.ProcessEnv;
 }
 
 export interface AdapterUpgradeOptions extends AdapterStatusOptions {
@@ -70,19 +73,25 @@ export async function adapterStatus(
       ([platform, status]) =>
         actualAdapterVersions[platform] === undefined || status.ready,
     );
+    const skillExposure = await inspectSkillExposure(rootDir, {
+      platforms: options.platform === undefined ? undefined : platforms,
+      homeDir: options.homeDir,
+      env: options.env,
+    });
     return printV3Result(options.json, {
       schemaVersion: 1,
-      renderer: 'mancode-adapter-digest-v1',
+      renderer: 'starcode-adapter-digest-v1',
       ready:
         actualAdaptersReady &&
         managedAdapterInventoriesMatch(manifestAdapters, actualAdapterVersions),
       manifestAdapters,
       adapters,
+      skillExposure,
     });
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_ADAPTER_STATUS_FAILED'),
+      v3ErrorCode(error, 'STARCODE_ADAPTER_STATUS_FAILED'),
       error instanceof Error ? error.message : 'Unable to inspect adapters.',
     );
   }
@@ -121,7 +130,7 @@ export async function adapterUpgrade(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_ADAPTER_UPGRADE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_ADAPTER_UPGRADE_FAILED'),
       error instanceof Error ? error.message : 'Unable to upgrade adapters.',
     );
   }
@@ -131,7 +140,7 @@ function selectStatusPlatforms(platform: string | undefined): PlatformName[] {
   if (platform === undefined) return [...V3_ADAPTER_PLATFORMS];
   const installer = getPlatformInstaller(platform);
   if (installer === null) {
-    throw new Error('MANCODE_ADAPTER_UPGRADE_PLATFORM_INVALID');
+    throw new Error('STARCODE_ADAPTER_UPGRADE_PLATFORM_INVALID');
   }
   return [installer.name];
 }
@@ -141,7 +150,7 @@ function selectUpgradePlatforms(
 ): PlatformName[] {
   if ((options.all === true) === (options.platform !== undefined)) {
     throw new Error(
-      'MANCODE_ADAPTER_UPGRADE_SELECTION_REQUIRED: choose exactly one of --all or --platform.',
+      'STARCODE_ADAPTER_UPGRADE_SELECTION_REQUIRED: choose exactly one of --all or --platform.',
     );
   }
   return options.all === true

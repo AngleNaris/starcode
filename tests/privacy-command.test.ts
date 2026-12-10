@@ -16,7 +16,7 @@ let root: string;
 let output: string[];
 const input = (value: string | Buffer) => Readable.from([value]);
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), 'mancode-privacy-'));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), 'starcode-privacy-'));
   output = [];
   vi.spyOn(console, 'log').mockImplementation((value) =>
     output.push(String(value)),
@@ -27,7 +27,12 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   vi.restoreAllMocks();
-  await fs.rm(root, { recursive: true, force: true });
+  await fs.rm(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 });
 
 describe('privacy scan and preview commands', () => {
@@ -210,7 +215,7 @@ describe('privacy scan and preview commands', () => {
 
   it('reports only shared status and ignores corrupt retired settings', async () => {
     const home = path.join(root, 'home');
-    const old = path.join(home, '.mancode/privacy-gateway/obsolete');
+    const old = path.join(home, '.starcode/privacy-gateway/obsolete');
     await fs.mkdir(old, { recursive: true });
     await fs.writeFile(
       path.join(old, 'config.json'),
@@ -245,7 +250,7 @@ describe('privacy scan and preview commands', () => {
         true,
       ),
     ).not.toBe(0);
-    expect(output.at(-1)).toContain('MANCODE_EXPECTED_REVISION_CONFLICT');
+    expect(output.at(-1)).toContain('STARCODE_EXPECTED_REVISION_CONFLICT');
   });
 
   it('rejects directories, excessive files, invalid profiles and missing output safely', async () => {

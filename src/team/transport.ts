@@ -67,7 +67,7 @@ export class LocalCoordinationTransportAdapter
 
   async push(request: TransportMutationRequest): Promise<never> {
     assertTransportMutationRequest(request);
-    throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+    throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
   }
 }
 
@@ -82,7 +82,7 @@ export class GitRefCoordinationTransportAdapter
       typeof backend.pull !== 'function' ||
       typeof backend.push !== 'function'
     ) {
-      throw new Error('MANCODE_TRANSPORT_BACKEND_INVALID');
+      throw new Error('STARCODE_TRANSPORT_BACKEND_INVALID');
     }
   }
 
@@ -106,7 +106,7 @@ export class GitRefCoordinationTransportAdapter
       after.remoteRevision === null ||
       after.remoteRevision < request.expectedRemoteRevision
     ) {
-      throw new Error('MANCODE_TRANSPORT_BACKEND_CONTRACT');
+      throw new Error('STARCODE_TRANSPORT_BACKEND_CONTRACT');
     }
     return after;
   }
@@ -201,13 +201,13 @@ export function assertRemoteMutationAvailable(
     capabilities.transportFreshness !== 'fresh' ||
     capabilities.claimAcquisition === 'unavailable'
   ) {
-    throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+    throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
   }
   if (
     capabilities.remoteRevision === null ||
     capabilities.remoteRevision !== request.expectedRemoteRevision
   ) {
-    throw new Error('MANCODE_TRANSPORT_REVISION_CONFLICT');
+    throw new Error('STARCODE_TRANSPORT_REVISION_CONFLICT');
   }
 }
 
@@ -301,10 +301,10 @@ function gitRefCapabilities(
 ): CoordinationCapabilitiesV1 {
   const capabilities = parseCoordinationCapabilities(value);
   if (capabilities.transport !== 'git-ref') {
-    throw new Error('MANCODE_TRANSPORT_BACKEND_MODE_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_BACKEND_MODE_MISMATCH');
   }
   if (requireFresh && capabilities.transportFreshness !== 'fresh') {
-    throw new Error('MANCODE_TRANSPORT_SYNC_INCOMPLETE');
+    throw new Error('STARCODE_TRANSPORT_SYNC_INCOMPLETE');
   }
   return capabilities;
 }

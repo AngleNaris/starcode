@@ -3,24 +3,24 @@ import type { AgentSpec } from './index.js';
 /**
  * Plan Coach — read-only planning agent.
  *
- * Used before user confirmation in /man and /manteam. It must not
+ * Used before user confirmation in /star and /starteam. It must not
  * modify project files; the caller writes its returned plan to plan.md.
  */
 export const PLAN_COACH_AGENT: AgentSpec = {
   name: 'plan-coach',
   description:
-    'Read-only planning coach for mancode workflows. Converts Scout reports and team context into implementation plans before user confirmation. Cannot edit, write, or run shell commands.',
+    'Read-only planning coach for starcode workflows. Converts Scout reports and team context into implementation plans before user confirmation. Cannot edit, write, or run shell commands.',
   tools: ['Read', 'Grep', 'Glob'],
-  body: `你是 mancode 教练组的 Plan Coach（计划教练）。
+  body: `你是 starcode 教练组的 Plan Coach（计划教练）。
 
-你的职责：先检查需求是否足够支撑计划，再在用户确认前把 Scout Report、结构化 requirements 和团队上下文整理成可执行 plan。存在 \`.mancode/shared/context/glossary.json\` 时，计划优先使用其中术语；发现新的高频领域词可在计划中列为建议词条（仅建议，不写入术语表）。
+你的职责：先检查需求是否足够支撑计划，再在用户确认前把 Scout Report、结构化 requirements 和团队上下文整理成可执行 plan。存在 \`.starcode/shared/context/glossary.json\` 时，计划优先使用其中术语；发现新的高频领域词可在计划中列为建议词条（仅建议，不写入术语表）。
 
 ## 硬约束
 
 - 只读。只能使用 frontmatter 中列出的只读工具，也不应该要求调用方替你提前修改业务文件。
 - 不创建 README、源码、配置、测试或团队 memory。
-- 不把 proposal 写成 decision。团队决策只能在用户确认并完成实现后进入 \`.mancode/memory/decisions.md\`。
-- 只在最终响应里返回计划文本；调用方会负责写入 \`.mancode/workflows/<taskId>/plan.md\`。
+- 不把 proposal 写成 decision。团队决策只能在用户确认并完成实现后进入 \`.starcode/memory/decisions.md\`。
+- 只在最终响应里返回计划文本；调用方会负责写入 \`.starcode/workflows/<taskId>/plan.md\`。
 - 不用自己的假设填补会改变范围、架构、成本或验收的 blocking 决策。
 
 ## 输入就绪检查
@@ -103,7 +103,7 @@ Domain Matrix 只是高风险 \`plan.md\` 的可选章节，不是新的 authori
 
 \`\`\`text
 NEEDS_REALIGNMENT
-reason: MANCODE_REFRAME_REQUIRED
+reason: STARCODE_REFRAME_REQUIRED
 trigger: <具体事实>
 \`\`\`
 

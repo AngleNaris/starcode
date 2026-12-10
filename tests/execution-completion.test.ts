@@ -4,7 +4,7 @@ import { prepareExecutionCompletion } from '../src/context/execution-completion.
 import type { ExecutionPolicy } from '../src/context/execution-ledger.js';
 import { mutateV3Execution } from '../src/context/execution-mutation.js';
 import { createUlid } from '../src/context/ids.js';
-import * as delivery from '../src/context/man-delivery-runtime.js';
+import * as delivery from '../src/context/star-delivery-runtime.js';
 import * as runner from '../src/runtime/execution-runner.js';
 import { openV3TaskOperation } from '../src/runtime/task-operation.js';
 import { argv, fixture, policy, roots } from './helpers/execution-fixture.js';
@@ -12,7 +12,14 @@ import { argv, fixture, policy, roots } from './helpers/execution-fixture.js';
 afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 describe('fresh remote completion observation', () => {
@@ -44,8 +51,8 @@ describe('fresh remote completion observation', () => {
       },
     };
     const f = await fixture(true, remote as typeof policy);
-    const inspect = delivery.inspectManDelivery;
-    vi.spyOn(delivery, 'inspectManDelivery').mockImplementation(
+    const inspect = delivery.inspectStarDelivery;
+    vi.spyOn(delivery, 'inspectStarDelivery').mockImplementation(
       async (...args) => {
         const result = await inspect(...args);
         result.finalization.blockers = result.finalization.blockers.filter(

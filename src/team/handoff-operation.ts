@@ -128,7 +128,7 @@ export async function createV3HandoffDraft(
 ): Promise<CreatedV3HandoffDraft> {
   const taskRef = parseTaskRefValue(input.taskRef);
   if (taskRef.namespace !== 'shared') {
-    throw new Error('MANCODE_HANDOFF_REQUIRES_SHARED_TASK');
+    throw new Error('STARCODE_HANDOFF_REQUIRES_SHARED_TASK');
   }
   assertUlid(input.toActorId, 'handoff receiving actorId');
   const now = input.now ?? new Date();
@@ -236,7 +236,7 @@ export async function rejectV3Handoff(
   input: TransitionV3HandoffInput,
 ): Promise<TransitionedV3Handoff> {
   if (input.reason === undefined || !input.reason.trim()) {
-    throw new Error('MANCODE_HANDOFF_REJECTION_REASON_REQUIRED');
+    throw new Error('STARCODE_HANDOFF_REJECTION_REASON_REQUIRED');
   }
   return transitionV3Handoff(input, 'reject');
 }
@@ -336,7 +336,7 @@ export async function acceptV3Handoff(
     });
     const taskHeadFence = nextTaskHeadFence(context, aggregate, timestamp);
     if (taskHeadFence === null) {
-      throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+      throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
     }
 
     journal = await createTaskOperationJournal(context, {
@@ -374,7 +374,7 @@ export async function acceptV3Handoff(
           ...transferredClaims.map((claim, index) => {
             const before = predecessorClaims[index];
             if (before === undefined) {
-              throw new Error('MANCODE_CLAIM_SET_CHANGED');
+              throw new Error('STARCODE_CLAIM_SET_CHANGED');
             }
             return createClaimRecoveryAction({
               stepId: 'transfer-old-claims',
@@ -392,7 +392,7 @@ export async function acceptV3Handoff(
           ...activeSuccessorClaims.map((claim, index) => {
             const before = pendingSuccessorClaims[index];
             if (before === undefined) {
-              throw new Error('MANCODE_CLAIM_SET_CHANGED');
+              throw new Error('STARCODE_CLAIM_SET_CHANGED');
             }
             return createClaimRecoveryAction({
               stepId: 'activate-successor-claims',
@@ -554,9 +554,9 @@ async function openAcceptHandoffContext(input: {
     runtime.entityHomeStoreContext,
   );
   const preflight = await readHandoff(homeStore, input.handoffId);
-  if (preflight === null) throw new Error('MANCODE_HANDOFF_NOT_FOUND');
+  if (preflight === null) throw new Error('STARCODE_HANDOFF_NOT_FOUND');
   if (preflight.revision !== input.expectedHandoffRevision) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   const preflightSuccessorIds = resolveSuccessorClaimIds(
     preflight,
@@ -582,9 +582,9 @@ async function openAcceptHandoffContext(input: {
     const handoff = context.coordination.handoffs.find(
       (candidate) => candidate.handoffId === input.handoffId,
     );
-    if (handoff === undefined) throw new Error('MANCODE_HANDOFF_NOT_FOUND');
+    if (handoff === undefined) throw new Error('STARCODE_HANDOFF_NOT_FOUND');
     if (handoff.revision !== input.expectedHandoffRevision) {
-      throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+      throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
     }
     const successorClaimIds = resolveSuccessorClaimIds(
       handoff,
@@ -592,14 +592,14 @@ async function openAcceptHandoffContext(input: {
       input.operationId,
     );
     if (!sameUlidSet(preflightSuccessorIds, successorClaimIds)) {
-      throw new Error('MANCODE_HANDOFF_CLAIM_SET_CHANGED');
+      throw new Error('STARCODE_HANDOFF_CLAIM_SET_CHANGED');
     }
     const predecessorClaims = handoff.claimIds.map((claimId) => {
       const claim = context.coordination.claims.find(
         (candidate) => candidate.claimId === claimId,
       );
       if (claim === undefined)
-        throw new Error('MANCODE_HANDOFF_CLAIM_UNAVAILABLE');
+        throw new Error('STARCODE_HANDOFF_CLAIM_UNAVAILABLE');
       return claim;
     });
     return { context, handoff, predecessorClaims, successorClaimIds };
@@ -614,16 +614,16 @@ function assertHandoffAcceptable(
   handoff: HandoffV1,
 ): void {
   if (handoff.state !== 'offered') {
-    throw new Error('MANCODE_HANDOFF_NOT_OFFERED');
+    throw new Error('STARCODE_HANDOFF_NOT_OFFERED');
   }
   if (context.session.actorId !== handoff.toActorId) {
-    throw new Error('MANCODE_HANDOFF_ACTOR_MISMATCH');
+    throw new Error('STARCODE_HANDOFF_ACTOR_MISMATCH');
   }
   if (
     context.task.metadata.ownerActorId !== handoff.fromActorId ||
     context.task.metadata.ownershipEpoch !== handoff.ownershipEpochAtOffer
   ) {
-    throw new Error('MANCODE_OWNERSHIP_EPOCH_STALE');
+    throw new Error('STARCODE_OWNERSHIP_EPOCH_STALE');
   }
 }
 
@@ -633,7 +633,7 @@ function assertTransferablePredecessorClaims(
   now: Date,
 ): void {
   if (claims.length !== handoff.claimIds.length) {
-    throw new Error('MANCODE_HANDOFF_CLAIM_SET_CHANGED');
+    throw new Error('STARCODE_HANDOFF_CLAIM_SET_CHANGED');
   }
   for (const claim of claims) {
     if (
@@ -641,7 +641,7 @@ function assertTransferablePredecessorClaims(
       claim.ownerActorId !== handoff.fromActorId ||
       Date.parse(claim.expiresAt) <= now.getTime()
     ) {
-      throw new Error('MANCODE_HANDOFF_CLAIM_UNAVAILABLE');
+      throw new Error('STARCODE_HANDOFF_CLAIM_UNAVAILABLE');
     }
   }
 }
@@ -657,13 +657,13 @@ function resolveSuccessorClaimIds(
       handoffSuccessorClaimId(operationId, claimId, handoff.createdAt),
     );
   if (ids.length !== handoff.claimIds.length) {
-    throw new Error('MANCODE_HANDOFF_SUCCESSOR_CLAIM_COUNT_INVALID');
+    throw new Error('STARCODE_HANDOFF_SUCCESSOR_CLAIM_COUNT_INVALID');
   }
   const seen = new Set<Ulid>();
   for (const claimId of ids) {
     assertUlid(claimId, 'handoff successor claimId');
     if (seen.has(claimId) || handoff.claimIds.includes(claimId)) {
-      throw new Error('MANCODE_HANDOFF_SUCCESSOR_CLAIM_INVALID');
+      throw new Error('STARCODE_HANDOFF_SUCCESSOR_CLAIM_INVALID');
     }
     seen.add(claimId);
   }
@@ -673,7 +673,7 @@ function resolveSuccessorClaimIds(
 function handoffCheckpointId(handoff: HandoffV1): Ulid {
   const checkpointId = handoff.checkpointRef.artifactId;
   if (checkpointId === undefined) {
-    throw new Error('MANCODE_HANDOFF_CHECKPOINT_INVALID');
+    throw new Error('STARCODE_HANDOFF_CHECKPOINT_INVALID');
   }
   assertUlid(checkpointId, 'handoff checkpointId');
   return checkpointId;
@@ -726,7 +726,7 @@ function buildPendingSuccessorClaims(
   return predecessors.map((previous, index) => {
     const successorClaimId = successorIds[index];
     if (successorClaimId === undefined) {
-      throw new Error('MANCODE_HANDOFF_SUCCESSOR_CLAIM_COUNT_INVALID');
+      throw new Error('STARCODE_HANDOFF_SUCCESSOR_CLAIM_COUNT_INVALID');
     }
     return parseClaim({
       ...previous,
@@ -823,7 +823,7 @@ function acceptExpectedRevisions(
     expected[`claim:${claimId}`] = 0;
   }
   const fence = context.coordination.taskHeadFence;
-  if (fence === null) throw new Error('MANCODE_TASK_HEAD_FENCE_MISSING');
+  if (fence === null) throw new Error('STARCODE_TASK_HEAD_FENCE_MISSING');
   expected[taskHeadEntityKey(handoff.taskRef)] = fence.fenceRevision;
   return expected;
 }
@@ -947,7 +947,7 @@ async function openHandoffDraftContext(input: {
       context.task.latestCheckpoint.checkpointId !==
         input.checkpoint.checkpointId
     ) {
-      throw new Error('MANCODE_HANDOFF_CHECKPOINT_STALE');
+      throw new Error('STARCODE_HANDOFF_CHECKPOINT_STALE');
     }
     const claims = selectedOfferClaims(context, input.claimIds);
     const codeHead = requireCodeHead(context);
@@ -1013,9 +1013,9 @@ async function openExistingHandoffContext(input: {
     runtime.entityHomeStoreContext,
   );
   const preflight = await readHandoff(homeStore, input.handoffId);
-  if (preflight === null) throw new Error('MANCODE_HANDOFF_NOT_FOUND');
+  if (preflight === null) throw new Error('STARCODE_HANDOFF_NOT_FOUND');
   if (preflight.revision !== input.expectedHandoffRevision) {
-    throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+    throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
   }
   const context = await openV3TaskOperation({
     projectRoot: input.projectRoot,
@@ -1030,9 +1030,9 @@ async function openExistingHandoffContext(input: {
     const handoff = context.coordination.handoffs.find(
       (candidate) => candidate.handoffId === input.handoffId,
     );
-    if (handoff === undefined) throw new Error('MANCODE_HANDOFF_NOT_FOUND');
+    if (handoff === undefined) throw new Error('STARCODE_HANDOFF_NOT_FOUND');
     if (handoff.revision !== input.expectedHandoffRevision) {
-      throw new Error('MANCODE_EXPECTED_REVISION_CONFLICT');
+      throw new Error('STARCODE_EXPECTED_REVISION_CONFLICT');
     }
     return { context, handoff };
   } catch (error) {
@@ -1042,17 +1042,17 @@ async function openExistingHandoffContext(input: {
 }
 
 function assertHandoffTaskEligible(metadata: WorkflowMetadataV3): void {
-  if (metadata.workflowMode !== 'manteam') {
-    throw new Error('MANCODE_HANDOFF_WORKFLOW_MODE_INVALID');
+  if (metadata.workflowMode !== 'starteam') {
+    throw new Error('STARCODE_HANDOFF_WORKFLOW_MODE_INVALID');
   }
   if (metadata.status !== 'in_progress') {
-    throw new Error('MANCODE_HANDOFF_WORKFLOW_NOT_ACTIVE');
+    throw new Error('STARCODE_HANDOFF_WORKFLOW_NOT_ACTIVE');
   }
 }
 
 function assertLocalHandoffTransport(context: OpenedV3TaskOperation): void {
   if (context.project.config.transport.mode !== 'local') {
-    throw new Error('MANCODE_GIT_REF_TRANSPORT_NOT_IMPLEMENTED');
+    throw new Error('STARCODE_GIT_REF_TRANSPORT_NOT_IMPLEMENTED');
   }
 }
 
@@ -1061,10 +1061,10 @@ async function assertHandoffRecipient(
   toActorId: Ulid,
 ): Promise<void> {
   if (!context.task.metadata.participants.includes(toActorId)) {
-    throw new Error('MANCODE_HANDOFF_RECIPIENT_NOT_PARTICIPANT');
+    throw new Error('STARCODE_HANDOFF_RECIPIENT_NOT_PARTICIPANT');
   }
   if ((await readSharedActorProfile(context.projectRoot, toActorId)) === null) {
-    throw new Error('MANCODE_HANDOFF_RECIPIENT_NOT_JOINED');
+    throw new Error('STARCODE_HANDOFF_RECIPIENT_NOT_JOINED');
   }
 }
 
@@ -1085,7 +1085,7 @@ function selectedOfferClaims(
       owned.map((claim) => claim.claimId),
     )
   ) {
-    throw new Error('MANCODE_HANDOFF_CLAIM_SET_INVALID');
+    throw new Error('STARCODE_HANDOFF_CLAIM_SET_INVALID');
   }
   return owned;
 }
@@ -1109,7 +1109,7 @@ function handoffBundleDigest(
   codeHead: string,
 ): string {
   const aggregate = context.task.aggregate;
-  if (aggregate === null) throw new Error('MANCODE_OPERATION_REPAIR_REQUIRED');
+  if (aggregate === null) throw new Error('STARCODE_OPERATION_REPAIR_REQUIRED');
   return digestCanonicalJson({
     aggregate,
     checkpointDigest: checkpointDigest(checkpoint),
@@ -1119,7 +1119,7 @@ function handoffBundleDigest(
 
 function requireCodeHead(context: OpenedV3TaskOperation): string {
   if (context.codeHead === null) {
-    throw new Error('MANCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
+    throw new Error('STARCODE_TASK_HEAD_CODE_REF_UNAVAILABLE');
   }
   return context.codeHead;
 }
@@ -1144,7 +1144,7 @@ function assertHandoffBundleCurrent(
     handoff.transport.taskBundleDigest !==
       handoffBundleDigest(context, checkpoint, codeHead)
   ) {
-    throw new Error('MANCODE_HANDOFF_TASK_UNAVAILABLE');
+    throw new Error('STARCODE_HANDOFF_TASK_UNAVAILABLE');
   }
 }
 
@@ -1153,17 +1153,17 @@ function assertTransitionState(
   intent: 'offer' | 'reject' | 'cancel',
 ): void {
   if (intent === 'offer' && handoff.state !== 'draft') {
-    throw new Error('MANCODE_HANDOFF_NOT_DRAFT');
+    throw new Error('STARCODE_HANDOFF_NOT_DRAFT');
   }
   if (intent === 'reject' && handoff.state !== 'offered') {
-    throw new Error('MANCODE_HANDOFF_NOT_OFFERED');
+    throw new Error('STARCODE_HANDOFF_NOT_OFFERED');
   }
   if (
     intent === 'cancel' &&
     handoff.state !== 'draft' &&
     handoff.state !== 'offered'
   ) {
-    throw new Error('MANCODE_HANDOFF_NOT_CANCELLABLE');
+    throw new Error('STARCODE_HANDOFF_NOT_CANCELLABLE');
   }
 }
 
@@ -1231,7 +1231,7 @@ function compareUtf8(left: string, right: string): number {
 function assertPositiveRevision(value: number, label: string): void {
   if (!Number.isSafeInteger(value) || value < 1) {
     throw new Error(
-      `MANCODE_${label.toUpperCase().replaceAll(' ', '_')}_INVALID`,
+      `STARCODE_${label.toUpperCase().replaceAll(' ', '_')}_INVALID`,
     );
   }
 }
@@ -1246,7 +1246,7 @@ export function handoffSuccessorClaimId(
   assertUlid(predecessorClaimId, 'handoff predecessor claimId');
   const timestamp = Date.parse(createdAt);
   if (Number.isNaN(timestamp))
-    throw new Error('MANCODE_HANDOFF_TIMESTAMP_INVALID');
+    throw new Error('STARCODE_HANDOFF_TIMESTAMP_INVALID');
   const entropy = createHash('sha256')
     .update(`${operationId}:${predecessorClaimId}`, 'utf8')
     .digest()

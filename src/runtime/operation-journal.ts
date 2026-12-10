@@ -497,7 +497,7 @@ function assertReframeCheckpointReplacement(
     previous.recoveryPayloadDigest === next.recoveryPayloadDigest ||
     JSON.stringify(previous.steps) !== JSON.stringify(next.steps)
   ) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
   }
   const fromKey = `checkpoint:${replacement.fromCheckpointId}`;
   const toKey = `checkpoint:${replacement.toCheckpointId}`;
@@ -511,7 +511,7 @@ function assertReframeCheckpointReplacement(
     previous.expectedRevisions[fromKey] !== 0 ||
     previous.expectedRevisions[toKey] !== undefined
   ) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
   }
   const expectedRevisions = Object.fromEntries(
     Object.entries(previous.expectedRevisions).map(([key, revision]) => [
@@ -522,7 +522,7 @@ function assertReframeCheckpointReplacement(
   if (
     JSON.stringify(next.expectedRevisions) !== JSON.stringify(expectedRevisions)
   ) {
-    throw new Error('MANCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
+    throw new Error('STARCODE_REFRAME_CHECKPOINT_REPLACEMENT_INVALID');
   }
 }
 

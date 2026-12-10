@@ -14,11 +14,11 @@ const SESSION_ID = '01JZ4B6W5Z0A1B2C3D4E5F6G7M';
 const DIGEST = `sha256:${'a'.repeat(64)}`;
 
 describe('workflow metadata V3 contract', () => {
-  it('keeps delivery policy opt-in immutable and exclusive to man', () => {
+  it('keeps delivery policy opt-in immutable and exclusive to star', () => {
     const draft = localMetadata();
     const enabled = parseWorkflowMetadata({
       ...draft,
-      workflowMode: 'man',
+      workflowMode: 'star',
       governance: {
         ...draft.governance,
         policyVersions: { planning: 3, review: 1, verification: 1 },
@@ -26,8 +26,8 @@ describe('workflow metadata V3 contract', () => {
     });
     expect(enabled.governance.policyVersions.planning).toBe(3);
     expect(() =>
-      parseWorkflowMetadata({ ...enabled, workflowMode: 'manba' }),
-    ).toThrow('MANCODE_MAN_DELIVERY_MODE_REQUIRED');
+      parseWorkflowMetadata({ ...enabled, workflowMode: 'starba' }),
+    ).toThrow('STARCODE_STAR_DELIVERY_MODE_REQUIRED');
     expect(() =>
       assertWorkflowMetadataTransition(
         enabled,
@@ -45,7 +45,7 @@ describe('workflow metadata V3 contract', () => {
   });
   it('enforces the V3 workflow dimensions without accepting legacy mamba or non-workflow modes', () => {
     const metadata = parseWorkflowMetadata(rawMetadata());
-    expect(metadata.workflowMode).toBe('manteam');
+    expect(metadata.workflowMode).toBe('starteam');
     expect(metadata.taskRef.namespace).toBe('shared');
     expect(() =>
       parseWorkflowMetadata({
@@ -58,7 +58,7 @@ describe('workflow metadata V3 contract', () => {
         ...rawMetadata(),
         coordination: 'single',
       }),
-    ).toThrow(/manteam metadata/);
+    ).toThrow(/starteam metadata/);
   });
 
   it('requires lifecycle, owner, scope, and pending-operation invariants', () => {
@@ -89,7 +89,7 @@ describe('workflow metadata V3 contract', () => {
       parseWorkflowMetadata({
         ...rawMetadata(),
         taskRef: { namespace: 'local', taskId: LOCAL_TASK_ID },
-        workflowMode: 'manba',
+        workflowMode: 'starba',
         visibility: 'local',
         coordination: 'single',
         status: 'in_progress',
@@ -101,7 +101,7 @@ describe('workflow metadata V3 contract', () => {
         ...rawMetadata(),
         task: 'Investigate /Users/alice/private-project.',
       }),
-    ).toThrow(/MANCODE_PRIVACY_BLOCKED/);
+    ).toThrow(/STARCODE_PRIVACY_BLOCKED/);
     expect(() =>
       parseWorkflowMetadata({
         ...rawMetadata(),
@@ -173,7 +173,7 @@ describe('workflow metadata V3 contract', () => {
         },
       }),
     ).toThrow(
-      /MANCODE_POLICY_VERSION_UNSUPPORTED: component=planning observed=4 supported=1,2,3 requiredWriter=>0.4.0/,
+      /STARCODE_POLICY_VERSION_UNSUPPORTED: component=planning observed=4 supported=1,2,3 requiredWriter=>0.4.0/,
     );
     expect(() =>
       parseWorkflowMetadata({
@@ -184,7 +184,7 @@ describe('workflow metadata V3 contract', () => {
         },
       }),
     ).toThrow(
-      /MANCODE_POLICY_VERSION_UNSUPPORTED: component=review observed=3 supported=1,2 requiredWriter=>0.4.0/,
+      /STARCODE_POLICY_VERSION_UNSUPPORTED: component=review observed=3 supported=1,2 requiredWriter=>0.4.0/,
     );
   });
 });
@@ -201,7 +201,7 @@ function rawMetadata(): WorkflowMetadataV3 {
     taskRef: { namespace: 'shared', taskId: SHARED_TASK_ID },
     displaySlug: 'login-rate-limit',
     task: 'Add login rate limits.',
-    workflowMode: 'manteam',
+    workflowMode: 'starteam',
     visibility: 'shared',
     coordination: 'team',
     status: 'in_progress',
@@ -260,7 +260,7 @@ function localMetadata(): WorkflowMetadataV3 {
   return {
     ...metadata,
     taskRef: { namespace: 'local', taskId: LOCAL_TASK_ID },
-    workflowMode: 'man',
+    workflowMode: 'star',
     visibility: 'local',
     coordination: 'single',
     implementationScope: { ...scope, digest: digestCanonicalJson(scope) },

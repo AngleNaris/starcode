@@ -39,7 +39,7 @@ export function gitRefWorkflowRepairJournalDirectory(
 ): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'journals',
     'git-ref-workflow',
@@ -76,14 +76,14 @@ export async function listGitRefWorkflowRepairJournalSummaries(
     } catch (error) {
       if (
         error instanceof Error &&
-        error.message === 'MANCODE_ARTIFACT_PATH_UNSAFE'
+        error.message === 'STARCODE_ARTIFACT_PATH_UNSAFE'
       ) {
         throw error;
       }
-      throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
+      throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
     }
     if (entry !== `${summary.operationId}.json`) {
-      throw new Error('MANCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
+      throw new Error('STARCODE_REMOTE_WORKFLOW_REPAIR_JOURNAL_CORRUPT');
     }
     if (
       options.includeTerminal !== true &&
@@ -187,7 +187,7 @@ async function readDirectoryOrEmpty(directory: string): Promise<string[]> {
   try {
     const entry = await lstat(directory);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     return (await readdir(directory)).sort((left, right) =>
       Buffer.from(left, 'utf8').compare(Buffer.from(right, 'utf8')),
@@ -201,7 +201,7 @@ async function readDirectoryOrEmpty(directory: string): Promise<string[]> {
 async function readRegularFile(target: string): Promise<string> {
   const before = await lstat(target);
   if (!before.isFile() || before.isSymbolicLink()) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   const content = await readFile(target, 'utf8');
   const after = await lstat(target);
@@ -211,7 +211,7 @@ async function readRegularFile(target: string): Promise<string> {
     before.dev !== after.dev ||
     before.ino !== after.ino
   ) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   return content;
 }

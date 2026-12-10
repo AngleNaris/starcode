@@ -94,7 +94,7 @@ export function parseSchemaManifest(value: unknown): SchemaManifest {
     value.manifestVersion !== 3
   ) {
     throw new Error(
-      `MANCODE_MANIFEST_VERSION_UNSUPPORTED: observed=${String(value.manifestVersion)} supported=1,2,3 requiredWriter=0.6.5`,
+      `STARCODE_MANIFEST_VERSION_UNSUPPORTED: observed=${String(value.manifestVersion)} supported=1,2,3 requiredWriter=0.6.5`,
     );
   }
   const manifestVersion = value.manifestVersion;
@@ -191,7 +191,7 @@ export function parseSchemaManifestV1(value: unknown): SchemaManifestV1 {
   const manifest = parseSchemaManifest(value);
   if (manifest.manifestVersion !== 1) {
     throw new Error(
-      `MANCODE_MANIFEST_VERSION_UNSUPPORTED: observed=${manifest.manifestVersion} supported=1 requiredWriter=0.3.x`,
+      `STARCODE_MANIFEST_VERSION_UNSUPPORTED: observed=${manifest.manifestVersion} supported=1 requiredWriter=0.3.x`,
     );
   }
   return manifest;
@@ -201,7 +201,7 @@ export function parseSchemaManifestV2(value: unknown): SchemaManifestV2 {
   const manifest = parseSchemaManifest(value);
   if (manifest.manifestVersion !== 2) {
     throw new Error(
-      `MANCODE_MANIFEST_VERSION_UNSUPPORTED: observed=${manifest.manifestVersion} supported=2 requiredWriter=0.4.0`,
+      `STARCODE_MANIFEST_VERSION_UNSUPPORTED: observed=${manifest.manifestVersion} supported=2 requiredWriter=0.4.0`,
     );
   }
   return manifest;
@@ -231,7 +231,7 @@ export function assertSchemaManifestTransition(
       previous.workflowPolicyDefaults.planning !==
         next.workflowPolicyDefaults.planning)
   )
-    throw new Error('MANCODE_PRIVACY_MANIFEST_TRANSITION_REQUIRED');
+    throw new Error('STARCODE_PRIVACY_MANIFEST_TRANSITION_REQUIRED');
   if (previous.activationState === next.activationState) return;
   if (
     !allowedManifestTransitions(previous.activationState).has(
@@ -272,7 +272,7 @@ export function assertSchemaManifestPrivacyTransition(
         ? 1
         : previous.workflowPolicyDefaults.planning)
   )
-    throw new Error('MANCODE_PRIVACY_MANIFEST_TRANSITION_INVALID');
+    throw new Error('STARCODE_PRIVACY_MANIFEST_TRANSITION_INVALID');
 }
 
 function parsePrivacyManifestPlanningDefaults(
@@ -296,7 +296,7 @@ function parsePrivacyPolicyReference(
     typeof value.digest !== 'string' ||
     !DIGEST_PATTERN.test(value.digest)
   )
-    throw new Error('MANCODE_PRIVACY_POLICY_REFERENCE_INVALID');
+    throw new Error('STARCODE_PRIVACY_POLICY_REFERENCE_INVALID');
   return { revision: value.revision as number, digest: value.digest };
 }
 
@@ -368,7 +368,7 @@ function parseWorkflowPolicyDefaults(
   );
   if (value.planning !== 2) {
     throw new Error(
-      `MANCODE_POLICY_VERSION_UNSUPPORTED: component=planning observed=${String(value.planning)} supported=2 requiredWriter=0.4.0`,
+      `STARCODE_POLICY_VERSION_UNSUPPORTED: component=planning observed=${String(value.planning)} supported=2 requiredWriter=0.4.0`,
     );
   }
   return { planning: 2 };

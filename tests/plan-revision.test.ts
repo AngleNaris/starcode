@@ -40,12 +40,19 @@ import {
 
 const roots: string[] = [];
 const plan =
-  '<!-- mancode:plan-baseline:start -->\n# Approved module\nImplement app.cjs, then verify AC-1.\n<!-- mancode:plan-baseline:end -->\n<!-- mancode:delivery-record:start -->\nPlanning only.\n<!-- mancode:delivery-record:end -->\n';
+  '<!-- starcode:plan-baseline:start -->\n# Approved module\nImplement app.cjs, then verify AC-1.\n<!-- starcode:plan-baseline:end -->\n<!-- starcode:delivery-record:start -->\nPlanning only.\n<!-- starcode:delivery-record:end -->\n';
 
 afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
+    roots.splice(0).map((root) =>
+      rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      }),
+    ),
   );
 });
 
@@ -55,10 +62,10 @@ async function fixture(
     missingScope?: boolean;
     pendingClear?: boolean;
     pendingCreate?: boolean;
-    sharedMode?: 'man' | 'manteam';
+    sharedMode?: 'star' | 'starteam';
   } = {},
 ) {
-  const root = await mkdtemp(path.join(tmpdir(), 'mancode-plan-resume-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'starcode-plan-resume-'));
   roots.push(root);
   const delivery = options.delivery ?? options.sharedMode === undefined;
   for (const args of [
@@ -69,7 +76,7 @@ async function fixture(
     execFileSync('git', args, { cwd: root });
   }
   await mkdir(path.join(root, 'docs'));
-  await writeFile(path.join(root, '.gitignore'), '.mancode/\n');
+  await writeFile(path.join(root, '.gitignore'), '.starcode/\n');
   await writeFile(path.join(root, 'app.cjs'), 'exports.run=()=>1;\n');
   await writeFile(path.join(root, 'docs/plan.md'), plan);
   execFileSync('git', ['add', '.'], { cwd: root });
@@ -93,21 +100,21 @@ async function fixture(
   const sessionId = session.sessionId;
   const sessionLock = path.join(
     root,
-    '.mancode/local/sessions',
+    '.starcode/local/sessions',
     `.${sessionId}.lock`,
   );
   if (options.pendingCreate) await mkdir(sessionLock);
   const created = await createV3Workflow({
     projectRoot: root,
     task: 'Resume the approved module',
-    workflowMode: options.sharedMode ?? 'man',
+    workflowMode: options.sharedMode ?? 'star',
     delivery,
     sessionId,
     client: 'vitest',
     ...(options.sharedMode
       ? ({
           visibility: 'shared',
-          coordination: options.sharedMode === 'man' ? 'single' : 'team',
+          coordination: options.sharedMode === 'star' ? 'single' : 'team',
           sharedPrivacyConfirmed: true,
         } as const)
       : {}),
@@ -313,7 +320,7 @@ describe('explicit plan-only execution resumption', () => {
       plan: f.planContent,
     };
     await expect(reviseV3Plan(input)).rejects.toThrow(
-      'MANCODE_PLAN_REQUIREMENTS_OR_DECISION_INVALID',
+      'STARCODE_PLAN_REQUIREMENTS_OR_DECISION_INVALID',
     );
     await expect(
       reviseV3Plan({ ...input, planDecision: 'governed_execution' }),
@@ -331,7 +338,7 @@ describe('explicit plan-only execution resumption', () => {
       const f = await fixture();
       await resumeSession(f.root, f.sessionId, {
         taskRef: f.taskRef,
-        workflowMode: 'man',
+        workflowMode: 'star',
         taskRevision: f.planned.metadata.revision,
       });
       const next = await createSession(f.root, {
@@ -411,7 +418,7 @@ describe('explicit plan-only execution resumption', () => {
       const f = await fixture({ pendingClear });
       await resumeSession(f.root, f.sessionId, {
         taskRef: f.taskRef,
-        workflowMode: 'man',
+        workflowMode: 'star',
         taskRevision: f.planned.metadata.revision,
       });
       expect(
@@ -496,16 +503,16 @@ describe('explicit plan-only execution resumption', () => {
           }),
         );
         expect(result.code).not.toBe(0);
-        expect(result.output).toContain('MANCODE_SESSION_NOT_FOUND');
+        expect(result.output).toContain('STARCODE_SESSION_NOT_FOUND');
       } else {
         const error = {
-          owner: 'MANCODE_TASK_OWNER_REQUIRED',
-          session: 'MANCODE_SESSION_NOT_FOUND',
-          'closed session': 'MANCODE_SESSION_NOT_FOUND',
-          revision: 'MANCODE_EXPECTED_REVISION_CONFLICT',
-          scope: 'MANCODE_PLAN_RESUME_AUTHORITY_CHANGED',
-          baseline: 'MANCODE_MAN_PLAN_BASELINE_CHANGED',
-          'missing scope': 'MANCODE_IMPLEMENTATION_SCOPE_REQUIRED',
+          owner: 'STARCODE_TASK_OWNER_REQUIRED',
+          session: 'STARCODE_SESSION_NOT_FOUND',
+          'closed session': 'STARCODE_SESSION_NOT_FOUND',
+          revision: 'STARCODE_EXPECTED_REVISION_CONFLICT',
+          scope: 'STARCODE_PLAN_RESUME_AUTHORITY_CHANGED',
+          baseline: 'STARCODE_STAR_PLAN_BASELINE_CHANGED',
+          'missing scope': 'STARCODE_IMPLEMENTATION_SCOPE_REQUIRED',
         }[invalid];
         await expect(
           reviseV3Plan({
@@ -532,14 +539,14 @@ describe('explicit plan-only execution resumption', () => {
     },
   );
 
-  it.each(['man', 'manteam'] as const)(
+  it.each(['star', 'starteam'] as const)(
     'does not expand resumption to shared %s work',
     async (sharedMode) => {
       const f = await fixture({ sharedMode });
       const before = await f.snapshot();
       expect(before.metadata).toMatchObject({
         taskRef: { namespace: 'shared' },
-        coordination: sharedMode === 'man' ? 'single' : 'team',
+        coordination: sharedMode === 'star' ? 'single' : 'team',
       });
       await expect(
         reviseV3Plan({
@@ -550,7 +557,7 @@ describe('explicit plan-only execution resumption', () => {
           plan: f.planContent,
           planDecision: 'governed_execution',
         }),
-      ).rejects.toThrow('MANCODE_PLAN_RESUME_LOCAL_MAN_ONLY');
+      ).rejects.toThrow('STARCODE_PLAN_RESUME_LOCAL_STAR_ONLY');
       expect(await f.snapshot()).toEqual(before);
     },
   );
@@ -571,17 +578,17 @@ describe('explicit plan-only execution resumption', () => {
     if (invalid === 'plan version') metadata.governance.planVersion = 0;
     const metadataPath = path.join(
       f.root,
-      '.mancode/local/workflows',
+      '.starcode/local/workflows',
       f.taskRef.taskId,
       'metadata.json',
     );
     const damaged = `${JSON.stringify(metadata, null, 2)}\n`;
     await writeFile(metadataPath, damaged);
     const expectedError = invalid.startsWith('requirements')
-      ? 'MANCODE_OPERATION_REPAIR_REQUIRED'
+      ? 'STARCODE_OPERATION_REPAIR_REQUIRED'
       : invalid === 'plan version'
         ? /planVersion.*positive integer/
-        : 'MANCODE_PLAN_RESUME_NOT_ELIGIBLE';
+        : 'STARCODE_PLAN_RESUME_NOT_ELIGIBLE';
     await expect(
       reviseV3Plan({
         projectRoot: f.root,
@@ -608,7 +615,7 @@ describe('explicit plan-only execution resumption', () => {
         plan: `${f.planContent}\nUnapproved new behavior.\n`,
         planDecision: 'governed_execution',
       }),
-    ).rejects.toThrow('MANCODE_PLAN_RESUME_AUTHORITY_CHANGED');
+    ).rejects.toThrow('STARCODE_PLAN_RESUME_AUTHORITY_CHANGED');
     expect(await f.snapshot()).toEqual(before);
   });
 
@@ -645,7 +652,7 @@ describe('explicit plan-only execution resumption', () => {
         planDecision: 'governed_execution' as const,
       };
       await expect(reviseV3Plan(input)).rejects.toThrow(
-        'MANCODE_PLAN_RESUME_NOT_ELIGIBLE',
+        'STARCODE_PLAN_RESUME_NOT_ELIGIBLE',
       );
       expect((await f.snapshot()).metadata).toEqual(changed.metadata);
       if (status === 'blocked') {
@@ -685,7 +692,7 @@ describe('explicit plan-only execution resumption', () => {
         ...input,
         expectedTaskRevision: started.metadata.revision,
       }),
-    ).rejects.toThrow('MANCODE_EXECUTION_SCOPE_ALREADY_BOUND');
+    ).rejects.toThrow('STARCODE_EXECUTION_SCOPE_ALREADY_BOUND');
     expect(await f.snapshot()).toEqual(before);
   });
 
@@ -736,7 +743,7 @@ describe('explicit plan-only execution resumption', () => {
       if (action === 'resume') {
         await resumeSession(f.root, f.sessionId, {
           taskRef: f.taskRef,
-          workflowMode: 'man',
+          workflowMode: 'star',
           taskRevision: f.created.metadata.revision,
         });
       }
@@ -747,7 +754,7 @@ describe('explicit plan-only execution resumption', () => {
         async (...args) => {
           await resumeSession(f.root, f.sessionId, {
             taskRef: f.taskRef,
-            workflowMode: 'man',
+            workflowMode: 'star',
             taskRevision: f.planned.metadata.revision,
           });
           return originalClear(...args);
@@ -803,7 +810,7 @@ describe('explicit plan-only execution resumption', () => {
     const f = await fixture({ pendingCreate: true });
     await resumeSession(f.root, f.sessionId, {
       taskRef: f.taskRef,
-      workflowMode: 'man',
+      workflowMode: 'star',
       taskRevision: f.created.metadata.revision,
     });
     expect(
@@ -845,7 +852,7 @@ describe('explicit plan-only execution resumption', () => {
         sessionId: f.sessionId,
         expectedPreviousTaskRef: f.taskRef,
         taskRef: f.taskRef,
-        workflowMode: invalid === 'wrong mode' ? 'manba' : 'man',
+        workflowMode: invalid === 'wrong mode' ? 'starba' : 'star',
         taskRevision:
           started.metadata.revision + (invalid === 'future revision' ? 1 : 0),
       });
@@ -880,7 +887,7 @@ describe('explicit plan-only execution resumption', () => {
             operationId,
           }),
         ),
-      ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
+      ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
       const options = { session: f.sessionId, client: 'vitest', json: true };
       const recovered = await capture(() =>
         contextDoctor(f.root, { ...options, repair: operationId }),

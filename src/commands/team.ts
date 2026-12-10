@@ -241,7 +241,7 @@ export async function teamIdentityCreate(
   if (options.name === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_ACTOR_NAME_REQUIRED',
+      'STARCODE_ACTOR_NAME_REQUIRED',
       'team identity create requires --name <displayName>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -255,7 +255,7 @@ export async function teamIdentityCreate(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_IDENTITY_CREATE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_IDENTITY_CREATE_FAILED'),
       error instanceof Error ? error.message : 'Unable to create identity.',
     );
   }
@@ -307,7 +307,7 @@ export async function teamClaimRenew(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_CLAIM_RENEW_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_CLAIM_RENEW_FAILED'),
       error instanceof Error ? error.message : 'Unable to renew claim.',
     );
   }
@@ -355,7 +355,7 @@ export async function teamClaimRelease(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_CLAIM_RELEASE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_CLAIM_RELEASE_FAILED'),
       error instanceof Error ? error.message : 'Unable to release claim.',
     );
   }
@@ -373,7 +373,7 @@ export async function teamClaimTransfer(
   if (options.to === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_CLAIM_TRANSFER_TARGET_REQUIRED',
+      'STARCODE_CLAIM_TRANSFER_TARGET_REQUIRED',
       'team transfer requires --to <actorId>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -398,7 +398,7 @@ export async function teamClaimTransfer(
         (claim) => claim.predecessorClaimId === claimId,
       );
       if (successorClaim === undefined) {
-        throw new Error('MANCODE_REMOTE_RECEIPT_MISMATCH');
+        throw new Error('STARCODE_REMOTE_RECEIPT_MISMATCH');
       }
       return printV3Result(options.json, {
         schemaVersion: 1,
@@ -425,7 +425,7 @@ export async function teamClaimTransfer(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_CLAIM_TRANSFER_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_CLAIM_TRANSFER_FAILED'),
       error instanceof Error ? error.message : 'Unable to transfer claim.',
     );
   }
@@ -443,7 +443,7 @@ export async function teamClaimReclaim(
   if (options.reason === undefined || !options.reason.trim()) {
     return printV3Error(
       options.json,
-      'MANCODE_RECLAIM_REASON_REQUIRED',
+      'STARCODE_RECLAIM_REASON_REQUIRED',
       'team reclaim requires --reason <text>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -482,7 +482,7 @@ export async function teamClaimReclaim(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_CLAIM_RECLAIM_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_CLAIM_RECLAIM_FAILED'),
       error instanceof Error ? error.message : 'Unable to reclaim claim.',
     );
   }
@@ -534,7 +534,7 @@ export async function teamClaimRevalidate(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_CLAIM_REVALIDATE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_CLAIM_REVALIDATE_FAILED'),
       error instanceof Error ? error.message : 'Unable to revalidate claim.',
     );
   }
@@ -547,7 +547,7 @@ export async function teamIdentityShow(
   try {
     const project = await readV3CommandProject(rootDir);
     const actor = await readLocalActor(project.projectRoot);
-    if (actor === null) throw new Error('MANCODE_LOCAL_ACTOR_REQUIRED');
+    if (actor === null) throw new Error('STARCODE_LOCAL_ACTOR_REQUIRED');
     const sharedProfile = await readSharedActorProfile(
       project.projectRoot,
       actor.actorId,
@@ -561,7 +561,7 @@ export async function teamIdentityShow(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_IDENTITY_SHOW_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_IDENTITY_SHOW_FAILED'),
       error instanceof Error ? error.message : 'Unable to read identity.',
     );
   }
@@ -575,7 +575,7 @@ export async function teamDecisionPublish(
   if (options.title === undefined || options.statement === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_CONFIRMED_DECISION_ARGUMENT_INVALID',
+      'STARCODE_CONFIRMED_DECISION_ARGUMENT_INVALID',
       'team decision publish requires --title <text> and --statement <text>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -583,7 +583,7 @@ export async function teamDecisionPublish(
   if (options.confirm !== true) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPLICIT_CONFIRMATION_REQUIRED',
+      'STARCODE_EXPLICIT_CONFIRMATION_REQUIRED',
       'Publishing shared decisions requires --confirm.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -592,23 +592,23 @@ export async function teamDecisionPublish(
     assertSharedTextSafe(options.title, 'confirmed decision title');
     assertSharedTextSafe(options.statement, 'confirmed decision statement');
     if (options.details !== undefined && options.confirmFormatUpgrade !== true)
-      throw new Error('MANCODE_DECISION_FORMAT_UPGRADE_REQUIRED');
+      throw new Error('STARCODE_DECISION_FORMAT_UPGRADE_REQUIRED');
     const detailsText =
       options.details === undefined
         ? undefined
         : await readFile(options.details, 'utf8');
     if (detailsText !== undefined && detailsText.length > 1_000_000)
-      throw new Error('MANCODE_DECISION_DETAILS_TOO_LARGE');
+      throw new Error('STARCODE_DECISION_DETAILS_TOO_LARGE');
     const details =
       detailsText === undefined
         ? undefined
         : parseDecisionDetails(JSON.parse(detailsText));
     const project = await readV3CommandProject(rootDir);
     const actor = await readLocalActor(project.projectRoot);
-    if (actor === null) throw new Error('MANCODE_LOCAL_ACTOR_REQUIRED');
+    if (actor === null) throw new Error('STARCODE_LOCAL_ACTOR_REQUIRED');
     const session = await resolveV3CommandSession(project, options);
     if (session.actorId !== actor.actorId) {
-      throw new Error('MANCODE_SESSION_ACTOR_MISMATCH');
+      throw new Error('STARCODE_SESSION_ACTOR_MISMATCH');
     }
     const joined =
       (await readSharedActorProfile(project.projectRoot, actor.actorId)) !==
@@ -699,7 +699,7 @@ export async function teamDecisionPublish(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_CONFIRMED_DECISION_PUBLISH_FAILED'),
+      v3ErrorCode(error, 'STARCODE_CONFIRMED_DECISION_PUBLISH_FAILED'),
       error instanceof Error
         ? error.message
         : 'Unable to publish the confirmed decision.',
@@ -715,7 +715,7 @@ export async function teamJoin(
   if (options.name === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_ACTOR_NAME_REQUIRED',
+      'STARCODE_ACTOR_NAME_REQUIRED',
       'team join requires --name <displayName>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -723,13 +723,13 @@ export async function teamJoin(
   try {
     const project = await readV3CommandProject(rootDir);
     const actor = await readLocalActor(project.projectRoot);
-    if (actor === null) throw new Error('MANCODE_LOCAL_ACTOR_REQUIRED');
+    if (actor === null) throw new Error('STARCODE_LOCAL_ACTOR_REQUIRED');
     if (actor.displayName !== options.name.trim()) {
-      throw new Error('MANCODE_LOCAL_ACTOR_NAME_MISMATCH');
+      throw new Error('STARCODE_LOCAL_ACTOR_NAME_MISMATCH');
     }
     const session = await resolveV3CommandSession(project, options);
     if (session.actorId !== actor.actorId) {
-      throw new Error('MANCODE_SESSION_ACTOR_MISMATCH');
+      throw new Error('STARCODE_SESSION_ACTOR_MISMATCH');
     }
     const capabilities = capabilitiesFromProjectConfig(project.project.config);
     createAuthorizationBasis({
@@ -772,7 +772,7 @@ export async function teamJoin(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_JOIN_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_JOIN_FAILED'),
       error instanceof Error ? error.message : 'Unable to join team.',
     );
   }
@@ -864,7 +864,7 @@ export async function teamStatus(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_STATUS_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_STATUS_FAILED'),
       error instanceof Error ? error.message : 'Unable to read team status.',
     );
   }
@@ -884,7 +884,7 @@ export async function teamPolicy(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_TEAM_POLICY_ARGUMENT_INVALID',
+      'STARCODE_TEAM_POLICY_ARGUMENT_INVALID',
       'Use: team policy <on|off|auto> --expected-revision <n>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -902,7 +902,7 @@ export async function teamPolicy(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_POLICY_UPDATE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_POLICY_UPDATE_FAILED'),
       error instanceof Error ? error.message : 'Unable to update team policy.',
     );
   }
@@ -939,7 +939,7 @@ export async function teamTransportStatus(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_TRANSPORT_STATUS_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_TRANSPORT_STATUS_FAILED'),
       error instanceof Error
         ? error.message
         : 'Unable to read transport status.',
@@ -961,7 +961,7 @@ export async function teamTransportSet(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_TRANSPORT_SET_ARGUMENT_INVALID',
+      'STARCODE_TRANSPORT_SET_ARGUMENT_INVALID',
       'Use: team transport set <local|git-ref> --expected-config-revision <n> [--remote <name>] [--dry-run].',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -988,7 +988,7 @@ export async function teamTransportSet(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_TRANSPORT_SET_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_TRANSPORT_SET_FAILED'),
       error instanceof Error ? error.message : 'Unable to set transport.',
     );
   }
@@ -1005,7 +1005,7 @@ export async function teamTransportMigrate(
   if (options.to === undefined || expectedConfigRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_TRANSPORT_MIGRATION_ARGUMENT_INVALID',
+      'STARCODE_TRANSPORT_MIGRATION_ARGUMENT_INVALID',
       'Use: team transport migrate --to <local|git-ref> --expected-config-revision <n> --confirm.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1068,7 +1068,7 @@ export async function teamTransportMigrate(
       error instanceof Error ? error.message : 'Unable to migrate transport.';
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TRANSPORT_MIGRATION_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TRANSPORT_MIGRATION_FAILED'),
       `${message} (operationId: ${operationId})`,
     );
   }
@@ -1083,7 +1083,7 @@ export async function teamTransportRecover(
   if (operationIdValue === undefined || options.to === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_TRANSPORT_MIGRATION_RECOVERY_ARGUMENT_INVALID',
+      'STARCODE_TRANSPORT_MIGRATION_RECOVERY_ARGUMENT_INVALID',
       'Use: team transport recover <operationId> --to <local|git-ref>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1116,7 +1116,7 @@ export async function teamTransportRecover(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TRANSPORT_MIGRATION_RECOVERY_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TRANSPORT_MIGRATION_RECOVERY_FAILED'),
       error instanceof Error
         ? error.message
         : 'Unable to recover transport migration.',
@@ -1134,7 +1134,7 @@ export async function teamSyncPull(
     const requestedTask =
       options.task === undefined ? null : parseTaskRef(options.task);
     if (requestedTask?.namespace === 'local') {
-      throw new Error('MANCODE_CLAIM_REQUIRES_SHARED_TASK');
+      throw new Error('STARCODE_CLAIM_REQUIRES_SHARED_TASK');
     }
     const previousCache = await readGitRefTeamCache(
       project.projectRoot,
@@ -1157,7 +1157,7 @@ export async function teamSyncPull(
         (candidate) => candidate.taskRef.taskId === bundle.taskRef.taskId,
       );
       if (ownershipFence === undefined || manifest === null) {
-        throw new Error('MANCODE_REMOTE_OWNERSHIP_FENCE_MISSING');
+        throw new Error('STARCODE_REMOTE_OWNERSHIP_FENCE_MISSING');
       }
       const quarantinePath = await quarantineGitRefTaskBundle(
         project.projectRoot,
@@ -1170,7 +1170,7 @@ export async function teamSyncPull(
       } catch (error) {
         if (
           !(error instanceof Error) ||
-          error.message !== 'MANCODE_TASK_BUNDLE_CODE_UNREACHABLE'
+          error.message !== 'STARCODE_TASK_BUNDLE_CODE_UNREACHABLE'
         ) {
           throw error;
         }
@@ -1243,7 +1243,7 @@ export async function teamSyncPull(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_SYNC_PULL_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_SYNC_PULL_FAILED'),
       error instanceof Error ? error.message : 'Unable to pull team state.',
     );
   }
@@ -1260,7 +1260,7 @@ export async function teamSyncPush(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_TEAM_SYNC_PUSH_ARGUMENT_INVALID',
+      'STARCODE_TEAM_SYNC_PUSH_ARGUMENT_INVALID',
       'Use: team sync push <shared:ULID> --expected-task-revision <n>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1271,7 +1271,7 @@ export async function teamSyncPush(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Sync push requires --expected-task-revision <positive integer>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1280,7 +1280,7 @@ export async function teamSyncPush(
     const project = await readV3CommandProject(rootDir);
     const taskRef = parseTaskRef(options.task);
     if (taskRef.namespace !== 'shared') {
-      throw new Error('MANCODE_REMOTE_COORDINATION_REQUIRES_SHARED_TASK');
+      throw new Error('STARCODE_REMOTE_COORDINATION_REQUIRES_SHARED_TASK');
     }
     const session = await resolveV3CommandSession(project, options);
     const result = await syncGitRefTask({
@@ -1302,7 +1302,7 @@ export async function teamSyncPush(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_SYNC_PUSH_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_SYNC_PUSH_FAILED'),
       error instanceof Error ? error.message : 'Unable to push team state.',
     );
   }
@@ -1327,7 +1327,7 @@ export async function teamConflicts(
     const taskRef =
       options.task === undefined ? undefined : parseTaskRef(options.task);
     if (taskRef?.namespace === 'local') {
-      throw new Error('MANCODE_CLAIM_REQUIRES_SHARED_TASK');
+      throw new Error('STARCODE_CLAIM_REQUIRES_SHARED_TASK');
     }
     const cache = await readGitRefTeamCache(
       project.projectRoot,
@@ -1374,7 +1374,7 @@ export async function teamConflicts(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_CONFLICTS_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_CONFLICTS_FAILED'),
       error instanceof Error ? error.message : 'Unable to inspect conflicts.',
     );
   }
@@ -1406,7 +1406,7 @@ export async function teamCheckpoint(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_CHECKPOINT_ARGUMENT_INVALID',
+      'STARCODE_CHECKPOINT_ARGUMENT_INVALID',
       'Use: team checkpoint <shared:ULID> --expected-task-revision <n> --kind <kind> --summary <text>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1417,7 +1417,7 @@ export async function teamCheckpoint(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Checkpoint creation requires --expected-task-revision <positive integer>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1426,7 +1426,7 @@ export async function teamCheckpoint(
     const project = await readV3CommandProject(rootDir);
     const taskRef = parseTaskRef(options.task);
     if (taskRef.namespace !== 'shared') {
-      throw new Error('MANCODE_TEAM_CHECKPOINT_REQUIRES_SHARED_TASK');
+      throw new Error('STARCODE_TEAM_CHECKPOINT_REQUIRES_SHARED_TASK');
     }
     const session = await resolveV3CommandSession(project, options);
     const result = await createV3Checkpoint({
@@ -1450,7 +1450,7 @@ export async function teamCheckpoint(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_CHECKPOINT_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_CHECKPOINT_FAILED'),
       error instanceof Error ? error.message : 'Unable to create checkpoint.',
     );
   }
@@ -1467,7 +1467,7 @@ export async function teamClaim(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_CLAIM_ARGUMENT_INVALID',
+      'STARCODE_CLAIM_ARGUMENT_INVALID',
       'Use: team claim <shared:ULID> --expected-task-revision <n> --path <glob> or --module <name>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1478,7 +1478,7 @@ export async function teamClaim(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Claim acquisition requires --expected-task-revision <positive integer>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1487,7 +1487,7 @@ export async function teamClaim(
     const project = await readV3CommandProject(rootDir);
     const taskRef = parseTaskRef(options.task);
     if (taskRef.namespace !== 'shared') {
-      throw new Error('MANCODE_CLAIM_REQUIRES_SHARED_TASK');
+      throw new Error('STARCODE_CLAIM_REQUIRES_SHARED_TASK');
     }
     const session = await resolveV3CommandSession(project, options);
     const scope = {
@@ -1530,7 +1530,7 @@ export async function teamClaim(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_CLAIM_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_CLAIM_FAILED'),
       error instanceof Error ? error.message : 'Unable to acquire claim.',
     );
   }
@@ -1548,7 +1548,7 @@ export async function teamHandoffDraft(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_HANDOFF_DRAFT_ARGUMENT_INVALID',
+      'STARCODE_HANDOFF_DRAFT_ARGUMENT_INVALID',
       'Use: team handoff draft <shared:ULID> --expected-task-revision <n> --to <actorId>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1559,7 +1559,7 @@ export async function teamHandoffDraft(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Handoff draft requires --expected-task-revision <positive integer>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1568,7 +1568,7 @@ export async function teamHandoffDraft(
     const project = await readV3CommandProject(rootDir);
     const taskRef = parseTaskRef(options.task);
     if (taskRef.namespace !== 'shared') {
-      throw new Error('MANCODE_HANDOFF_REQUIRES_SHARED_TASK');
+      throw new Error('STARCODE_HANDOFF_REQUIRES_SHARED_TASK');
     }
     const session = await resolveV3CommandSession(project, options);
     if (requireGitRefSync(project.project.config, options.sync)) {
@@ -1638,7 +1638,7 @@ export async function teamHandoffDraft(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_HANDOFF_DRAFT_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_HANDOFF_DRAFT_FAILED'),
       error instanceof Error ? error.message : 'Unable to draft handoff.',
     );
   }
@@ -1718,7 +1718,7 @@ export async function teamHandoffAccept(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_TEAM_HANDOFF_ACCEPT_FAILED'),
+      v3ErrorCode(error, 'STARCODE_TEAM_HANDOFF_ACCEPT_FAILED'),
       error instanceof Error ? error.message : 'Unable to accept handoff.',
     );
   }
@@ -1731,7 +1731,7 @@ export async function teamHandoffReject(
   if (options.reason === undefined || !options.reason.trim()) {
     return printV3Error(
       options.json,
-      'MANCODE_HANDOFF_REJECTION_REASON_REQUIRED',
+      'STARCODE_HANDOFF_REJECTION_REASON_REQUIRED',
       'team handoff reject requires --reason <text>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1805,7 +1805,10 @@ async function runHandoffTransition(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, `MANCODE_TEAM_HANDOFF_${intent.toUpperCase()}_FAILED`),
+      v3ErrorCode(
+        error,
+        `STARCODE_TEAM_HANDOFF_${intent.toUpperCase()}_FAILED`,
+      ),
       error instanceof Error ? error.message : `Unable to ${intent} handoff.`,
     );
   }
@@ -1828,7 +1831,7 @@ function handoffArgumentError(
 ): number {
   return printV3Error(
     options.json,
-    'MANCODE_HANDOFF_ARGUMENT_INVALID',
+    'STARCODE_HANDOFF_ARGUMENT_INVALID',
     `Use: team handoff ${action} <handoffId> --expected-revision <n>.`,
     EXIT_V3_INVALID_ARGUMENT,
   );
@@ -1839,7 +1842,7 @@ function handoffExpectedRevisionError(
 ): number {
   return printV3Error(
     options.json,
-    'MANCODE_EXPECTED_REVISION_REQUIRED',
+    'STARCODE_EXPECTED_REVISION_REQUIRED',
     'Handoff transition requires --expected-revision <positive integer>.',
     EXIT_V3_INVALID_ARGUMENT,
   );
@@ -1850,10 +1853,10 @@ function requireGitRefSync(
   sync: boolean | undefined,
 ): boolean {
   if (config.transport.mode === 'git-ref') {
-    if (sync !== true) throw new Error('MANCODE_EXPLICIT_SYNC_REQUIRED');
+    if (sync !== true) throw new Error('STARCODE_EXPLICIT_SYNC_REQUIRED');
     return true;
   }
-  if (sync === true) throw new Error('MANCODE_TRANSPORT_UNAVAILABLE');
+  if (sync === true) throw new Error('STARCODE_TRANSPORT_UNAVAILABLE');
   return false;
 }
 
@@ -1862,7 +1865,7 @@ function requireClaimResult<T extends { claimId: string }>(
   claimId: string,
 ): T {
   const claim = claims.find((candidate) => candidate.claimId === claimId);
-  if (claim === undefined) throw new Error('MANCODE_REMOTE_RECEIPT_MISMATCH');
+  if (claim === undefined) throw new Error('STARCODE_REMOTE_RECEIPT_MISMATCH');
   return claim;
 }
 
@@ -1873,7 +1876,7 @@ function claimTransitionExpectedRevision(
   if (options.claimId === undefined || options.expectedRevision === undefined) {
     printV3Error(
       options.json,
-      'MANCODE_CLAIM_ARGUMENT_INVALID',
+      'STARCODE_CLAIM_ARGUMENT_INVALID',
       `Use: team ${action} <claimId> --expected-revision <n>.`,
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1883,7 +1886,7 @@ function claimTransitionExpectedRevision(
   if (expectedRevision === null) {
     printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Claim mutation requires --expected-revision <positive integer>.',
       EXIT_V3_INVALID_ARGUMENT,
     );
@@ -1892,19 +1895,19 @@ function claimTransitionExpectedRevision(
 }
 
 function parseClaimId(value: string): Ulid {
-  return parseUlidArgument(value, 'MANCODE_CLAIM_ID_INVALID');
+  return parseUlidArgument(value, 'STARCODE_CLAIM_ID_INVALID');
 }
 
 function parseClaimTtlDuration(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;
   const match = /^(?<amount>[1-9][0-9]*)(?<unit>ms|s|m|h|d)$/.exec(value);
   if (match?.groups === undefined) {
-    throw new Error('MANCODE_CLAIM_TTL_INVALID');
+    throw new Error('STARCODE_CLAIM_TTL_INVALID');
   }
   const rawAmount = match.groups.amount;
   const unit = match.groups.unit;
   if (rawAmount === undefined || unit === undefined) {
-    throw new Error('MANCODE_CLAIM_TTL_INVALID');
+    throw new Error('STARCODE_CLAIM_TTL_INVALID');
   }
   const amount = Number(rawAmount);
   const multipliers: Record<string, number> = {
@@ -1920,17 +1923,17 @@ function parseClaimTtlDuration(value: string | undefined): number | undefined {
     !Number.isSafeInteger(amount) ||
     amount > Math.floor(Number.MAX_SAFE_INTEGER / multiplier)
   ) {
-    throw new Error('MANCODE_CLAIM_TTL_INVALID');
+    throw new Error('STARCODE_CLAIM_TTL_INVALID');
   }
   return amount * multiplier;
 }
 
 function parseActorId(value: string): Ulid {
-  return parseUlidArgument(value, 'MANCODE_ACTOR_ID_INVALID');
+  return parseUlidArgument(value, 'STARCODE_ACTOR_ID_INVALID');
 }
 
 function parseHandoffId(value: string): Ulid {
-  return parseUlidArgument(value, 'MANCODE_HANDOFF_ID_INVALID');
+  return parseUlidArgument(value, 'STARCODE_HANDOFF_ID_INVALID');
 }
 
 function parseUlidArgument(value: string, errorCode: string): Ulid {
@@ -1946,7 +1949,7 @@ function parseTransportMode(
   value: string,
 ): ProjectConfigV1['transport']['mode'] {
   if (value !== 'local' && value !== 'git-ref') {
-    throw new Error('MANCODE_TRANSPORT_MODE_INVALID');
+    throw new Error('STARCODE_TRANSPORT_MODE_INVALID');
   }
   return value;
 }
@@ -1957,7 +1960,7 @@ function migrationTargetRemote(
 ): string | null {
   if (mode === 'local') {
     if (remote !== undefined) {
-      throw new Error('MANCODE_TRANSPORT_MIGRATION_REMOTE_INVALID');
+      throw new Error('STARCODE_TRANSPORT_MIGRATION_REMOTE_INVALID');
     }
     return null;
   }

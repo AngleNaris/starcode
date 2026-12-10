@@ -51,7 +51,7 @@ describe('operation crash recovery matrix', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-operation-crash-matrix-${Date.now()}-${Math.random()
+      `starcode-operation-crash-matrix-${Date.now()}-${Math.random()
         .toString(16)
         .slice(2)}`,
     );
@@ -82,7 +82,7 @@ describe('operation crash recovery matrix', () => {
     await createV3Workflow({
       projectRoot: root,
       task: 'Exercise every durable operation crash boundary.',
-      workflowMode: 'man',
+      workflowMode: 'star',
       sessionId,
       client: 'vitest',
       taskId: taskRef.taskId,
@@ -92,172 +92,182 @@ describe('operation crash recovery matrix', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
-  it('executes safe abort or forward repair at every declared crash point', async () => {
-    let exercised = 0;
-    for (const definition of Object.values(OPERATION_DEFINITIONS)) {
-      // Reframe repair validates its semantic archive, plan, checkpoint, and
-      // aggregate bundle. Its real payload matrix is covered separately by
-      // v3-reframe-recovery-contracts rather than this synthetic plan writer.
-      if (definition.type === 'reframe') continue;
-      for (const fixture of OPERATION_CRASH_FIXTURES[definition.type]) {
-        exercised += 1;
-        const operationId = nextId();
-        const initialPlan = await readOptionalPlan(root, taskRef);
-        const businessSteps = definition.steps.filter(
-          (step) => step.visibility === 'business_write',
-        );
-        let beforeContent = initialPlan;
-        const actions = businessSteps.map((step, index) => {
-          const targetContent = `# Crash matrix\n\n${definition.type}:${fixture.crashAfter}:${index}\n`;
-          const action = createTaskAuthorityFileRecoveryAction({
-            stepId: step.id,
+  it(
+    'executes safe abort or forward repair at every declared crash point',
+    async () => {
+      let exercised = 0;
+      for (const definition of Object.values(OPERATION_DEFINITIONS)) {
+        // Reframe repair validates its semantic archive, plan, checkpoint, and
+        // aggregate bundle. Its real payload matrix is covered separately by
+        // v3-reframe-recovery-contracts rather than this synthetic plan writer.
+        if (definition.type === 'reframe') continue;
+        for (const fixture of OPERATION_CRASH_FIXTURES[definition.type]) {
+          exercised += 1;
+          const operationId = nextId();
+          const initialPlan = await readOptionalPlan(root, taskRef);
+          const businessSteps = definition.steps.filter(
+            (step) => step.visibility === 'business_write',
+          );
+          let beforeContent = initialPlan;
+          const actions = businessSteps.map((step, index) => {
+            const targetContent = `# Crash matrix\n\n${definition.type}:${fixture.crashAfter}:${index}\n`;
+            const action = createTaskAuthorityFileRecoveryAction({
+              stepId: step.id,
+              taskRef,
+              fileName: 'plan.md',
+              beforeContent,
+              targetContent,
+            });
+            beforeContent = targetContent;
+            return action;
+          });
+          const actionByStep = new Map(
+            actions.map((action) => [action.stepId, action]),
+          );
+          const requiredLocks = requiredKeys(definition.type, taskRef, 'locks');
+          const expectedRevisions = Object.fromEntries(
+            requiredKeys(definition.type, taskRef, 'revisions').map((key) => [
+              key,
+              key === taskEntityKey(taskRef) ? 1 : 0,
+            ]),
+          );
+          const context = await openV3TaskOperation({
+            projectRoot: root,
             taskRef,
-            fileName: 'plan.md',
-            beforeContent,
-            targetContent,
-          });
-          beforeContent = targetContent;
-          return action;
-        });
-        const actionByStep = new Map(
-          actions.map((action) => [action.stepId, action]),
-        );
-        const requiredLocks = requiredKeys(definition.type, taskRef, 'locks');
-        const expectedRevisions = Object.fromEntries(
-          requiredKeys(definition.type, taskRef, 'revisions').map((key) => [
-            key,
-            key === taskEntityKey(taskRef) ? 1 : 0,
-          ]),
-        );
-        const context = await openV3TaskOperation({
-          projectRoot: root,
-          taskRef,
-          sessionId,
-          expectedTaskRevision: 1,
-          operationId,
-          extraEntityLocks: requiredLocks.filter(
-            (key) => key !== taskEntityKey(taskRef),
-          ),
-          now: new Date(NOW.getTime() + nextIdOffset),
-        });
-        try {
-          const payload = parseOperationRecoveryPayload({
-            schemaVersion: 1,
-            operationId,
-            type: definition.type,
-            primaryStoreId: context.homeStore.storeId,
-            actions,
-            noOpStepIds: [],
-          });
-          const prepared: OperationJournalV1 = {
-            schemaVersion: 1,
-            operationId,
-            type: definition.type,
-            state: 'prepared',
-            primaryStoreId: context.homeStore.storeId,
-            checkoutId: context.runtime.checkoutId,
-            secondaryReservations: [],
-            actorId,
             sessionId,
-            authorizationBasis: {
+            expectedTaskRevision: 1,
+            operationId,
+            extraEntityLocks: requiredLocks.filter(
+              (key) => key !== taskEntityKey(taskRef),
+            ),
+            now: new Date(NOW.getTime() + nextIdOffset),
+          });
+          try {
+            const payload = parseOperationRecoveryPayload({
               schemaVersion: 1,
-              action: definition.authorizationActions[0],
+              operationId,
+              type: definition.type,
+              primaryStoreId: context.homeStore.storeId,
+              actions,
+              noOpStepIds: [],
+            });
+            const prepared: OperationJournalV1 = {
+              schemaVersion: 1,
+              operationId,
+              type: definition.type,
+              state: 'prepared',
+              primaryStoreId: context.homeStore.storeId,
+              checkoutId: context.runtime.checkoutId,
+              secondaryReservations: [],
               actorId,
               sessionId,
-              trustBoundary: 'repo-collaborators',
-              decisionDigest: `sha256:${'a'.repeat(64)}`,
-              authorizedAt: NOW.toISOString(),
-            },
-            recoveryPayloadDigest: operationRecoveryPayloadDigest(payload),
-            entityLocks: context.entityLocks,
-            expectedRevisions,
-            steps: definition.steps.map((step) => ({
-              id: step.id,
-              state: 'pending',
-            })),
-            startedAt: NOW.toISOString(),
-            updatedAt: NOW.toISOString(),
-          };
-          assertOperationJournalMatchesDefinition(prepared);
-          assertOperationRecoveryPayloadCoversJournal(prepared, payload);
+              authorizationBasis: {
+                schemaVersion: 1,
+                action: definition.authorizationActions[0],
+                actorId,
+                sessionId,
+                trustBoundary: 'repo-collaborators',
+                decisionDigest: `sha256:${'a'.repeat(64)}`,
+                authorizedAt: NOW.toISOString(),
+              },
+              recoveryPayloadDigest: operationRecoveryPayloadDigest(payload),
+              entityLocks: context.entityLocks,
+              expectedRevisions,
+              steps: definition.steps.map((step) => ({
+                id: step.id,
+                state: 'pending',
+              })),
+              startedAt: NOW.toISOString(),
+              updatedAt: NOW.toISOString(),
+            };
+            assertOperationJournalMatchesDefinition(prepared);
+            assertOperationRecoveryPayloadCoversJournal(prepared, payload);
 
-          await expect(
-            withOperationCrashInjectionForTesting(fixture, async () => {
-              await writeOperationRecoveryPayload(context.homeStore, payload);
-              let journal = await createPreparedOperationJournal(
-                context.homeStore,
-                prepared,
-              );
-              if (fixture.crashAfter === 'prepared') {
-                throwIfOperationCrashInjected(definition.type, 'prepared');
-              }
-              for (const step of definition.steps) {
-                if (step.id === 'commit') {
-                  journal = await commitTaskOperation(context, journal);
-                  continue;
-                }
-                journal = await advanceTaskOperation(
-                  context,
-                  journal,
-                  step.id,
-                  step.visibility === 'preparation',
+            await expect(
+              withOperationCrashInjectionForTesting(fixture, async () => {
+                await writeOperationRecoveryPayload(context.homeStore, payload);
+                let journal = await createPreparedOperationJournal(
+                  context.homeStore,
+                  prepared,
                 );
-                if (step.visibility === 'business_write') {
-                  const action = actionByStep.get(step.id);
-                  if (action === undefined) {
-                    throw new Error('missing crash matrix recovery action');
-                  }
-                  await writeTaskAuthorityFile(
-                    context,
-                    'plan.md',
-                    action.targetContent,
-                  );
+                if (fixture.crashAfter === 'prepared') {
+                  throwIfOperationCrashInjected(definition.type, 'prepared');
                 }
-              }
-              return journal;
-            }),
-          ).rejects.toThrow('MANCODE_TEST_OPERATION_CRASH_INJECTED');
-        } finally {
-          await context.release();
-        }
+                for (const step of definition.steps) {
+                  if (step.id === 'commit') {
+                    journal = await commitTaskOperation(context, journal);
+                    continue;
+                  }
+                  journal = await advanceTaskOperation(
+                    context,
+                    journal,
+                    step.id,
+                    step.visibility === 'preparation',
+                  );
+                  if (step.visibility === 'business_write') {
+                    const action = actionByStep.get(step.id);
+                    if (action === undefined) {
+                      throw new Error('missing crash matrix recovery action');
+                    }
+                    await writeTaskAuthorityFile(
+                      context,
+                      'plan.md',
+                      action.targetContent,
+                    );
+                  }
+                }
+                return journal;
+              }),
+            ).rejects.toThrow('STARCODE_TEST_OPERATION_CRASH_INJECTED');
+          } finally {
+            await context.release();
+          }
 
-        const recovered = await executeOperationRecovery({
-          projectRoot: root,
-          operationId,
-          actorId,
-          sessionId,
-          mode: fixture.expectedRecovery === 'safe_abort' ? 'abort' : 'repair',
-        });
-        if (fixture.crashAfter === 'commit') {
-          expect(recovered).toMatchObject({
-            state: 'already_terminal',
-            journal: { state: 'committed' },
+          const recovered = await executeOperationRecovery({
+            projectRoot: root,
+            operationId,
+            actorId,
+            sessionId,
+            mode:
+              fixture.expectedRecovery === 'safe_abort' ? 'abort' : 'repair',
           });
-        } else if (fixture.expectedRecovery === 'safe_abort') {
-          expect(recovered).toMatchObject({
-            state: 'aborted',
-            journal: { state: 'aborted' },
-          });
-          expect(await readOptionalPlan(root, taskRef)).toBe(initialPlan);
-        } else {
-          expect(recovered).toMatchObject({
-            state: 'repaired',
-            journal: { state: 'committed' },
-          });
-          expect(await readOptionalPlan(root, taskRef)).toBe(
-            actions.at(-1)?.targetContent,
-          );
+          if (fixture.crashAfter === 'commit') {
+            expect(recovered).toMatchObject({
+              state: 'already_terminal',
+              journal: { state: 'committed' },
+            });
+          } else if (fixture.expectedRecovery === 'safe_abort') {
+            expect(recovered).toMatchObject({
+              state: 'aborted',
+              journal: { state: 'aborted' },
+            });
+            expect(await readOptionalPlan(root, taskRef)).toBe(initialPlan);
+          } else {
+            expect(recovered).toMatchObject({
+              state: 'repaired',
+              journal: { state: 'committed' },
+            });
+            expect(await readOptionalPlan(root, taskRef)).toBe(
+              actions.at(-1)?.targetContent,
+            );
+          }
         }
       }
-    }
 
-    expect(exercised).toBeGreaterThan(
-      Object.keys(OPERATION_DEFINITIONS).length,
-    );
-  }, 45_000);
+      expect(exercised).toBeGreaterThan(
+        Object.keys(OPERATION_DEFINITIONS).length,
+      );
+    },
+    process.platform === 'win32' ? 180_000 : 45_000,
+  );
 
   function nextId(): Ulid {
     const value = id(nextIdOffset);

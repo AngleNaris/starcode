@@ -60,9 +60,9 @@ export function createSessionIdentityProvider(
           propagatesToCommands: true,
         };
       }
-      const environmentSessionId = input.environment.MANCODE_SESSION_ID;
+      const environmentSessionId = input.environment.STARCODE_SESSION_ID;
       if (environmentSessionId) {
-        assertUlid(environmentSessionId, 'MANCODE_SESSION_ID');
+        assertUlid(environmentSessionId, 'STARCODE_SESSION_ID');
         return {
           internalSessionId: environmentSessionId,
           source: 'env',

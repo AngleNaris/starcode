@@ -18,11 +18,16 @@ describe('coaching staff agents', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-agents-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-agents-'));
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   describe('agent specs', () => {
@@ -67,7 +72,7 @@ describe('coaching staff agents', () => {
       expect(SCOUT_AGENT.body).toMatch(/Authority:.*结构化文件/);
       expect(SCOUT_AGENT.body).toMatch(/Existing workflows:.*no change/);
       expect(SCOUT_AGENT.body).toContain('NEEDS_REALIGNMENT');
-      expect(SCOUT_AGENT.body).toContain('MANCODE_REFRAME_REQUIRED');
+      expect(SCOUT_AGENT.body).toContain('STARCODE_REFRAME_REQUIRED');
       expect(SCOUT_AGENT.body).toMatch(/不(?:要)?调用通用.*workflow update/);
       expect(SCOUT_AGENT.body).not.toMatch(
         /workflow update[^\n]*--status blocked/,
@@ -110,7 +115,7 @@ describe('coaching staff agents', () => {
       expect(PLAN_COACH_AGENT.body).toContain('stop_conditions:');
       expect(PLAN_COACH_AGENT.body).toContain('Domain Matrix');
       expect(PLAN_COACH_AGENT.body).toContain('NEEDS_REALIGNMENT');
-      expect(PLAN_COACH_AGENT.body).toContain('MANCODE_REFRAME_REQUIRED');
+      expect(PLAN_COACH_AGENT.body).toContain('STARCODE_REFRAME_REQUIRED');
       expect(PLAN_COACH_AGENT.body).toMatch(/重复检查.*同一类诊断/);
       expect(PLAN_COACH_AGENT.body).not.toMatch(
         /workflow update[^\n]*--status blocked/,
@@ -144,7 +149,7 @@ describe('coaching staff agents', () => {
       }
       expect(HEAD_COACH_AGENT.body).toMatch(/不自动改变 mode/);
       expect(HEAD_COACH_AGENT.body).toContain('NEEDS_REALIGNMENT');
-      expect(HEAD_COACH_AGENT.body).toContain('MANCODE_REFRAME_REQUIRED');
+      expect(HEAD_COACH_AGENT.body).toContain('STARCODE_REFRAME_REQUIRED');
       expect(HEAD_COACH_AGENT.body).toMatch(/这是只读诊断/);
       expect(HEAD_COACH_AGENT.body).toContain(
         ACCEPTED_STATE_NARRATIVE_GUIDANCE,

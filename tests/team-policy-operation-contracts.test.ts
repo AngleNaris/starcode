@@ -31,7 +31,7 @@ describe('team policy/config audit projection durability', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-team-policy-operation-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-team-policy-operation-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
     actorId = id(4);
@@ -59,7 +59,12 @@ describe('team policy/config audit projection durability', () => {
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('commits a policy update and leaves a replayable audit outbox item when event storage is unavailable', async () => {
@@ -148,9 +153,20 @@ describe('team policy/config audit projection durability', () => {
 });
 
 async function blockTeamEventWrites(projectRoot: string): Promise<string> {
-  const target = path.join(projectRoot, '.mancode', 'shared', 'team', 'events');
+  const target = path.join(
+    projectRoot,
+    '.starcode',
+    'shared',
+    'team',
+    'events',
+  );
   await mkdir(path.dirname(target), { recursive: true });
-  await rm(target, { recursive: true, force: true });
+  await rm(target, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
   await writeFile(target, 'event writes deliberately blocked\n');
   return target;
 }

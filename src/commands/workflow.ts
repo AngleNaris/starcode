@@ -3,7 +3,6 @@ import path from 'node:path';
 import { mergeV3ChildResult } from '../context/child-result-merge.js';
 import { parseExecutionPolicy } from '../context/execution-ledger.js';
 import { type Ulid, assertUlid } from '../context/ids.js';
-import { isManDelivery } from '../context/man-delivery-runtime.js';
 import { parseSchemaManifest } from '../context/manifest.js';
 import { reviseV3Plan } from '../context/plan-revision.js';
 import {
@@ -21,6 +20,7 @@ import {
   completeV3SoloHandoff,
   startV3SoloHandoff,
 } from '../context/solo-handoff.js';
+import { isStarDelivery } from '../context/star-delivery-runtime.js';
 import { completeV3Task } from '../context/task-complete.js';
 import {
   formatTaskRef,
@@ -97,8 +97,8 @@ import {
   updateGitRefWorkflow,
 } from '../team/git-ref-workflow-operation.js';
 import { executionCommand } from './execution.js';
-import { manDeliveryCommand } from './man-delivery.js';
 import { normalizeRequirementsInput } from './requirements-input.js';
+import { starDeliveryCommand } from './star-delivery.js';
 import {
   commandClient,
   printV3Error,
@@ -171,7 +171,7 @@ interface WorkflowView extends WorkflowMeta {
 }
 
 /**
- * `mancode workflow` 子命令。
+ * `starcode workflow` 子命令。
  *
  * 支持：
  * - list：列出 workflow
@@ -188,7 +188,7 @@ export async function workflow(
   if (options.executionPolicy && subcommand !== 'create') {
     return printV3Error(
       options.json,
-      'MANCODE_EXECUTION_POLICY_CREATE_ONLY',
+      'STARCODE_EXECUTION_POLICY_CREATE_ONLY',
       'An execution policy can only be selected when creating a new task.',
     );
   }
@@ -199,30 +199,30 @@ export async function workflow(
   if (options.executionPolicy || subcommand === 'execution') {
     return printV3Error(
       options.json,
-      'MANCODE_EXECUTION_REQUIRES_CONTINUITY',
+      'STARCODE_EXECUTION_REQUIRES_CONTINUITY',
       'Execution gates require an explicitly opted-in Continuity task.',
     );
   }
   if (options.delivery || subcommand === 'delivery') {
     return printV3Error(
       options.json,
-      'MANCODE_MAN_DELIVERY_REQUIRES_CONTINUITY',
-      'Man delivery requires Continuity; legacy workflows are unchanged.',
+      'STARCODE_STAR_DELIVERY_REQUIRES_CONTINUITY',
+      'Star delivery requires Continuity; legacy workflows are unchanged.',
     );
   }
-  if (!(await pathExists(path.join(rootDir, '.mancode', 'state.json')))) {
+  if (!(await pathExists(path.join(rootDir, '.starcode', 'state.json')))) {
     if (v3Activation !== null) {
       return printV3Error(
         options.json,
-        'MANCODE_V3_WRITE_REQUIRES_ACTIVATION',
-        'This project has staged mancode context but remains in dual-read migration. Use legacy workflows until activation.',
+        'STARCODE_V3_WRITE_REQUIRES_ACTIVATION',
+        'This project has staged starcode context but remains in dual-read migration. Use legacy workflows until activation.',
       );
     }
     if (options.json) {
       console.log(JSON.stringify({ error: 'not initialized' }, null, 2));
     } else {
-      console.error('✗  mancode not initialized.');
-      console.error('   Run `mancode init` to get started.');
+      console.error('✗  starcode not initialized.');
+      console.error('   Run `starcode init` to get started.');
     }
     return EXIT_NOT_INITIALIZED;
   }
@@ -260,7 +260,7 @@ export async function workflow(
       } else {
         console.error(`✗  Invalid workflow subcommand: ${subcommand}`);
         console.error(
-          '   Use: create <man|manba|manteam> <task> | requirements <taskId> finalize --file <path> | verify <taskId> <init|record|require-manual|confirm-manual|show> | decide <taskId> --plan-decision <plan_only|governed_execution> | handoff <taskId> --to solo | review <taskId> <init|complete|remediate|skip|show> | list | show <taskId> | clean',
+          '   Use: create <star|starba|starteam> <task> | requirements <taskId> finalize --file <path> | verify <taskId> <init|record|require-manual|confirm-manual|show> | decide <taskId> --plan-decision <plan_only|governed_execution> | handoff <taskId> --to solo | review <taskId> <init|complete|remediate|skip|show> | list | show <taskId> | clean',
         );
       }
       return EXIT_INVALID_ARG;
@@ -274,7 +274,7 @@ type WorkflowV3Handler = (
 ) => number | Promise<number>;
 
 const WORKFLOW_V3_HANDLERS = {
-  delivery: manDeliveryCommand,
+  delivery: starDeliveryCommand,
   execution: executionCommand,
   create: workflowCreateV3,
   list: workflowListV3,
@@ -312,7 +312,7 @@ async function workflowV3(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_V3_OPERATION_NOT_IMPLEMENTED',
+      'STARCODE_V3_OPERATION_NOT_IMPLEMENTED',
       `Unknown workflow subcommand: ${subcommand}. Use one of: ${WORKFLOW_SUBCOMMANDS.join(', ')}.`,
     );
   }
@@ -336,7 +336,7 @@ async function workflowListV3(
   if (args.length !== 0) {
     return printV3Error(
       options.json,
-      'MANCODE_WORKFLOW_LIST_ARGUMENT_INVALID',
+      'STARCODE_WORKFLOW_LIST_ARGUMENT_INVALID',
       'Use: workflow list [--json].',
       EXIT_INVALID_ARG,
     );
@@ -351,14 +351,14 @@ async function workflowListV3(
       });
     }
     if (workflows.length === 0) {
-      console.log('No mancode workflows.');
+      console.log('No starcode workflows.');
       return EXIT_OK;
     }
     const active = workflows.filter((item) =>
       ['in_progress', 'planned', 'blocked'].includes(item.status),
     ).length;
     console.log(
-      `mancode workflows (${workflows.length} total, ${active} active)`,
+      `starcode workflows (${workflows.length} total, ${active} active)`,
     );
     console.log('');
     for (const metadata of workflows) {
@@ -368,10 +368,10 @@ async function workflowListV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_WORKFLOW_LIST_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_WORKFLOW_LIST_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to list mancode workflows.',
+        : 'Unable to list starcode workflows.',
     );
   }
 }
@@ -385,7 +385,7 @@ async function workflowShowV3(
   if (!requested || args.length !== 1) {
     return printV3Error(
       options.json,
-      'MANCODE_WORKFLOW_SHOW_ARGUMENT_INVALID',
+      'STARCODE_WORKFLOW_SHOW_ARGUMENT_INVALID',
       'Use: workflow show <namespace:ULID> [--json].',
       EXIT_INVALID_ARG,
     );
@@ -434,10 +434,10 @@ async function workflowShowV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_WORKFLOW_SHOW_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_WORKFLOW_SHOW_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to show the mancode workflow.',
+        : 'Unable to show the starcode workflow.',
     );
   }
 }
@@ -452,7 +452,7 @@ async function workflowArtifactShowV3(
   if (!task || action !== 'show' || !artifactId || args.length !== 3) {
     return printV3Error(
       options.json,
-      `MANCODE_${kind.toUpperCase()}_SHOW_ARGUMENT_INVALID`,
+      `STARCODE_${kind.toUpperCase()}_SHOW_ARGUMENT_INVALID`,
       `Use: workflow ${kind} <namespace:ULID> show <${kind}Id> [--json].`,
       EXIT_INVALID_ARG,
     );
@@ -468,7 +468,7 @@ async function workflowArtifactShowV3(
         artifactId,
       );
       if (checkpoint === null || !sameTaskRef(checkpoint.taskRef, taskRef)) {
-        throw new Error('MANCODE_CHECKPOINT_NOT_FOUND');
+        throw new Error('STARCODE_CHECKPOINT_NOT_FOUND');
       }
       return printV3Result(options.json, {
         schemaVersion: 1,
@@ -496,7 +496,7 @@ async function workflowArtifactShowV3(
         archive,
       )) === null
     ) {
-      throw new Error('MANCODE_REFRAME_ARCHIVE_NOT_FOUND');
+      throw new Error('STARCODE_REFRAME_ARCHIVE_NOT_FOUND');
     }
     return printV3Result(options.json, {
       schemaVersion: 1,
@@ -508,10 +508,10 @@ async function workflowArtifactShowV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, `MANCODE_V3_${kind.toUpperCase()}_SHOW_FAILED`),
+      v3ErrorCode(error, `STARCODE_V3_${kind.toUpperCase()}_SHOW_FAILED`),
       error instanceof Error
         ? error.message
-        : `Unable to show the mancode ${kind}.`,
+        : `Unable to show the starcode ${kind}.`,
     );
   }
 }
@@ -519,8 +519,8 @@ async function workflowArtifactShowV3(
 function workflowCleanV3(options: WorkflowOptions): number {
   return printV3Error(
     options.json,
-    'MANCODE_V3_WORKFLOW_CLEAN_UNSUPPORTED',
-    'Continuity workflow authority is durable and is not deleted by workflow clean. Use `mancode context compact --dry-run` to inspect eligible runtime retention records.',
+    'STARCODE_V3_WORKFLOW_CLEAN_UNSUPPORTED',
+    'Continuity workflow authority is durable and is not deleted by workflow clean. Use `starcode context compact --dry-run` to inspect eligible runtime retention records.',
     EXIT_INVALID_ARG,
   );
 }
@@ -537,7 +537,7 @@ function formatV3WorkflowRow(metadata: WorkflowMetadataV3): string {
 }
 
 function maxV3WorkflowStep(mode: WorkflowMetadataV3['workflowMode']): number {
-  return mode === 'manba' ? 5 : 9;
+  return mode === 'starba' ? 5 : 9;
 }
 
 async function workflowUpdateV3(
@@ -549,7 +549,7 @@ async function workflowUpdateV3(
   if (!task || args.length !== 1) {
     return printV3Error(
       options.json,
-      'MANCODE_WORKFLOW_UPDATE_ARGUMENT_INVALID',
+      'STARCODE_WORKFLOW_UPDATE_ARGUMENT_INVALID',
       'Use: workflow update <namespace:ULID> --expected-revision <n> --status <in_progress|planned|blocked|abandoned> [--blocking-reason <text>].',
       EXIT_INVALID_ARG,
     );
@@ -557,7 +557,7 @@ async function workflowUpdateV3(
   if (options.status === undefined && options.blockingReason === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_WORKFLOW_UPDATE_EMPTY',
+      'STARCODE_WORKFLOW_UPDATE_EMPTY',
       'Workflow update requires --status or --blocking-reason.',
       EXIT_INVALID_ARG,
     );
@@ -572,7 +572,7 @@ async function workflowUpdateV3(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_V3_WORKFLOW_UPDATE_FIELD_UNSUPPORTED',
+      'STARCODE_V3_WORKFLOW_UPDATE_FIELD_UNSUPPORTED',
       'Workflow update only changes lifecycle status and a blocked reason. Use the dedicated requirements, plan, review, verification, scope, complete, or promote command for governed fields.',
       EXIT_INVALID_ARG,
     );
@@ -581,7 +581,7 @@ async function workflowUpdateV3(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Workflow update requires --expected-revision <positive integer>.',
       EXIT_INVALID_ARG,
     );
@@ -594,7 +594,7 @@ async function workflowUpdateV3(
       taskRef.namespace === 'shared'
     ) {
       if (options.sync !== true) {
-        throw new Error('MANCODE_GIT_REF_SYNC_REQUIRED');
+        throw new Error('STARCODE_GIT_REF_SYNC_REQUIRED');
       }
       const session = await resolveV3CommandSession(project, options);
       const result = await updateGitRefWorkflow({
@@ -619,7 +619,7 @@ async function workflowUpdateV3(
       });
     }
     if (options.sync === true) {
-      throw new Error('MANCODE_GIT_REF_SYNC_UNAVAILABLE');
+      throw new Error('STARCODE_GIT_REF_SYNC_UNAVAILABLE');
     }
     const session = await resolveV3CommandSession(project, options);
     const result = await updateV3Workflow({
@@ -643,10 +643,10 @@ async function workflowUpdateV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_WORKFLOW_UPDATE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_WORKFLOW_UPDATE_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to update the mancode workflow lifecycle.',
+        : 'Unable to update the starcode workflow lifecycle.',
     );
   }
 }
@@ -669,7 +669,7 @@ async function workflowChildResultMergeV3(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_CHILD_RESULT_MERGE_ARGUMENT_INVALID',
+      'STARCODE_CHILD_RESULT_MERGE_ARGUMENT_INVALID',
       'Use: workflow child merge <parent-namespace:ULID> <child-namespace:ULID> --expected-revision <parent-revision> --child-revision <child-revision> --summary <text> --next-action <text>.',
       EXIT_INVALID_ARG,
     );
@@ -682,7 +682,7 @@ async function workflowChildResultMergeV3(
   if (expectedParentRevision === null || expectedChildRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Child result merge requires positive --expected-revision and --child-revision values.',
       EXIT_INVALID_ARG,
     );
@@ -712,10 +712,10 @@ async function workflowChildResultMergeV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_CHILD_RESULT_MERGE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_CHILD_RESULT_MERGE_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to merge the mancode child diagnostic result.',
+        : 'Unable to merge the starcode child diagnostic result.',
     );
   }
 }
@@ -733,7 +733,7 @@ async function workflowSoloHandoffV3(
   ) {
     return printV3Error(
       options.json,
-      'MANCODE_SOLO_HANDOFF_ARGUMENT_INVALID',
+      'STARCODE_SOLO_HANDOFF_ARGUMENT_INVALID',
       'Use: workflow handoff <local:ULID> --to solo --expected-revision <n>, or workflow handoff <local:ULID> --complete --expected-revision <n>.',
       EXIT_INVALID_ARG,
     );
@@ -741,7 +741,7 @@ async function workflowSoloHandoffV3(
   if (options.complete === true && options.to !== undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_SOLO_HANDOFF_ARGUMENT_INVALID',
+      'STARCODE_SOLO_HANDOFF_ARGUMENT_INVALID',
       '--complete and --to cannot be combined.',
       EXIT_INVALID_ARG,
     );
@@ -750,7 +750,7 @@ async function workflowSoloHandoffV3(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Solo handoff requires --expected-revision <positive integer>.',
       EXIT_INVALID_ARG,
     );
@@ -783,10 +783,10 @@ async function workflowSoloHandoffV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_SOLO_HANDOFF_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_SOLO_HANDOFF_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to run the mancode solo handoff.',
+        : 'Unable to run the starcode solo handoff.',
     );
   }
 }
@@ -797,11 +797,11 @@ async function workflowPromoteV3(
   options: WorkflowOptions,
 ): Promise<number> {
   const task = args[0];
-  if (!task || args.length !== 1 || options.to !== 'manteam') {
+  if (!task || args.length !== 1 || options.to !== 'starteam') {
     return printV3Error(
       options.json,
-      'MANCODE_PROMOTION_ARGUMENT_INVALID',
-      'Use: workflow promote <local:ULID> --to manteam --expected-revision <n> --confirm-shared.',
+      'STARCODE_PROMOTION_ARGUMENT_INVALID',
+      'Use: workflow promote <local:ULID> --to starteam --expected-revision <n> --confirm-shared.',
       EXIT_INVALID_ARG,
     );
   }
@@ -809,7 +809,7 @@ async function workflowPromoteV3(
   if (expectedSourceRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Workflow promote requires --expected-revision <positive integer>.',
       EXIT_INVALID_ARG,
     );
@@ -817,7 +817,7 @@ async function workflowPromoteV3(
   if (options.confirmShared !== true) {
     return printV3Error(
       options.json,
-      'MANCODE_PRIVACY_CONFIRMATION_REQUIRED',
+      'STARCODE_PRIVACY_CONFIRMATION_REQUIRED',
       'Workflow promote requires --confirm-shared before authority enters shared storage.',
       EXIT_INVALID_ARG,
     );
@@ -825,7 +825,7 @@ async function workflowPromoteV3(
   if (options.sync === true) {
     return printV3Error(
       options.json,
-      'MANCODE_GIT_REF_TRANSPORT_NOT_IMPLEMENTED',
+      'STARCODE_GIT_REF_TRANSPORT_NOT_IMPLEMENTED',
       'Git-ref transport is not implemented for workflow promote.',
       EXIT_INVALID_ARG,
     );
@@ -839,7 +839,7 @@ async function workflowPromoteV3(
         sourceTaskRef: parseTaskRef(task),
         sessionActorId: session.actorId,
         expectedSourceRevision,
-        destinationWorkflowMode: 'manteam',
+        destinationWorkflowMode: 'starteam',
         client: commandClient(options.client),
       });
       return printV3Result(options.json, {
@@ -850,10 +850,10 @@ async function workflowPromoteV3(
     } catch (error) {
       return printV3Error(
         options.json,
-        v3ErrorCode(error, 'MANCODE_V3_WORKFLOW_PROMOTE_FAILED'),
+        v3ErrorCode(error, 'STARCODE_V3_WORKFLOW_PROMOTE_FAILED'),
         error instanceof Error
           ? error.message
-          : 'Unable to preview the mancode workflow promotion.',
+          : 'Unable to preview the starcode workflow promotion.',
       );
     }
   }
@@ -865,7 +865,7 @@ async function workflowPromoteV3(
       sourceTaskRef: parseTaskRef(task),
       sessionId: session.sessionId,
       expectedSourceRevision,
-      destinationWorkflowMode: 'manteam',
+      destinationWorkflowMode: 'starteam',
       sharedPrivacyConfirmed: true,
       client: commandClient(options.client),
     });
@@ -882,10 +882,10 @@ async function workflowPromoteV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_WORKFLOW_PROMOTE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_WORKFLOW_PROMOTE_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to promote the local mancode workflow.',
+        : 'Unable to promote the local starcode workflow.',
     );
   }
 }
@@ -900,7 +900,7 @@ async function workflowScopeChangeV3(
   if (action !== 'change' || !task || args.length !== 2 || !options.file) {
     return printV3Error(
       options.json,
-      'MANCODE_SCOPE_CHANGE_ARGUMENT_INVALID',
+      'STARCODE_SCOPE_CHANGE_ARGUMENT_INVALID',
       'Use: workflow scope change <shared:ULID> --expected-revision <n> --file <scope.json>.',
       EXIT_INVALID_ARG,
     );
@@ -909,7 +909,7 @@ async function workflowScopeChangeV3(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Workflow scope change requires --expected-revision <positive integer>.',
       EXIT_INVALID_ARG,
     );
@@ -927,7 +927,7 @@ async function workflowScopeChangeV3(
       taskRef.namespace === 'shared'
     ) {
       if (options.sync !== true) {
-        throw new Error('MANCODE_GIT_REF_SYNC_REQUIRED');
+        throw new Error('STARCODE_GIT_REF_SYNC_REQUIRED');
       }
       const result = await changeGitRefWorkflowScope({
         projectRoot: project.projectRoot,
@@ -951,7 +951,7 @@ async function workflowScopeChangeV3(
       });
     }
     if (options.sync === true) {
-      throw new Error('MANCODE_GIT_REF_SYNC_UNAVAILABLE');
+      throw new Error('STARCODE_GIT_REF_SYNC_UNAVAILABLE');
     }
     const result = await changeV3WorkflowScope({
       projectRoot: project.projectRoot,
@@ -974,10 +974,10 @@ async function workflowScopeChangeV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_SCOPE_CHANGE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_SCOPE_CHANGE_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to change the mancode workflow scope.',
+        : 'Unable to change the starcode workflow scope.',
     );
   }
 }
@@ -991,7 +991,7 @@ async function workflowReframeV3(
   if (!task || args.length !== 1) {
     return printV3Error(
       options.json,
-      'MANCODE_REFRAME_ARGUMENT_INVALID',
+      'STARCODE_REFRAME_ARGUMENT_INVALID',
       'Use: workflow reframe <namespace:ULID> --expected-revision <n> --checkpoint-id <ULID>.',
       EXIT_INVALID_ARG,
     );
@@ -1000,7 +1000,7 @@ async function workflowReframeV3(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Workflow reframe requires --expected-revision <positive integer>.',
       EXIT_INVALID_ARG,
     );
@@ -1008,7 +1008,7 @@ async function workflowReframeV3(
   if (!options.checkpointId) {
     return printV3Error(
       options.json,
-      'MANCODE_REFRAME_CHECKPOINT_REQUIRED',
+      'STARCODE_REFRAME_CHECKPOINT_REQUIRED',
       'Workflow reframe requires --checkpoint-id <ULID>.',
       EXIT_INVALID_ARG,
     );
@@ -1043,10 +1043,10 @@ async function workflowReframeV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_REFRAME_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_REFRAME_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to reframe the mancode workflow.',
+        : 'Unable to reframe the starcode workflow.',
     );
   }
 }
@@ -1060,8 +1060,8 @@ async function workflowCompleteV3(
   if (!task || args.length !== 1) {
     return printV3Error(
       options.json,
-      'MANCODE_COMPLETE_ARGUMENT_INVALID',
-      'Use: workflow complete <namespace:ULID> --expected-revision <n> [--outcome <manba-outcome>].',
+      'STARCODE_COMPLETE_ARGUMENT_INVALID',
+      'Use: workflow complete <namespace:ULID> --expected-revision <n> [--outcome <starba-outcome>].',
       EXIT_INVALID_ARG,
     );
   }
@@ -1069,7 +1069,7 @@ async function workflowCompleteV3(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Task completion requires --expected-revision <positive integer>.',
       EXIT_INVALID_ARG,
     );
@@ -1083,7 +1083,7 @@ async function workflowCompleteV3(
       taskRef.namespace === 'shared'
     ) {
       if (options.sync !== true) {
-        throw new Error('MANCODE_GIT_REF_SYNC_REQUIRED');
+        throw new Error('STARCODE_GIT_REF_SYNC_REQUIRED');
       }
       const result = await completeGitRefTask({
         projectRoot: project.projectRoot,
@@ -1105,7 +1105,7 @@ async function workflowCompleteV3(
       });
     }
     if (options.sync === true) {
-      throw new Error('MANCODE_GIT_REF_SYNC_UNAVAILABLE');
+      throw new Error('STARCODE_GIT_REF_SYNC_UNAVAILABLE');
     }
     const result = await completeV3Task({
       projectRoot: project.projectRoot,
@@ -1126,10 +1126,10 @@ async function workflowCompleteV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_TASK_COMPLETE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_TASK_COMPLETE_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to complete the mancode task.',
+        : 'Unable to complete the starcode task.',
     );
   }
 }
@@ -1144,7 +1144,7 @@ async function workflowVerifyV3(
   if (!task || action !== 'apply' || !options.file) {
     return printV3Error(
       options.json,
-      'MANCODE_VERIFICATION_ARGUMENT_INVALID',
+      'STARCODE_VERIFICATION_ARGUMENT_INVALID',
       'Use: workflow verify <namespace:ULID> apply --expected-revision <n> --file <verification-ledger.json>.',
       EXIT_INVALID_ARG,
     );
@@ -1153,7 +1153,7 @@ async function workflowVerifyV3(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Verification mutation requires --expected-revision <positive integer>.',
       EXIT_INVALID_ARG,
     );
@@ -1189,10 +1189,10 @@ async function workflowVerifyV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_VERIFICATION_RECORD_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_VERIFICATION_RECORD_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to record mancode verification.',
+        : 'Unable to record starcode verification.',
     );
   }
 }
@@ -1207,7 +1207,7 @@ async function workflowReviewV3(
   if (!task || action !== 'apply' || !options.file) {
     return printV3Error(
       options.json,
-      'MANCODE_REVIEW_ARGUMENT_INVALID',
+      'STARCODE_REVIEW_ARGUMENT_INVALID',
       'Use: workflow review <namespace:ULID> apply --expected-revision <n> --file <review-ledger.json>.',
       EXIT_INVALID_ARG,
     );
@@ -1216,7 +1216,7 @@ async function workflowReviewV3(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Review mutation requires --expected-revision <positive integer>.',
       EXIT_INVALID_ARG,
     );
@@ -1252,10 +1252,10 @@ async function workflowReviewV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_REVIEW_APPLY_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_REVIEW_APPLY_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to apply the mancode review.',
+        : 'Unable to apply the starcode review.',
     );
   }
 }
@@ -1270,7 +1270,7 @@ async function workflowPlanV3(
   if (!task || (action !== 'revise' && action !== 'confirm')) {
     return printV3Error(
       options.json,
-      'MANCODE_PLAN_ARGUMENT_INVALID',
+      'STARCODE_PLAN_ARGUMENT_INVALID',
       'Use: workflow plan <namespace:ULID> revise --expected-revision <n> --file <path> [--scope-file <path>], or confirm --expected-revision <n> --plan-decision <plan_only|governed_execution>.',
       EXIT_INVALID_ARG,
     );
@@ -1279,7 +1279,7 @@ async function workflowPlanV3(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Plan mutation requires --expected-revision <positive integer>.',
       EXIT_INVALID_ARG,
     );
@@ -1287,7 +1287,7 @@ async function workflowPlanV3(
   if (action === 'revise' && !options.file) {
     return printV3Error(
       options.json,
-      'MANCODE_PLAN_FILE_REQUIRED',
+      'STARCODE_PLAN_FILE_REQUIRED',
       'workflow plan revise requires --file <path>.',
       EXIT_INVALID_ARG,
     );
@@ -1295,7 +1295,7 @@ async function workflowPlanV3(
   if (action === 'confirm' && options.planDecision === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_PLAN_DECISION_REQUIRED',
+      'STARCODE_PLAN_DECISION_REQUIRED',
       'workflow plan confirm requires --plan-decision plan_only or governed_execution.',
       EXIT_INVALID_ARG,
     );
@@ -1303,7 +1303,7 @@ async function workflowPlanV3(
   if (action === 'confirm' && options.scopeFile !== undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_PLAN_SCOPE_REVISE_REQUIRED',
+      'STARCODE_PLAN_SCOPE_REVISE_REQUIRED',
       'Bind implementation scope with workflow plan revise before confirmation.',
       EXIT_INVALID_ARG,
     );
@@ -1325,7 +1325,7 @@ async function workflowPlanV3(
           )
         : (await project.store.readTaskSnapshot(taskRef)).plan?.content;
     if (plan === undefined || plan === null) {
-      throw new Error('MANCODE_PLAN_FILE_REQUIRED');
+      throw new Error('STARCODE_PLAN_FILE_REQUIRED');
     }
     const implementationScope =
       action === 'revise' && options.scopeFile !== undefined
@@ -1342,7 +1342,7 @@ async function workflowPlanV3(
       plan,
       planSource:
         action === 'revise' &&
-        isManDelivery((await project.store.readTaskSnapshot(taskRef)).metadata)
+        isStarDelivery((await project.store.readTaskSnapshot(taskRef)).metadata)
           ? options.file
           : undefined,
       implementationScope,
@@ -1360,10 +1360,10 @@ async function workflowPlanV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_PLAN_REVISION_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_PLAN_REVISION_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to revise the mancode plan.',
+        : 'Unable to revise the starcode plan.',
     );
   }
 }
@@ -1378,7 +1378,7 @@ async function workflowRequirementsV3(
   if (!task || (action !== 'draft' && action !== 'finalize') || !options.file) {
     return printV3Error(
       options.json,
-      'MANCODE_REQUIREMENTS_ARGUMENT_INVALID',
+      'STARCODE_REQUIREMENTS_ARGUMENT_INVALID',
       'Use: workflow requirements <namespace:ULID> <draft|finalize> --expected-revision <n> --file <path>.',
       EXIT_INVALID_ARG,
     );
@@ -1387,7 +1387,7 @@ async function workflowRequirementsV3(
   if (expectedTaskRevision === null) {
     return printV3Error(
       options.json,
-      'MANCODE_EXPECTED_REVISION_REQUIRED',
+      'STARCODE_EXPECTED_REVISION_REQUIRED',
       'Requirements draft/finalization requires --expected-revision <positive integer>.',
       EXIT_INVALID_ARG,
     );
@@ -1432,10 +1432,10 @@ async function workflowRequirementsV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_REQUIREMENTS_FINALIZE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_REQUIREMENTS_FINALIZE_FAILED'),
       error instanceof Error
         ? error.message
-        : `Unable to ${action === 'draft' ? 'save the mancode requirements draft' : 'finalize mancode requirements'}.`,
+        : `Unable to ${action === 'draft' ? 'save the starcode requirements draft' : 'finalize starcode requirements'}.`,
     );
   }
 }
@@ -1454,10 +1454,10 @@ function assertDeferredGitRefSyncOption(
   if (sync !== true) return;
   if (transportMode === 'git-ref' && sharedTask) {
     throw new Error(
-      'MANCODE_GIT_REF_DEFERRED_SYNC_REQUIRED: run this mutation without --sync, commit the resulting .mancode/shared authority changes with the matching code head, then run mancode team sync push <shared:ULID> --expected-task-revision <n>.',
+      'STARCODE_GIT_REF_DEFERRED_SYNC_REQUIRED: run this mutation without --sync, commit the resulting .starcode/shared authority changes with the matching code head, then run starcode team sync push <shared:ULID> --expected-task-revision <n>.',
     );
   }
-  throw new Error('MANCODE_GIT_REF_SYNC_UNAVAILABLE');
+  throw new Error('STARCODE_GIT_REF_SYNC_UNAVAILABLE');
 }
 
 function parseV3PlanDecision(
@@ -1465,7 +1465,7 @@ function parseV3PlanDecision(
 ): 'plan_only' | 'governed_execution' | undefined {
   if (value === undefined) return undefined;
   if (value === 'plan_only' || value === 'governed_execution') return value;
-  throw new Error('MANCODE_PLAN_DECISION_INVALID');
+  throw new Error('STARCODE_PLAN_DECISION_INVALID');
 }
 
 function parseV3Outcome(
@@ -1480,7 +1480,7 @@ function parseV3Outcome(
   ) {
     return value;
   }
-  throw new Error('MANCODE_WORKFLOW_OUTCOME_INVALID');
+  throw new Error('STARCODE_WORKFLOW_OUTCOME_INVALID');
 }
 
 function parseV3WorkflowUpdateStatus(
@@ -1504,7 +1504,7 @@ function parseV3WorkflowUpdateStatus(
   ) {
     return value;
   }
-  throw new Error('MANCODE_WORKFLOW_STATUS_INVALID');
+  throw new Error('STARCODE_WORKFLOW_STATUS_INVALID');
 }
 
 function parseV3ParticipantActorIds(
@@ -1544,8 +1544,8 @@ async function workflowCreateV3(
   if (!task || workflowMode === undefined) {
     return printV3Error(
       options.json,
-      'MANCODE_WORKFLOW_CREATE_ARGUMENT_INVALID',
-      'Use: workflow create <man|manba|manteam> <task>.',
+      'STARCODE_WORKFLOW_CREATE_ARGUMENT_INVALID',
+      'Use: workflow create <star|starba|starteam> <task>.',
       EXIT_INVALID_ARG,
     );
   }
@@ -1554,14 +1554,14 @@ async function workflowCreateV3(
     const parsedWorkflowMode = parseV3WorkflowMode(workflowMode);
     assertDeferredGitRefSyncOption(
       project.project.config.transport.mode,
-      parsedWorkflowMode === 'manteam',
+      parsedWorkflowMode === 'starteam',
       options.sync,
     );
     const session = await resolveV3CommandSession(project, options);
     const parentOption = options.parent ?? options.parentTask;
     if (options.parentTask !== undefined && options.parent === undefined) {
       throw new Error(
-        'MANCODE_TASK_REF_REQUIRED: use --parent local:<ULID> or shared:<ULID>',
+        'STARCODE_TASK_REF_REQUIRED: use --parent local:<ULID> or shared:<ULID>',
       );
     }
     const assessment = assessTeam({
@@ -1607,10 +1607,10 @@ async function workflowCreateV3(
   } catch (error) {
     return printV3Error(
       options.json,
-      v3ErrorCode(error, 'MANCODE_V3_WORKFLOW_CREATE_FAILED'),
+      v3ErrorCode(error, 'STARCODE_V3_WORKFLOW_CREATE_FAILED'),
       error instanceof Error
         ? error.message
-        : 'Unable to create mancode workflow.',
+        : 'Unable to create starcode workflow.',
     );
   }
 }
@@ -1621,7 +1621,7 @@ async function readV3ActivationState(
   try {
     const manifest = parseSchemaManifest(
       JSON.parse(
-        await readFile(path.join(rootDir, '.mancode', 'schema.json'), 'utf8'),
+        await readFile(path.join(rootDir, '.starcode', 'schema.json'), 'utf8'),
       ),
     );
     return manifest.activationState === 'v3_active' ? 'v3_active' : 'other';
@@ -1631,9 +1631,9 @@ async function readV3ActivationState(
   }
 }
 
-function parseV3WorkflowMode(value: string): 'man' | 'manba' | 'manteam' {
-  if (value !== 'man' && value !== 'manba' && value !== 'manteam') {
-    throw new Error('MANCODE_WORKFLOW_MODE_INVALID');
+function parseV3WorkflowMode(value: string): 'star' | 'starba' | 'starteam' {
+  if (value !== 'star' && value !== 'starba' && value !== 'starteam') {
+    throw new Error('STARCODE_WORKFLOW_MODE_INVALID');
   }
   return value;
 }
@@ -1643,7 +1643,7 @@ function parseV3Visibility(
 ): 'local' | 'shared' | undefined {
   if (value === undefined) return undefined;
   if (value !== 'local' && value !== 'shared') {
-    throw new Error('MANCODE_WORKFLOW_VISIBILITY_INVALID');
+    throw new Error('STARCODE_WORKFLOW_VISIBILITY_INVALID');
   }
   return value;
 }
@@ -1653,7 +1653,7 @@ function parseV3Coordination(
 ): 'single' | 'team' | undefined {
   if (value === undefined) return undefined;
   if (value !== 'single' && value !== 'team') {
-    throw new Error('MANCODE_WORKFLOW_COORDINATION_INVALID');
+    throw new Error('STARCODE_WORKFLOW_COORDINATION_INVALID');
   }
   return value;
 }
@@ -1674,17 +1674,17 @@ async function workflowRequirements(
   const meta = await readWorkflow(rootDir, taskId);
   if (
     !meta ||
-    (meta.mode !== 'man' && meta.mode !== 'manteam') ||
+    (meta.mode !== 'star' && meta.mode !== 'starteam') ||
     meta.status !== 'in_progress' ||
     meta.currentStep > 2
   ) {
     return invalidArg(
       options,
-      'requirements can only be finalized for an in-progress man or manteam workflow at step 1 or 2',
+      'requirements can only be finalized for an in-progress star or starteam workflow at step 1 or 2',
     );
   }
 
-  const workflowPath = path.join(rootDir, '.mancode', 'workflows', taskId);
+  const workflowPath = path.join(rootDir, '.starcode', 'workflows', taskId);
   const jsonPath = path.join(workflowPath, 'requirements.json');
   const markdownPath = path.join(workflowPath, 'requirements.md');
   const metadataPath = path.join(workflowPath, 'metadata.json');
@@ -1767,7 +1767,7 @@ async function workflowVerify(
     return invalidArg(options, `invalid taskId: ${taskId ?? ''}`);
   }
   const meta = await readWorkflow(rootDir, taskId);
-  if (!meta || (meta.mode !== 'man' && meta.mode !== 'manteam')) {
+  if (!meta || (meta.mode !== 'star' && meta.mode !== 'starteam')) {
     return invalidArg(options, `verification is not valid for: ${taskId}`);
   }
   if (action === 'show') {
@@ -1922,12 +1922,12 @@ async function commitVerificationTransition(
   const ledgerPath = verificationLedgerPath(rootDir, meta.taskId);
   const metadataPath = path.join(
     rootDir,
-    '.mancode',
+    '.starcode',
     'workflows',
     meta.taskId,
     'metadata.json',
   );
-  const specPath = path.join(rootDir, '.mancode', 'memory', 'spec.md');
+  const specPath = path.join(rootDir, '.starcode', 'memory', 'spec.md');
   const [originalLedger, originalMetadata, originalSpec] = await Promise.all([
     readOptionalText(ledgerPath),
     readFile(metadataPath, 'utf-8'),
@@ -2007,8 +2007,8 @@ async function workflowReview(
   }
   const meta = await readWorkflow(rootDir, taskId);
   if (!meta) return invalidArg(options, `workflow not found: ${taskId}`);
-  if (meta.mode !== 'man' && meta.mode !== 'manteam') {
-    return invalidArg(options, 'review is only valid for man or manteam');
+  if (meta.mode !== 'star' && meta.mode !== 'starteam') {
+    return invalidArg(options, 'review is only valid for star or starteam');
   }
   if (action === 'show') {
     const ledger = await readReviewLedger(rootDir, taskId);
@@ -2112,7 +2112,7 @@ async function workflowReview(
       return invalidArg(
         options,
         `invalid review action: ${action ?? ''}`,
-        'Use: mancode workflow review <taskId> <init|complete|remediate|skip|show>',
+        'Use: starcode workflow review <taskId> <init|complete|remediate|skip|show>',
       );
     }
     outputReviewLedger(ledger, options);
@@ -2133,7 +2133,7 @@ async function commitReviewSkip(
   const ledgerPath = reviewLedgerPath(rootDir, meta.taskId);
   const metadataPath = path.join(
     rootDir,
-    '.mancode',
+    '.starcode',
     'workflows',
     meta.taskId,
     'metadata.json',
@@ -2201,14 +2201,14 @@ async function workflowCreate(
     return invalidArg(
       options,
       `invalid workflow mode: ${requestedMode ?? ''}`,
-      'Use: mancode workflow create <man|manba|manteam> <task> [--parent-task <taskId>]',
+      'Use: starcode workflow create <star|starba|starteam> <task> [--parent-task <taskId>]',
     );
   }
   if (!task) {
     return invalidArg(
       options,
       'missing workflow task',
-      'Use: mancode workflow create <man|manba|manteam> <task> [--parent-task <taskId>]',
+      'Use: starcode workflow create <star|starba|starteam> <task> [--parent-task <taskId>]',
     );
   }
 
@@ -2216,7 +2216,7 @@ async function workflowCreate(
     const meta = await createWorkflow(rootDir, task, mode, {
       parentTaskId: options.parentTask,
       planningPolicyVersion:
-        mode === 'man' || mode === 'manteam' ? 2 : undefined,
+        mode === 'star' || mode === 'starteam' ? 2 : undefined,
     });
     if (options.json) {
       console.log(JSON.stringify(meta, null, 2));
@@ -2241,7 +2241,7 @@ async function workflowUpdate(
     return invalidArg(
       options,
       'missing taskId',
-      'Use: mancode workflow update <taskId> [--step N] [--status in_progress|planned|completed|blocked|abandoned] [--requirements-status ready|needs_clarification] [--blocking-reason <reason>] [--outcome <outcome>] [--plan-version N] [--skipped clarification]',
+      'Use: starcode workflow update <taskId> [--step N] [--status in_progress|planned|completed|blocked|abandoned] [--requirements-status ready|needs_clarification] [--blocking-reason <reason>] [--outcome <outcome>] [--plan-version N] [--skipped clarification]',
     );
   }
   if (!isValidWorkflowTaskId(taskId)) {
@@ -2293,7 +2293,7 @@ async function workflowUpdate(
     if (existing.mode !== 'mamba' || nextStatus !== 'completed') {
       return invalidArg(
         options,
-        '--outcome is only valid when completing a manba workflow',
+        '--outcome is only valid when completing a starba workflow',
       );
     }
     patch.outcome = options.outcome;
@@ -2304,7 +2304,7 @@ async function workflowUpdate(
     const currentVersion = existing.planVersion ?? 1;
     if (
       planVersion === null ||
-      (existing.mode !== 'man' && existing.mode !== 'manteam') ||
+      (existing.mode !== 'star' && existing.mode !== 'starteam') ||
       planVersion !== currentVersion + 1 ||
       (patch.currentStep ?? existing.currentStep) !== 4
     ) {
@@ -2319,7 +2319,7 @@ async function workflowUpdate(
   if (options.requirementsStatus !== undefined) {
     if (
       !isRequirementsStatus(options.requirementsStatus) ||
-      (existing.mode !== 'man' && existing.mode !== 'manteam')
+      (existing.mode !== 'star' && existing.mode !== 'starteam')
     ) {
       return invalidArg(
         options,
@@ -2332,7 +2332,7 @@ async function workflowUpdate(
   if (options.planDecision !== undefined) {
     if (
       options.planDecision !== 'governed_execution' ||
-      (existing.mode !== 'man' && existing.mode !== 'manteam')
+      (existing.mode !== 'star' && existing.mode !== 'starteam')
     ) {
       return invalidArg(
         options,
@@ -2385,7 +2385,7 @@ async function workflowUpdate(
   }
 
   const updated = await readWorkflow(rootDir, taskId);
-  if (updated && (updated.mode === 'man' || updated.mode === 'manteam')) {
+  if (updated && (updated.mode === 'star' || updated.mode === 'starteam')) {
     const shouldSyncPlan =
       updated.currentStep >= 4 || updated.status !== 'in_progress';
     if (shouldSyncPlan) {
@@ -2423,7 +2423,7 @@ async function workflowHandoff(
   }
 
   const meta = await readWorkflow(rootDir, taskId);
-  if (!meta || (meta.mode !== 'man' && meta.mode !== 'manteam')) {
+  if (!meta || (meta.mode !== 'star' && meta.mode !== 'starteam')) {
     return invalidArg(options, `workflow cannot be handed off: ${taskId}`);
   }
   if (
@@ -2437,7 +2437,7 @@ async function workflowHandoff(
       'solo handoff requires an undecided in-progress workflow at step 4 with ready requirements',
     );
   }
-  const workflowPath = path.join(rootDir, '.mancode', 'workflows', taskId);
+  const workflowPath = path.join(rootDir, '.starcode', 'workflows', taskId);
   if (
     !(await pathExists(path.join(workflowPath, 'requirements.md'))) ||
     !(await pathExists(path.join(workflowPath, 'plan.md')))
@@ -2448,7 +2448,7 @@ async function workflowHandoff(
     );
   }
 
-  const statePath = path.join(rootDir, '.mancode', 'state.json');
+  const statePath = path.join(rootDir, '.starcode', 'state.json');
   let originalState: string;
   let state: Record<string, unknown>;
   try {
@@ -2457,7 +2457,7 @@ async function workflowHandoff(
   } catch {
     return invalidArg(
       options,
-      'unable to read .mancode/state.json for handoff',
+      'unable to read .starcode/state.json for handoff',
     );
   }
   if (state.currentTask !== taskId) {
@@ -2528,7 +2528,7 @@ async function workflowCompleteHandoff(
   const meta = await readWorkflow(rootDir, taskId);
   if (
     !meta ||
-    (meta.mode !== 'man' && meta.mode !== 'manteam') ||
+    (meta.mode !== 'star' && meta.mode !== 'starteam') ||
     meta.status !== 'planned' ||
     meta.currentStep !== 4 ||
     meta.planDecision !== 'solo_handoff'
@@ -2539,7 +2539,7 @@ async function workflowCompleteHandoff(
     );
   }
 
-  const statePath = path.join(rootDir, '.mancode', 'state.json');
+  const statePath = path.join(rootDir, '.starcode', 'state.json');
   let originalState: string;
   let state: Record<string, unknown>;
   try {
@@ -2548,7 +2548,7 @@ async function workflowCompleteHandoff(
   } catch {
     return invalidArg(
       options,
-      'unable to read .mancode/state.json for handoff completion',
+      'unable to read .starcode/state.json for handoff completion',
     );
   }
   const activeSoloPlan = readActiveSoloPlan(state.activeSoloPlan);
@@ -2613,7 +2613,7 @@ async function workflowDecide(
   const meta = await readWorkflow(rootDir, taskId);
   if (
     !meta ||
-    (meta.mode !== 'man' && meta.mode !== 'manteam') ||
+    (meta.mode !== 'star' && meta.mode !== 'starteam') ||
     meta.status !== 'in_progress' ||
     meta.currentStep !== 4 ||
     meta.requirementsStatus !== 'ready' ||
@@ -2624,7 +2624,7 @@ async function workflowDecide(
       `workflow is not ready for a plan-only decision: ${taskId}`,
     );
   }
-  const workflowPath = path.join(rootDir, '.mancode', 'workflows', taskId);
+  const workflowPath = path.join(rootDir, '.starcode', 'workflows', taskId);
   if (
     !(await pathExists(path.join(workflowPath, 'requirements.md'))) ||
     !(await pathExists(path.join(workflowPath, 'plan.md')))
@@ -2635,7 +2635,7 @@ async function workflowDecide(
     );
   }
 
-  const statePath = path.join(rootDir, '.mancode', 'state.json');
+  const statePath = path.join(rootDir, '.starcode', 'state.json');
   let originalState: string;
   let state: Record<string, unknown>;
   try {
@@ -2644,7 +2644,7 @@ async function workflowDecide(
   } catch {
     return invalidArg(
       options,
-      'unable to read .mancode/state.json for decision',
+      'unable to read .starcode/state.json for decision',
     );
   }
   if (state.currentTask !== taskId) {
@@ -2706,12 +2706,12 @@ async function commitPlanningTransition(args: {
 }): Promise<string | null> {
   const metadataPath = path.join(
     args.rootDir,
-    '.mancode',
+    '.starcode',
     'workflows',
     args.taskId,
     'metadata.json',
   );
-  const specPath = path.join(args.rootDir, '.mancode', 'memory', 'spec.md');
+  const specPath = path.join(args.rootDir, '.starcode', 'memory', 'spec.md');
   let originalMetadata: string;
   let originalSpec: string | null;
   try {
@@ -2805,7 +2805,7 @@ async function workflowList(
 
   const inProgress = workflows.filter((w) => w.status === 'in_progress').length;
   console.log(
-    `mancode workflows (${workflows.length} total, ${inProgress} in_progress)`,
+    `starcode workflows (${workflows.length} total, ${inProgress} in_progress)`,
   );
   console.log('');
   for (const meta of views) {
@@ -2824,7 +2824,7 @@ async function workflowShow(
       console.log(JSON.stringify({ error: 'missing taskId' }, null, 2));
     } else {
       console.error('✗  Missing taskId.');
-      console.error('   Use: mancode workflow show <taskId>');
+      console.error('   Use: starcode workflow show <taskId>');
     }
     return EXIT_INVALID_ARG;
   }
@@ -2845,7 +2845,7 @@ async function workflowShow(
   }
 
   const children =
-    meta.mode === 'man' || meta.mode === 'manteam'
+    meta.mode === 'star' || meta.mode === 'starteam'
       ? (attachActiveChildren(await listWorkflows(rootDir)).find(
           (workflow) => workflow.taskId === meta.taskId,
         )?.activeChildren ?? [])
@@ -2883,10 +2883,10 @@ async function workflowShow(
   if (meta.outcome) console.log(`Outcome:     ${meta.outcome}`);
   if (meta.blockingReason) console.log(`Blocked:     ${meta.blockingReason}`);
 
-  // Show active diagnostic children for man/manteam workflows (plan §7).
+  // Show active diagnostic children for star/starteam workflows (plan §7).
   if (children !== undefined) {
     if (children.length > 0) {
-      console.log(`Children:    ${children.length} active manba workflow(s)`);
+      console.log(`Children:    ${children.length} active starba workflow(s)`);
       for (const child of children) {
         console.log(
           `  - ${child.taskId} (Step ${child.currentStep}/5, ${child.status})`,
@@ -2928,7 +2928,7 @@ async function workflowClean(
   const eligibleIds = new Set(eligible.map((meta) => meta.taskId));
   const candidates = eligible
     .filter((meta) => {
-      if (meta.mode !== 'man' && meta.mode !== 'manteam') return true;
+      if (meta.mode !== 'star' && meta.mode !== 'starteam') return true;
       const children = workflows.filter(
         (candidate) =>
           candidate.mode === 'mamba' && candidate.parentTaskId === meta.taskId,
@@ -2944,7 +2944,7 @@ async function workflowClean(
     for (const meta of candidates) {
       const didRemove = await deleteWorkflow(rootDir, meta.taskId);
       if (didRemove) removed.push(meta);
-      if (didRemove && (meta.mode === 'man' || meta.mode === 'manteam')) {
+      if (didRemove && (meta.mode === 'star' || meta.mode === 'starteam')) {
         await upsertActivePlan(rootDir, {
           taskId: meta.taskId,
           status: meta.status,
@@ -2999,18 +2999,18 @@ function formatWorkflowRow(meta: WorkflowView): string {
 function parsePublicWorkflowMode(
   value: string | undefined,
 ): WorkflowMode | null {
-  if (value === 'manba' || value === 'mamba') return 'mamba';
-  if (value === 'man' || value === 'manteam') return value;
+  if (value === 'starba' || value === 'mamba') return 'mamba';
+  if (value === 'star' || value === 'starteam') return value;
   return null;
 }
 
 function formatPublicWorkflowMode(mode: WorkflowMode): string {
-  return mode === 'mamba' ? 'manba' : mode;
+  return mode === 'mamba' ? 'starba' : mode;
 }
 
 function attachActiveChildren(workflows: WorkflowMeta[]): WorkflowView[] {
   return workflows.map((meta) => {
-    if (meta.mode !== 'man' && meta.mode !== 'manteam') return meta;
+    if (meta.mode !== 'star' && meta.mode !== 'starteam') return meta;
     return {
       ...meta,
       activeChildren: workflows.filter(

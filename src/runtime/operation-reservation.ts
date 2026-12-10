@@ -127,7 +127,7 @@ export async function writeOperationReservation(
     ) {
       return existing;
     }
-    throw new Error('MANCODE_OPERATION_RESERVATION_CONFLICT');
+    throw new Error('STARCODE_OPERATION_RESERVATION_CONFLICT');
   }
 }
 
@@ -142,7 +142,7 @@ export async function readOperationReservation(
   } catch (error) {
     if (isNotFound(error)) return null;
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_OPERATION_RESERVATION_CORRUPT');
+      throw new Error('STARCODE_OPERATION_RESERVATION_CORRUPT');
     }
     throw error;
   }
@@ -160,7 +160,7 @@ export async function removeOperationReservation(
   const existing = await readOperationReservation(store, operationId);
   if (existing === null) return;
   if (existing.primaryStoreId !== primaryStoreId) {
-    throw new Error('MANCODE_OPERATION_RESERVATION_PRIMARY_MISMATCH');
+    throw new Error('STARCODE_OPERATION_RESERVATION_PRIMARY_MISMATCH');
   }
   try {
     await unlink(reservationPath(store, operationId));

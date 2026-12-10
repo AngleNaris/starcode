@@ -120,7 +120,7 @@ describe('project progress projection', () => {
     expect(JSON.stringify(data)).not.toContain('PRIVATE');
     expect(JSON.stringify(data)).not.toContain('local:');
     const html = renderProjectProgressHtml(data, false);
-    expect(html).toContain('mancode:project-progress:2');
+    expect(html).toContain('starcode:project-progress:2');
     expect(html).toContain('离线共享快照');
     expect(html).not.toContain('https://');
   });

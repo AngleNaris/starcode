@@ -141,7 +141,7 @@ describe('verification ledger V3 contract', () => {
 function verificationLedger(): VerificationLedgerV1 {
   const draft: VerificationLedgerV1 = {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     revision: 1,
     status: 'manual_required',
@@ -195,7 +195,7 @@ function verificationLedger(): VerificationLedgerV1 {
 function requirements(): RequirementsLedgerV1 {
   return {
     schemaVersion: 1,
-    canonicalizationVersion: 'mancode-jcs-v1',
+    canonicalizationVersion: 'starcode-jcs-v1',
     taskRef: { namespace: 'shared', taskId: TASK_ID },
     revision: 1,
     status: 'confirmed',

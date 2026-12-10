@@ -2,22 +2,27 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { init } from '../src/commands/init.js';
 import { EXIT_OK, install } from '../src/commands/install.js';
 import { type StatusResult, status } from '../src/commands/status.js';
 import { uninstall } from '../src/commands/uninstall.js';
 import { renderV3Bootstrap } from '../src/installers/v3-adapter.js';
+import { init } from './helpers/legacy-init.js';
 
 describe('Qoder adapter', () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'mancode-qoder-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'starcode-qoder-'));
     await mkdir(path.join(dir, '.git'), { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('installs AGENTS.md and records qoder in config platforms', async () => {
@@ -27,12 +32,12 @@ describe('Qoder adapter', () => {
 
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('<!-- mancode:qoder:start -->');
-    expect(agents).toContain('# mancode Configuration');
+    expect(agents).toContain('<!-- starcode:qoder:start -->');
+    expect(agents).toContain('# starcode Configuration');
     expect(agents).toContain('Platform adapter: Qoder (IDE/CLI)');
 
     const config = JSON.parse(
-      await readFile(path.join(dir, '.mancode', 'config.json'), 'utf-8'),
+      await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),
     );
     expect(config.platforms).toContain('claude-code');
     expect(config.platforms).toContain('qoder');
@@ -51,21 +56,21 @@ describe('Qoder adapter', () => {
 
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
     expect(agents).toContain('# User Guidance\n\nKeep this.');
-    expect(count(agents, '<!-- mancode:qoder:start -->')).toBe(1);
-    expect(count(agents, '<!-- mancode:qoder:end -->')).toBe(1);
+    expect(count(agents, '<!-- starcode:qoder:start -->')).toBe(1);
+    expect(count(agents, '<!-- starcode:qoder:end -->')).toBe(1);
   });
 
   it('creates .qoder/commands/ with 5 mode command files', async () => {
     await silentInit(dir);
     await install(dir, 'qoder');
 
-    for (const mode of ['manba', 'man', 'manteam', 'manps', 'mansolo']) {
+    for (const mode of ['starba', 'star', 'starteam', 'starps', 'starsolo']) {
       const command = await readFile(
         path.join(dir, '.qoder', 'commands', `${mode}.md`),
         'utf-8',
       );
       expect(command).toContain(`name: ${mode}`);
-      expect(command).toContain('Managed by mancode:mode-file');
+      expect(command).toContain('Managed by starcode:mode-file');
       expect(command).toContain('Mode Persistence');
       expect(command).toContain('## Qoder security scan interplay');
       expect(command).toContain('single Step 9 remediation round');
@@ -90,7 +95,7 @@ describe('Qoder adapter', () => {
     await install(dir, 'qoder', { minimal: true });
 
     await expect(
-      readFile(path.join(dir, '.qoder', 'commands', 'manba.md'), 'utf-8'),
+      readFile(path.join(dir, '.qoder', 'commands', 'starba.md'), 'utf-8'),
     ).rejects.toThrow();
   });
 
@@ -111,7 +116,7 @@ describe('Qoder adapter', () => {
   it('status reports Qoder not ready when a generated command is missing', async () => {
     await silentInit(dir);
     await install(dir, 'qoder');
-    await rm(path.join(dir, '.qoder', 'commands', 'manba.md'), {
+    await rm(path.join(dir, '.qoder', 'commands', 'starba.md'), {
       force: true,
     });
 
@@ -129,9 +134,9 @@ describe('Qoder adapter', () => {
     await install(dir, 'qoder');
 
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('<!-- mancode:start -->');
+    expect(agents).toContain('<!-- starcode:start -->');
     expect(agents).toContain('Platform adapter: Codex (ChatGPT desktop/CLI)');
-    expect(agents).toContain('<!-- mancode:qoder:start -->');
+    expect(agents).toContain('<!-- starcode:qoder:start -->');
     expect(agents).toContain('Platform adapter: Qoder (IDE/CLI)');
 
     const logs = await captureLog(() => status(dir, { json: true }));
@@ -149,15 +154,15 @@ describe('Qoder adapter', () => {
 
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
-    expect(agents).toContain('<!-- mancode:start -->');
-    expect(agents).not.toContain('<!-- mancode:qoder:start -->');
+    expect(agents).toContain('<!-- starcode:start -->');
+    expect(agents).not.toContain('<!-- starcode:qoder:start -->');
     // Codex shared skills are untouched by a Qoder uninstall.
     await expect(
       readFile(
-        path.join(dir, '.agents', 'skills', 'manba', 'SKILL.md'),
+        path.join(dir, '.agents', 'skills', 'starba', 'SKILL.md'),
         'utf-8',
       ),
-    ).resolves.toContain('name: manba');
+    ).resolves.toContain('name: starba');
 
     const logs = await captureLog(() => status(dir, { json: true }));
     const result: StatusResult = JSON.parse(logs.join('\n'));
@@ -171,7 +176,7 @@ describe('Qoder adapter', () => {
     await install(dir, 'qoder');
     await writeFile(
       path.join(dir, 'AGENTS.md'),
-      '# My Project\n\nKeep this.\n\n<!-- mancode:qoder:start -->\nmanaged\n<!-- mancode:qoder:end -->\n',
+      '# My Project\n\nKeep this.\n\n<!-- starcode:qoder:start -->\nmanaged\n<!-- starcode:qoder:end -->\n',
       'utf-8',
     );
     await writeFile(
@@ -185,9 +190,9 @@ describe('Qoder adapter', () => {
     expect(code).toBe(EXIT_OK);
     const agents = await readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
     expect(agents).toContain('Keep this.');
-    expect(agents).not.toContain('<!-- mancode:qoder:start -->');
+    expect(agents).not.toContain('<!-- starcode:qoder:start -->');
     await expect(
-      readFile(path.join(dir, '.qoder', 'commands', 'manba.md'), 'utf-8'),
+      readFile(path.join(dir, '.qoder', 'commands', 'starba.md'), 'utf-8'),
     ).rejects.toThrow();
     await expect(
       readFile(path.join(dir, '.qoder', 'commands', 'custom.md'), 'utf-8'),
@@ -198,8 +203,8 @@ describe('Qoder adapter', () => {
     await silentInit(dir);
     await install(dir, 'qoder');
     await writeFile(
-      path.join(dir, '.qoder', 'commands', 'manba.md'),
-      '# custom manba\n',
+      path.join(dir, '.qoder', 'commands', 'starba.md'),
+      '# custom starba\n',
       'utf-8',
     );
 
@@ -207,8 +212,8 @@ describe('Qoder adapter', () => {
 
     expect(code).toBe(EXIT_OK);
     await expect(
-      readFile(path.join(dir, '.qoder', 'commands', 'manba.md'), 'utf-8'),
-    ).resolves.toBe('# custom manba\n');
+      readFile(path.join(dir, '.qoder', 'commands', 'starba.md'), 'utf-8'),
+    ).resolves.toBe('# custom starba\n');
   });
 });
 

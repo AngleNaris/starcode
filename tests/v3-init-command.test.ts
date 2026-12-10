@@ -54,13 +54,18 @@ describe('journaled V3 init command', () => {
   beforeEach(async () => {
     root = path.join(
       tmpdir(),
-      `mancode-v3-init-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      `starcode-v3-init-${Date.now()}-${Math.random().toString(16).slice(2)}`,
     );
     await mkdir(root, { recursive: true });
   });
 
   afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   });
 
   it('uses V3 for the public CLI entry while retaining an explicit legacy escape hatch', () => {
@@ -69,7 +74,7 @@ describe('journaled V3 init command', () => {
       'legacy',
     );
     expect(resolveInitAuthority({ fromCli: true, v3: true })).toBe('v3');
-    expect(resolveInitAuthority({})).toBe('legacy');
+    expect(resolveInitAuthority({})).toBe('v3');
   });
 
   it('routes the ordinary CLI init path into V3 and installs the original mode entry', async () => {
@@ -83,7 +88,7 @@ describe('journaled V3 init command', () => {
     expect(
       parseSchemaManifest(
         JSON.parse(
-          await readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+          await readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
         ),
       ),
     ).toMatchObject({
@@ -94,16 +99,19 @@ describe('journaled V3 init command', () => {
       minWriterVersion: VERSION,
     });
     await expect(
-      readFile(path.join(root, '.agents', 'skills', 'man', 'SKILL.md'), 'utf8'),
-    ).resolves.toContain('mancode workflow create man');
+      readFile(
+        path.join(root, '.agents', 'skills', 'star', 'SKILL.md'),
+        'utf8',
+      ),
+    ).resolves.toContain('starcode workflow create star');
   });
 
-  it('refuses scratch-only .mancode non-interactively with a descriptive error', async () => {
-    await mkdir(path.join(root, '.mancode', 'local', 'release-evidence'), {
+  it('refuses scratch-only .starcode non-interactively with a descriptive error', async () => {
+    await mkdir(path.join(root, '.starcode', 'local', 'release-evidence'), {
       recursive: true,
     });
     await writeFile(
-      path.join(root, '.mancode', 'local', 'release-evidence', 'x.json'),
+      path.join(root, '.starcode', 'local', 'release-evidence', 'x.json'),
       '{}',
     );
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -112,27 +120,27 @@ describe('journaled V3 init command', () => {
       await init(root, { fromCli: true, empty: true, platform: 'codex' }),
     ).toBe(EXIT_INIT_FAILED);
     expect(error.mock.calls.flat().join(' ')).toContain(
-      'MANCODE_V3_SCRATCH_TARGET_REQUIRES_CHOICE',
+      'STARCODE_V3_SCRATCH_TARGET_REQUIRES_CHOICE',
     );
     // Nothing moved, nothing deleted.
     await expect(
       readFile(
-        path.join(root, '.mancode', 'local', 'release-evidence', 'x.json'),
+        path.join(root, '.starcode', 'local', 'release-evidence', 'x.json'),
         'utf8',
       ),
     ).resolves.toBe('{}');
     error.mockRestore();
   });
 
-  it('moves scratch-only .mancode aside on consent and restores it after success', async () => {
-    await mkdir(path.join(root, '.mancode', 'local', 'release-evidence'), {
+  it('moves scratch-only .starcode aside on consent and restores it after success', async () => {
+    await mkdir(path.join(root, '.starcode', 'local', 'release-evidence'), {
       recursive: true,
     });
     await writeFile(
-      path.join(root, '.mancode', 'local', 'release-evidence', 'x.json'),
+      path.join(root, '.starcode', 'local', 'release-evidence', 'x.json'),
       '{"sha":"abc"}',
     );
-    await writeFile(path.join(root, '.mancode', 'tool-notes.txt'), 'keep me');
+    await writeFile(path.join(root, '.starcode', 'tool-notes.txt'), 'keep me');
     let askedEntries: readonly string[] = [];
 
     const result = await init(root, {
@@ -144,7 +152,7 @@ describe('journaled V3 init command', () => {
         confirmGenericProject: async () => true,
         selectPlatforms: async () => ['codex'],
         resolveUnsafeAdapterPaths: async () => 'exit',
-        resolveScratchMancodeTarget: async ({ entries }) => {
+        resolveScratchStarcodeTarget: async ({ entries }) => {
           askedEntries = entries;
           return 'relocate';
         },
@@ -156,7 +164,7 @@ describe('journaled V3 init command', () => {
     // Scratch keeps its old home inside the fresh layout.
     await expect(
       readFile(
-        path.join(root, '.mancode', 'local', 'release-evidence', 'x.json'),
+        path.join(root, '.starcode', 'local', 'release-evidence', 'x.json'),
         'utf8',
       ),
     ).resolves.toBe('{"sha":"abc"}');
@@ -165,7 +173,7 @@ describe('journaled V3 init command', () => {
       readFile(
         path.join(
           root,
-          '.mancode',
+          '.starcode',
           'local',
           'preinit-scratch',
           'tool-notes.txt',
@@ -175,16 +183,16 @@ describe('journaled V3 init command', () => {
     ).resolves.toBe('keep me');
     // No backup directory lingers after a full restore.
     expect(await readdir(root)).not.toContain(
-      expect.stringMatching(/^\.mancode\.preinit-scratch-/),
+      expect.stringMatching(/^\.starcode\.preinit-scratch-/),
     );
   });
 
   it('cancels cleanly when the user declines to move scratch aside', async () => {
-    await mkdir(path.join(root, '.mancode', 'local', 'other-tool'), {
+    await mkdir(path.join(root, '.starcode', 'local', 'other-tool'), {
       recursive: true,
     });
     await writeFile(
-      path.join(root, '.mancode', 'local', 'other-tool', 'note.txt'),
+      path.join(root, '.starcode', 'local', 'other-tool', 'note.txt'),
       'untouched',
     );
     const result = await init(root, {
@@ -196,19 +204,19 @@ describe('journaled V3 init command', () => {
         confirmGenericProject: async () => true,
         selectPlatforms: async () => ['codex'],
         resolveUnsafeAdapterPaths: async () => 'exit',
-        resolveScratchMancodeTarget: async () => 'exit',
+        resolveScratchStarcodeTarget: async () => 'exit',
       },
     });
 
     expect(result).toBe(EXIT_USER_CANCEL);
     await expect(
       readFile(
-        path.join(root, '.mancode', 'local', 'other-tool', 'note.txt'),
+        path.join(root, '.starcode', 'local', 'other-tool', 'note.txt'),
         'utf8',
       ),
     ).resolves.toBe('untouched');
     await expect(
-      readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
     ).rejects.toThrow();
   });
 
@@ -230,24 +238,29 @@ describe('journaled V3 init command', () => {
     expect(result).toBe(EXIT_OK);
     expect(confirmedGenericProject).toBe(true);
     await expect(
-      readFile(path.join(root, '.cursor', 'commands', 'man.md'), 'utf8'),
-    ).resolves.toContain('mancode workflow create man');
+      readFile(path.join(root, '.cursor', 'commands', 'star.md'), 'utf8'),
+    ).resolves.toContain('starcode workflow create star');
   });
 
   it('does not repair a missing registered adapter through repeated init', async () => {
     expect(
       await init(root, { fromCli: true, empty: true, platform: 'codex' }),
     ).toBe(EXIT_OK);
-    await rm(path.join(root, '.agents', 'skills', 'man'), {
+    await rm(path.join(root, '.agents', 'skills', 'star'), {
       recursive: true,
       force: true,
+      maxRetries: 10,
+      retryDelay: 100,
     });
 
     expect(await init(root, { fromCli: true, platform: 'codex' })).toBe(
       EXIT_INIT_FAILED,
     );
     await expect(
-      readFile(path.join(root, '.agents', 'skills', 'man', 'SKILL.md'), 'utf8'),
+      readFile(
+        path.join(root, '.agents', 'skills', 'star', 'SKILL.md'),
+        'utf8',
+      ),
     ).rejects.toThrow();
     expect(await init(root, { fromCli: true, interactive: false })).toBe(
       EXIT_ALREADY_INITIALIZED,
@@ -266,7 +279,7 @@ describe('journaled V3 init command', () => {
     expect(
       parseSchemaManifest(
         JSON.parse(
-          await readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+          await readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
         ),
       ).managedAdapters,
     ).toEqual({});
@@ -275,7 +288,7 @@ describe('journaled V3 init command', () => {
   it('never creates legacy authority inside an active V3 project', async () => {
     expect(await init(root, { v3: true, platform: 'codex' })).toBe(EXIT_OK);
     const schemaBefore = await readFile(
-      path.join(root, '.mancode', 'schema.json'),
+      path.join(root, '.starcode', 'schema.json'),
       'utf8',
     );
 
@@ -288,26 +301,26 @@ describe('journaled V3 init command', () => {
       }),
     ).toBe(EXIT_INIT_FAILED);
     await expect(
-      readFile(path.join(root, '.mancode', 'state.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'state.json'), 'utf8'),
     ).rejects.toThrow();
     await expect(
-      readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
     ).resolves.toBe(schemaBefore);
   });
 
   it('preflights adapter ownership before publishing greenfield authority', async () => {
-    const modePath = path.join(root, '.agents', 'skills', 'man', 'SKILL.md');
+    const modePath = path.join(root, '.agents', 'skills', 'star', 'SKILL.md');
     await mkdir(path.dirname(modePath), { recursive: true });
-    await writeFile(modePath, '# My own man skill\n');
+    await writeFile(modePath, '# My own star skill\n');
 
     expect(await init(root, { v3: true, platform: 'codex' })).toBe(
       EXIT_INIT_FAILED,
     );
     await expect(readFile(modePath, 'utf8')).resolves.toBe(
-      '# My own man skill\n',
+      '# My own star skill\n',
     );
     await expect(
-      readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
     ).rejects.toThrow();
     await expect(
       readFile(path.join(root, 'AGENTS.md'), 'utf8'),
@@ -321,12 +334,12 @@ describe('journaled V3 init command', () => {
     expect(
       parseSchemaManifest(
         JSON.parse(
-          await readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+          await readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
         ),
       ).activationState,
     ).toBe('v3_active');
     await expect(
-      readFile(path.join(root, '.mancode', 'state.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'state.json'), 'utf8'),
     ).rejects.toThrow();
     await expect(
       readFile(runtimeCheckoutRecordPath(root), 'utf8'),
@@ -343,7 +356,7 @@ describe('journaled V3 init command', () => {
       }),
     ).toBe(EXIT_INIT_FAILED);
     await expect(
-      readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
     ).rejects.toThrow();
   });
 
@@ -357,7 +370,7 @@ describe('journaled V3 init command', () => {
       }),
     ).toBe(EXIT_NOT_A_PROJECT_DIR);
     await expect(
-      readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
     ).rejects.toThrow();
   });
 
@@ -372,7 +385,7 @@ describe('journaled V3 init command', () => {
       EXIT_OK,
     );
     await expect(
-      readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
     ).resolves.toContain('"activationState": "v3_active"');
   });
 
@@ -388,13 +401,13 @@ describe('journaled V3 init command', () => {
       homedir.mockRestore();
     }
     await expect(
-      readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
     ).rejects.toThrow();
   });
 
   it('refuses to reinterpret legacy authority as a greenfield project', async () => {
-    await mkdir(path.join(root, '.mancode'), { recursive: true });
-    await writeFile(path.join(root, '.mancode', 'config.json'), '{}\n');
+    await mkdir(path.join(root, '.starcode'), { recursive: true });
+    await writeFile(path.join(root, '.starcode', 'config.json'), '{}\n');
     let platformPrompted = false;
 
     expect(
@@ -413,7 +426,7 @@ describe('journaled V3 init command', () => {
     ).toBe(EXIT_INIT_FAILED);
     expect(platformPrompted).toBe(false);
     await expect(
-      readFile(path.join(root, '.mancode', 'config.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'config.json'), 'utf8'),
     ).resolves.toBe('{}\n');
   });
 
@@ -424,7 +437,7 @@ describe('journaled V3 init command', () => {
       EXIT_INIT_FAILED,
     );
     await expect(
-      readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
     ).rejects.toThrow();
   });
 
@@ -436,8 +449,8 @@ describe('journaled V3 init command', () => {
       EXIT_OK,
     );
     await expect(
-      readFile(path.join(root, '.cursor', 'commands', 'man.md'), 'utf8'),
-    ).resolves.toContain('mancode workflow create man');
+      readFile(path.join(root, '.cursor', 'commands', 'star.md'), 'utf8'),
+    ).resolves.toContain('starcode workflow create star');
   });
 
   it('keeps --yes from silently choosing an adapter on a non-interactive V3 CLI', async () => {
@@ -447,7 +460,7 @@ describe('journaled V3 init command', () => {
       await init(root, { fromCli: true, interactive: false, yes: true }),
     ).toBe(EXIT_INIT_FAILED);
     await expect(
-      readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+      readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
     ).rejects.toThrow();
   });
 
@@ -481,7 +494,7 @@ describe('journaled V3 init command', () => {
       expect(entry.isSymbolicLink()).toBe(false);
       const content = await readFile(path.join(root, 'CLAUDE.md'), 'utf8');
       expect(content).toContain('# shared agent instructions');
-      expect(content).toContain('mancode:continuity:claude:start');
+      expect(content).toContain('starcode:continuity:claude:start');
     },
   );
 
@@ -509,7 +522,7 @@ describe('journaled V3 init command', () => {
       const entry = await lstat(path.join(root, 'CLAUDE.md'));
       expect(entry.isSymbolicLink()).toBe(true);
       await expect(
-        readFile(path.join(root, '.mancode', 'schema.json'), 'utf8'),
+        readFile(path.join(root, '.starcode', 'schema.json'), 'utf8'),
       ).rejects.toThrow();
     },
   );
@@ -546,7 +559,7 @@ describe('journaled V3 init command', () => {
       expect(entry.isSymbolicLink()).toBe(true);
       const content = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
       expect(content).toContain('# shared agent instructions');
-      expect(content).toContain('mancode:continuity:claude:start');
+      expect(content).toContain('starcode:continuity:claude:start');
       // The installed adapter reports ready through the link.
       const status = await inspectV3Adapter(root, 'claude-code');
       expect(status.ready).toBe(true);
@@ -574,7 +587,7 @@ describe('journaled V3 init command', () => {
       );
       await expect(
         readFile(path.join(root, 'AGENTS.md'), 'utf8'),
-      ).resolves.toContain('mancode:continuity:claude:start');
+      ).resolves.toContain('starcode:continuity:claude:start');
     },
   );
 
@@ -598,8 +611,8 @@ describe('journaled V3 init command', () => {
         true,
       );
       const content = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
-      expect(content).toContain('mancode:continuity:codex:start');
-      expect(content).toContain('mancode:continuity:claude:start');
+      expect(content).toContain('starcode:continuity:codex:start');
+      expect(content).toContain('starcode:continuity:claude:start');
       expect(content).toContain('# shared agent instructions');
     },
   );

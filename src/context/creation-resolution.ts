@@ -46,12 +46,12 @@ export function resolveWorkflowCreation(
 ): WorkflowCreationResolution {
   const workflowMode = parseWorkflowMode(request.workflowMode);
   validateOptionalDimensions(request.visibility, request.coordination);
-  if (workflowMode !== 'manba' && request.parent !== null) {
-    throw new Error('only manba workflows may declare a parent');
+  if (workflowMode !== 'starba' && request.parent !== null) {
+    throw new Error('only starba workflows may declare a parent');
   }
-  if (workflowMode === 'manteam') {
-    rejectConflict(request.visibility, 'shared', 'manteam visibility');
-    rejectConflict(request.coordination, 'team', 'manteam coordination');
+  if (workflowMode === 'starteam') {
+    rejectConflict(request.visibility, 'shared', 'starteam visibility');
+    rejectConflict(request.coordination, 'team', 'starteam coordination');
     return buildResolution(
       workflowMode,
       'shared',
@@ -62,11 +62,11 @@ export function resolveWorkflowCreation(
       request.assessment,
     );
   }
-  if (workflowMode === 'manba') {
-    return resolveManba(request, workflowMode);
+  if (workflowMode === 'starba') {
+    return resolveStarba(request, workflowMode);
   }
   if (request.coordination !== undefined && request.coordination !== 'single') {
-    throw new Error('man workflows require single coordination');
+    throw new Error('star workflows require single coordination');
   }
   const visibility =
     request.visibility ?? request.policy?.defaultVisibility ?? 'local';
@@ -87,17 +87,17 @@ export function resolveWorkflowCreation(
   );
 }
 
-function resolveManba(
+function resolveStarba(
   request: WorkflowCreationRequest,
   workflowMode: WorkflowMode,
 ): WorkflowCreationResolution {
   const parent = request.parent;
   if (parent === null) {
-    rejectConflict(request.visibility, 'local', 'standalone manba visibility');
+    rejectConflict(request.visibility, 'local', 'standalone starba visibility');
     rejectConflict(
       request.coordination,
       'single',
-      'standalone manba coordination',
+      'standalone starba coordination',
     );
     return buildResolution(
       workflowMode,
@@ -113,13 +113,13 @@ function resolveManba(
     request.visibility !== undefined &&
     request.visibility !== parent.visibility
   ) {
-    throw new Error('child manba visibility must inherit its parent');
+    throw new Error('child starba visibility must inherit its parent');
   }
   if (
     request.coordination !== undefined &&
     request.coordination !== parent.coordination
   ) {
-    throw new Error('child manba coordination must inherit its parent');
+    throw new Error('child starba coordination must inherit its parent');
   }
   return buildResolution(
     workflowMode,

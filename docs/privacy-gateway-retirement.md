@@ -6,10 +6,10 @@ The local model proxy is retired. New installations cannot forward, redact or re
 
 ## Before upgrading an existing gateway setup
 
-1. Pause new requests to the old gateway. Stop the confirmed instance from its original foreground terminal, or use the **old CLI** in that checkout: `mancode privacy gateway disable --json`. Confirm that the instance actually exited. Package upgrades do not stop old processes. Never kill a process solely from a saved PID or kill all Node processes.
+1. Pause new requests to the old gateway. Stop the confirmed instance from its original foreground terminal, or use the **old CLI** in that checkout: `starcode privacy gateway disable --json`. Confirm that the instance actually exited. Package upgrades do not stop old processes. Never kill a process solely from a saved PID or kill all Node processes.
 2. Restore the client connection you previously chose. Remove only gateway-specific base URLs, local tokens and headers. The new CLI neither inspects nor rewrites external provider, subscription or login configuration.
 3. Upgrade and check normal workflow commands and `privacy status --json`.
-4. Optionally inspect and manually remove the exact obsolete checkout directory under `~/.mancode/privacy-gateway/`. It may contain `config.json`, `runtime.json` and `config-locks/`. Do not delete the whole user or project `.mancode` directory. The new CLI never reads, migrates or deletes this old data.
+4. Optionally inspect and manually remove the exact obsolete checkout directory under `~/.starcode/privacy-gateway/`. It may contain `config.json`, `runtime.json` and `config-locks/`. Do not delete the whole user or project `.starcode` directory. The new CLI never reads, migrates or deletes this old data.
 
 The old local `accessToken` is different from an upstream API key. Upstream keys came from process environment variables; do not remove variables still used by other tools. Deleting a file does not revoke a remote credential or erase backups. If there is evidence of exposure, revoke the credential at its actual service.
 

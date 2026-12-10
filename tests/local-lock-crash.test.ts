@@ -12,10 +12,16 @@ const OPERATION_ID = '01JZ4B6W5Z0A1B2C3D4E5F6G7M';
 const NEXT_OPERATION_ID = '01JZ4B6W5Z0A1B2C3D4E5F6G7N';
 const entityLockKey = 'project:write';
 
-it.each(['partial-write', 'before-publish', 'after-publish'])(
+it.each([
+  'partial-write',
+  'before-publish',
+  'after-publish',
+  'directory-before-publish',
+  'directory-after-publish',
+])(
   'recovers after a real process is killed at %s',
   async (phase) => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'mancode-lock-crash-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'starcode-lock-crash-'));
     const home = resolveCoordinationEntityHomeStore({
       projectRoot: root,
       workspaceId: '01JZ4B6W5Z0A1B2C3D4E5F6G7H',
@@ -50,8 +56,15 @@ it.each(['partial-write', 'before-publish', 'after-publish'])(
       };
       const link = fs.link;
       fs.link = async (...args) => {
+        if (phase.startsWith('directory-')) throw Object.assign(new Error(), { code: 'ENOTSUP' });
         await link(...args);
         if (phase === 'after-publish') return hold();
+      };
+      const rename = fs.rename;
+      fs.rename = async (from, to) => {
+        if (phase === 'directory-before-publish' && from.endsWith('.dir')) return hold();
+        await rename(from, to);
+        if (phase === 'directory-after-publish' && from.endsWith('.dir')) return hold();
       };
       require(moduleFile).acquireLocalLock(JSON.parse(homeJSON), {
         operationId, entityLockKey: key, now: new Date(timestamp), leaseMs: 1000,
@@ -98,7 +111,7 @@ it.each(['partial-write', 'before-publish', 'after-publish'])(
           reject(new Error(`Child exited early: ${stderr}`));
         });
       });
-      const published = phase === 'after-publish';
+      const published = phase.endsWith('after-publish');
       if (published) {
         await expect(readLocalLock(home, entityLockKey)).resolves.toMatchObject(
           { processId: child.pid },
@@ -110,7 +123,7 @@ it.each(['partial-write', 'before-publish', 'after-publish'])(
             entityLockKey,
             now: new Date(now.getTime() + 2000),
           }),
-        ).rejects.toThrow('MANCODE_LOCK_HELD');
+        ).rejects.toThrow('STARCODE_LOCK_HELD');
       }
       child.kill('SIGKILL');
       await exited;
@@ -121,7 +134,7 @@ it.each(['partial-write', 'before-publish', 'after-publish'])(
             entityLockKey,
             now,
           }),
-        ).rejects.toThrow('MANCODE_LOCK_HELD');
+        ).rejects.toThrow('STARCODE_LOCK_HELD');
       }
       const replacement = await acquireLocalLock(home, {
         operationId: NEXT_OPERATION_ID,
@@ -138,7 +151,12 @@ it.each(['partial-write', 'before-publish', 'after-publish'])(
         child.kill('SIGKILL');
         await exited;
       }
-      await rm(root, { recursive: true, force: true });
+      await rm(root, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   },
   15_000,

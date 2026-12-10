@@ -1,5 +1,5 @@
-<!-- mancode:plan-baseline:start -->
-# mancode 执行门禁实施交接方案
+<!-- starcode:plan-baseline:start -->
+# starcode 执行门禁实施交接方案
 
 日期：2026-09-16。已核对基线：`0958c9f`。
 
@@ -11,7 +11,7 @@
 
 已有授权取向：基础设施最多自动重试一次；同根因两次实质修复失败后停止自动编辑；时间预算按任务约定，不统一硬编码为十五分钟。TDD 第一阶段已经是风险适配指导，本阶段再实现可选机器门禁，不追溯伪造旧任务证据。
 
-本期延续首期：man 管实施与正式验收；manba 诊断保留旧语义；独立 manba 审核默认出报告、没有 TaskRef 或修改权限。只读审核不得为了计数而自动创建任务。已有 Man TaskRef 的审核复用原任务，不切换 mode、不默认创建 child。
+本期延续首期：star 管实施与正式验收；starba 诊断保留旧语义；独立 starba 审核默认出报告、没有 TaskRef 或修改权限。只读审核不得为了计数而自动创建任务。已有 Star TaskRef 的审核复用原任务，不切换 mode、不默认创建 child。
 
 不承诺零缺陷，不将模型判断当成客观测试结果。门禁保护公共 CLI 的受管执行及完成路径；阻止任意宿主工具编辑文件需要另做宿主接入，本方案不声称已经做到。
 
@@ -19,10 +19,10 @@
 
 | 文件 | 已有能力及缺口 |
 | --- | --- |
-| `src/commands/man-delivery.ts` | verify 执行 argv、采集结果、检查内容是否改变；当前 execFile 有输出上限，没有显式执行超时，也没有执行前持久化的尝试预约。 |
+| `src/commands/star-delivery.ts` | verify 执行 argv、采集结果、检查内容是否改变；当前 execFile 有输出上限，没有显式执行超时，也没有执行前持久化的尝试预约。 |
 | `src/context/verification-ledger.ts` | V1 严格字段校验，记录当前自动/人工验收结果，没有 Red/Green 历史、预算或 CI 身份。 |
-| `src/context/man-delivery-evidence.ts` | 已有内容与环境 subject、观察层、review coverage；不能仅凭摘要证明行为正确。 |
-| `src/context/man-delivery-runtime.ts` | 现有完成门覆盖计划、审查、验证、记录、提交范围；上游包含提交不等于远端 CI 通过。 |
+| `src/context/star-delivery-evidence.ts` | 已有内容与环境 subject、观察层、review coverage；不能仅凭摘要证明行为正确。 |
+| `src/context/star-delivery-runtime.ts` | 现有完成门覆盖计划、审查、验证、记录、提交范围；上游包含提交不等于远端 CI 通过。 |
 | `src/context/verification-record.ts` | 通过 journal/CAS 登记验证结果；新实现必须保留这条权威写入路径。 |
 | `src/runtime/operation-*` | 已有事务与 repair，可复用；不能让长时间测试始终持有任务锁。 |
 | `src/system/review-subject.ts` | HEAD/index/worktree 分层只读清单；它不是不可变测试快照，也不是验收通过证据。 |
@@ -151,7 +151,7 @@ Red 与 Green 的相关测试/实现版本不同是正常现象，不能要求�
 
 ## 10. 分阶段开发与文件所有权
 
-不要让“man agent”和“manba agent”各造一套计数器。两模式共享同一权威和门禁计算。
+不要让“star agent”和“starba agent”各造一套计数器。两模式共享同一权威和门禁计算。
 
 | 阶段 | 内容 | 完成条件 |
 | --- | --- | --- |
@@ -160,7 +160,7 @@ Red 与 Green 的相关测试/实现版本不同是正常现象，不能要求�
 | P2 修复预算 | 分类、问题/任务预算、暂停和明确追加 | 并发不超支、重启不清零；无法执行恢复路径则不能宣称完成 |
 | P3 CI | 准确对象、必需集合、有限查询、完成门 | 错SHA/旧attempt/缺job/权限故障不误通过 |
 | P4 TDD | Vitest结构化Red/Green、场景适用性、替代验证 | 目标失败有效、断言变化不借旧Red、历史回放诚实标记 |
-| P5 集成 | man/manba入口、旧模式兼容、文档、真实目录验收 | 总审与全量检查通过，未执行平台明确标识 |
+| P5 集成 | star/starba入口、旧模式兼容、文档、真实目录验收 | 总审与全量检查通过，未执行平台明确标识 |
 
 推荐分工：
 
@@ -170,7 +170,7 @@ Red 与 Green 的相关测试/实现版本不同是正常现象，不能要求�
 
 若只有一个执行agent，按P0至P5顺序实施，无需为并行拆出新框架。
 
-重点现有落点：`src/context/verification-ledger.ts`、`verification-record.ts`、`man-delivery-evidence.ts`、`man-delivery-runtime.ts`、`task-complete.ts`、`workflow-metadata.ts`、`manifest.ts`，`src/runtime/operation-*`、task operation/store，`src/commands/man-delivery.ts`、workflow/CLI，`src/installers/v3-adapter.ts`及审查指导模块。新增runner/CI/TDD模块放对应现有层，实施前列出准确文件和同名测试。不要把本节当成整个src目录的编辑授权。
+重点现有落点：`src/context/verification-ledger.ts`、`verification-record.ts`、`star-delivery-evidence.ts`、`star-delivery-runtime.ts`、`task-complete.ts`、`workflow-metadata.ts`、`manifest.ts`，`src/runtime/operation-*`、task operation/store，`src/commands/star-delivery.ts`、workflow/CLI，`src/installers/v3-adapter.ts`及审查指导模块。新增runner/CI/TDD模块放对应现有层，实施前列出准确文件和同名测试。不要把本节当成整个src目录的编辑授权。
 
 ## 11. 必需验收清单
 
@@ -186,12 +186,12 @@ Red 与 Green 的相关测试/实现版本不同是正常现象，不能要求�
 | G-8 | CI无权限/限流/离线/超时有限返回；恢复查询不自动重跑CI或推送；local任务不强制远端。 |
 | G-9 | 真实目标断言Red→修复→Green可通过；语法/安装/网络/no-tests-found和跳过测试不能伪装TDD。 |
 | G-10 | 修改断言、逆序证据、旧代码subject、过期配置、agent手写passed均不能绕过；例外保留批准与局限。 |
-| G-11 | 独立manba审核不建任务/改mode；诊断outcome和child父快照协议保持原义；受管handoff继承门禁。 |
+| G-11 | 独立starba审核不建任务/改mode；诊断outcome和child父快照协议保持原义；受管handoff继承门禁。 |
 | G-12 | 新门禁在所有受管verify/apply/complete入口一致；错误CI可以依法修正，修正契约后旧证据失效，不出现无恢复出口。 |
 
 每个新增业务行为先写可观察的失败场景。预算、CAS、恢复用真实临时仓库和故障注入；外部CI的确定性测试用录制/构造响应覆盖负向，再用获授权的真实远端验证身份匹配。没有真实远端权限就明确保留该项未验证，不能拿mock当已完成远端验收。
 
-按仓库约定先运行受影响同名契约，再 `npm run check`；Windows进程树等改动必须在真实Windows验证，不能用macOS通过代替。测试资料使用 `/Users/whitelonng/code/mancode测试` 下新建的独立子目录，保留既有资料。
+按仓库约定先运行受影响同名契约，再 `npm run check`；Windows进程树等改动必须在真实Windows验证，不能用macOS通过代替。测试资料使用 `<TEST_WORKSPACE>` 下新建的独立子目录，保留既有资料。
 
 ## 12. 最终交付要求
 
@@ -199,7 +199,7 @@ Red 与 Green 的相关测试/实现版本不同是正常现象，不能要求�
 
 不得仅凭单测通过或CLI退出0宣称任务完成；读回正式ledger和完成门。只有全部必需验收满足且无未解决必修问题才完成。发布、远端push、CI触发等按接手任务的实际授权执行，本交接文档不自动授权这些动作。
 
-接手时先报告P0准确scope与既有代码核对结论。不要重复首期已经完成的review inventory/检查脚本，不重新设计全部man流程，不通过放宽验收或删除检查让新门禁变绿。
+接手时先报告P0准确scope与既有代码核对结论。不要重复首期已经完成的review inventory/检查脚本，不重新设计全部star流程，不通过放宽验收或删除检查让新门禁变绿。
 
 ## P0 收口决定与本任务验收
 
@@ -207,13 +207,13 @@ Red 与 Green 的相关测试/实现版本不同是正常现象，不能要求�
 
 Runner采用独立supervisor、nonce控制与回执，authority短事务不等待进程。无法证明清理或tested SHA时明确未验证。Vitest薄reporter保留结构化错误、skip/retry/unhandled信息。
 
-Agent A独占context/runtime权威、兼容、预算与aggregate完成门；Agent B独占execution-protocol/runner/worker、ci-observer、tdd-evidence、vitest-evidence-reporter、对应测试和tsup入口。主agent负责commands、cli、man-delivery-runtime、生成指导、文档与集成。测试文件单owner。implementationScope以绑定的include/exclude为准；context/runtime glob只授权本功能必要的schema引用传播，不授权相邻重构。
+Agent A独占context/runtime权威、兼容、预算与aggregate完成门；Agent B独占execution-protocol/runner/worker、ci-observer、tdd-evidence、vitest-evidence-reporter、对应测试和tsup入口。主agent负责commands、cli、star-delivery-runtime、生成指导、文档与集成。测试文件单owner。implementationScope以绑定的include/exclude为准；context/runtime glob只授权本功能必要的schema引用传播，不授权相邻重构。
 
 本任务 AC-1 对应G-1/G-12的兼容/入口门禁；AC-2对应G-2/G-5/G-6预算；AC-3对应G-3/G-4执行恢复；AC-4对应G-7/G-8 CI；AC-5对应G-9/G-10 TDD；AC-6对应G-11模式兼容和全量检查；AC-7对应指定目录真实CLI演练与真实GitHub只读目标。自动化观察层为component。未运行Windows或真实CI场景不得写成通过，保留具体缺口。
 
-<!-- mancode:plan-baseline:end -->
+<!-- starcode:plan-baseline:end -->
 
-<!-- mancode:delivery-record:start -->
+<!-- starcode:delivery-record:start -->
 Task: local:01M2MXNCPZ0VF1EZSX7K44MY1S
 Plan version: 2
 Review: blocked
@@ -234,7 +234,7 @@ Next: 保留 in_progress。下一步是实现并在真实 Windows 验证受控�
 - AC-4: met — F-2/F-3：completion保留当前candidate/policy匹配的可信runId再刷新；三workflow与jobs分页按规模预算通过。最新性/attempt/结束集合规则不变；旧20请求和JSON键顺序不同的合法receipt恢复通过。 2026-09-20 通过正式 delivery verify 在本机执行 tests/ci-observer.test.ts 与 tests/execution-completion.test.ts，真实退出0；作为当前 AC-4 component 证据登记。
 - AC-5: met — F-4：真实project root与运行cwd分离；nested cwd和custom Vitest root真实Red→Green通过；越界及越界符号链接拒绝。指定目录实际dist CLI完成nested Red→Green→verification。
 - AC-6: met — 全量npm run check实际退出0：184文件1602测试通过，build/lint/typecheck/22个dist适配器通过，覆盖率86.68%。npm audit在现有high阈值通过，仍报告Vitest依赖链3项moderate，不作自动大版本升级。 进度更新：当前 main 6b838bc 的 Quality 35450296128，Ubuntu Node22/24各188文件通过、1726测试通过/32按平台跳过；Windows 35450296118兼容作业通过。不是当前macOS重新运行的证据。
-- AC-7: met — 本次指定mancode测试目录独立fixture执行实际dist CLI伪造CI预约前拒绝、nested TDD完整流程，并使用同一dist做三workflow确定性观察和GitHub真实只读查询；真实远端SHA仍是已发布0958c9f，不冒充新分支CI。Windows未执行。 2026-09-20 已另行只读查询当前6b838bc真实远端CI，结果如AC-6；不改写原演练的历史目标SHA或未执行平台。
+- AC-7: met — 本次指定starcode测试目录独立fixture执行实际dist CLI伪造CI预约前拒绝、nested TDD完整流程，并使用同一dist做三workflow确定性观察和GitHub真实只读查询；真实远端SHA仍是已发布0958c9f，不冒充新分支CI。Windows未执行。 2026-09-20 已另行只读查询当前6b838bc真实远端CI，结果如AC-6；不改写原演练的历史目标SHA或未执行平台。
 - AC-1: automated=pending(surface=unspecified); manual=n/a; No evidence yet.
 - AC-2: automated=pending(surface=unspecified); manual=n/a; No evidence yet.
 - AC-3: automated=pending(surface=unspecified); manual=n/a; No evidence yet.
@@ -242,4 +242,4 @@ Next: 保留 in_progress。下一步是实现并在真实 Windows 验证受控�
 - AC-5: automated=pending(surface=unspecified); manual=n/a; No evidence yet.
 - AC-6: automated=pending(surface=unspecified); manual=n/a; No evidence yet.
 - AC-7: automated=pending(surface=unspecified); manual=n/a; No evidence yet.
-<!-- mancode:delivery-record:end -->
+<!-- starcode:delivery-record:end -->

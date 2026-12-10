@@ -27,8 +27,8 @@ describe('version', () => {
   });
 });
 
-describe('mancode version command', () => {
-  it('outputs mancode/node/platform format', () => {
+describe('starcode version command', () => {
+  it('outputs starcode/node/platform format', () => {
     const logs: string[] = [];
     const originalLog = console.log;
     console.log = (...args: unknown[]) => logs.push(args.join(' '));
@@ -39,7 +39,7 @@ describe('mancode version command', () => {
     }
 
     const output = logs.join('\n');
-    expect(output).toContain(`mancode/${VERSION}`);
+    expect(output).toContain(`starcode/${VERSION}`);
     expect(output).toMatch(/node\/\d+\.\d+\.\d+/);
     expect(output).toMatch(/(darwin|linux|win32)\/(arm64|x64|ia32)/);
   });

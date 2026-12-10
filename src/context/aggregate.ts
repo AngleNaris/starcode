@@ -2,7 +2,6 @@ import { type CheckpointV1, checkpointDigest } from '../team/checkpoints.js';
 import { digestCanonicalJson } from './canonical.js';
 import { evaluateExecutionGate } from './execution-gate.js';
 import { type Ulid, assertUlid } from './ids.js';
-import type { ManEvidenceSubject } from './man-delivery-evidence.js';
 import {
   type RequirementsLedgerV1,
   assertRequirementsScopeConsistent,
@@ -12,6 +11,7 @@ import {
   type ReviewLedgerV1,
   assertReviewLedgerAgainstContext,
 } from './review-ledger.js';
+import type { StarEvidenceSubject } from './star-delivery-evidence.js';
 import { type TaskRef, parseTaskRefValue, sameTaskRef } from './task-ref.js';
 import { assertKnownKeys, assertRecord } from './validation.js';
 import {
@@ -51,7 +51,7 @@ export interface TaskAggregateInput {
 
 export interface TaskCompletionContext {
   executionContext?: {
-    currentSubject: ManEvidenceSubject;
+    currentSubject: StarEvidenceSubject;
     candidateSha?: string;
   };
   diagnosticOutcome?: WorkflowMetadataV3['outcome'];
@@ -63,7 +63,7 @@ export interface TaskCompletionContext {
 
 const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/;
 
-/** Diagnostic outcomes use their current acceptance evidence, not a Man plan. */
+/** Diagnostic outcomes use their current acceptance evidence, not a Star plan. */
 function assertDiagnosticCompletionGate(
   input: TaskAggregateInput,
   context: TaskCompletionContext,
@@ -107,7 +107,7 @@ function assertDiagnosticCompletionGate(
       context.diagnosticOutcome !== 'verified' &&
       context.diagnosticOutcome !== 'no_repro'
     ) {
-      throw new Error('MANCODE_MANBA_OUTCOME_REQUIRED');
+      throw new Error('STARCODE_STARBA_OUTCOME_REQUIRED');
     }
     if (verification.status !== 'passed') {
       throw new Error(
@@ -233,7 +233,7 @@ export function assertTaskAggregateConsistency(
     (metadata.governance.policyVersions.verification === 2) !==
     (verification.schemaVersion === 2)
   ) {
-    throw new Error('MANCODE_EXECUTION_POLICY_LEDGER_MISMATCH');
+    throw new Error('STARCODE_EXECUTION_POLICY_LEDGER_MISMATCH');
   }
   assertDigestOrNull(input.planDigest, 'task aggregate planDigest');
   assertSameTaskRef(metadata.taskRef, requirements.taskRef, 'requirements');
@@ -256,9 +256,14 @@ export function assertTaskCompletionGate(
   assertTaskAggregateConsistency(input);
   const { metadata, requirements, review, verification } = input;
   assertRequirementsScopeConsistent(requirements);
+  if (
+    metadata.governance.policyVersions.planning === 3 &&
+    !verification.deliveryProof
+  )
+    throw new Error('STARCODE_DELIVERY_PROOF_REQUIRED');
   if (verification.schemaVersion === 2) {
     if (!context.executionContext)
-      throw new Error('MANCODE_EXECUTION_CONTEXT_REQUIRED');
+      throw new Error('STARCODE_EXECUTION_CONTEXT_REQUIRED');
     const executionGate = evaluateExecutionGate({
       verification,
       requirements,
@@ -267,7 +272,7 @@ export function assertTaskCompletionGate(
     });
     if (executionGate.status === 'incomplete')
       throw new Error(
-        `MANCODE_EXECUTION_INCOMPLETE: ${executionGate.blockers.map((item) => item.code).join(', ')}`,
+        `STARCODE_EXECUTION_INCOMPLETE: ${executionGate.blockers.map((item) => item.code).join(', ')}`,
       );
   }
   if (metadata.status !== 'in_progress' && metadata.status !== 'planned') {
@@ -276,7 +281,7 @@ export function assertTaskCompletionGate(
   if (metadata.transitionState !== 'stable') {
     throw new Error('workflows with a pending operation cannot complete');
   }
-  if (metadata.workflowMode === 'manba') {
+  if (metadata.workflowMode === 'starba') {
     assertDiagnosticCompletionGate(input, context);
     return;
   }
@@ -334,7 +339,7 @@ export function assertTaskCompletionGate(
 function assertSoloHandoffCompletionGate(input: TaskAggregateInput): void {
   const { metadata } = input;
   if (
-    metadata.workflowMode !== 'man' ||
+    metadata.workflowMode !== 'star' ||
     metadata.coordination !== 'single' ||
     metadata.soloExecution?.state !== 'completed' ||
     metadata.soloExecution.planVersion !== metadata.governance.planVersion ||

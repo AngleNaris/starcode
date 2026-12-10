@@ -12,7 +12,7 @@ export const EXIT_OK = 0;
 export async function listPlatforms(
   rootDir: string = process.cwd(),
 ): Promise<number> {
-  if (await pathExists(path.join(rootDir, '.mancode', 'schema.json'))) {
+  if (await pathExists(path.join(rootDir, '.starcode', 'schema.json'))) {
     return listV3Platforms(rootDir);
   }
   const installed = new Set(await readInstalledPlatforms(rootDir));
@@ -34,15 +34,15 @@ async function listV3Platforms(rootDir: string): Promise<number> {
     platforms.map((platform) => inspectV3Adapter(rootDir, platform.name)),
   );
   console.log('');
-  console.log('Available platforms (mancode bootstrap):');
+  console.log('Available platforms (starcode bootstrap):');
   for (const [index, platform] of platforms.entries()) {
     const status = statuses[index];
     if (status === undefined) {
-      throw new Error('MANCODE_V3_ADAPTER_STATUS_UNAVAILABLE');
+      throw new Error('STARCODE_V3_ADAPTER_STATUS_UNAVAILABLE');
     }
     const marker = status.installed ? '✓' : '○';
     console.log(
-      `  ${marker} ${platform.name.padEnd(12)} ${platform.displayName.padEnd(16)} mancode bootstrap; explicit session identity`,
+      `  ${marker} ${platform.name.padEnd(12)} ${platform.displayName.padEnd(16)} starcode bootstrap; explicit session identity`,
     );
   }
   console.log('');
@@ -52,7 +52,7 @@ async function listV3Platforms(rootDir: string): Promise<number> {
 async function readInstalledPlatforms(rootDir: string): Promise<string[]> {
   try {
     const raw = await fs.readFile(
-      path.join(rootDir, '.mancode', 'config.json'),
+      path.join(rootDir, '.starcode', 'config.json'),
       'utf-8',
     );
     const config = JSON.parse(raw) as { platforms?: unknown };

@@ -83,7 +83,7 @@ export async function resolveUpgradeNpmEntry(): Promise<string> {
     }
   }
   throw new UpgradePackageError(
-    'MANCODE_UPGRADE_NPM_UNAVAILABLE',
+    'STARCODE_UPGRADE_NPM_UNAVAILABLE',
     'Cannot locate npm-cli.js; update with the original package manager.',
   );
 }
@@ -96,7 +96,7 @@ export const runUpgradeNpm: UpgradeCommandRunner = async (args, options) => {
     let childArgs = [npm, ...args];
     if (supervised) {
       helperRoot = await fs.mkdtemp(
-        path.join(os.tmpdir(), 'mancode-npm-helper-'),
+        path.join(os.tmpdir(), 'starcode-npm-helper-'),
       );
       await fs.chmod(helperRoot, 0o700);
       const helper = path.join(helperRoot, 'install.cjs');
@@ -176,7 +176,7 @@ export const runUpgradeNpm: UpgradeCommandRunner = async (args, options) => {
     };
     // npm output may contain registry credentials; retain the original cause privately.
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_NPM_FAILED',
+      'STARCODE_UPGRADE_NPM_FAILED',
       `npm ${args[0] ?? ''} failed (${failure.code ?? failure.name}). ${redactUpgradeOutput(failure.stderr ?? failure.message)}`,
       { cause: error },
     );
@@ -236,12 +236,12 @@ export async function resolveUpgradeTarget(options: {
 }): Promise<UpgradeTarget> {
   if (options.to && valid(options.to) !== options.to)
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INVALID_TARGET',
+      'STARCODE_UPGRADE_INVALID_TARGET',
       '--to requires an exact SemVer version.',
     );
   if (!valid(options.currentVersion))
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INVALID_VERSION',
+      'STARCODE_UPGRADE_INVALID_VERSION',
       'The installed version is not valid SemVer.',
     );
   const run = options.run ?? runUpgradeNpm;
@@ -257,7 +257,7 @@ export async function resolveUpgradeTarget(options: {
   const output = await run(
     [
       'view',
-      `mancode@${options.to ?? 'latest'}`,
+      `starcode@${options.to ?? 'latest'}`,
       '--json',
       '--registry',
       registry,
@@ -274,7 +274,7 @@ export async function resolveUpgradeTarget(options: {
     data = JSON.parse(output.stdout) as typeof data;
   } catch (cause) {
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INVALID_METADATA',
+      'STARCODE_UPGRADE_INVALID_METADATA',
       'npm returned invalid package metadata.',
       { cause },
     );
@@ -287,12 +287,12 @@ export async function resolveUpgradeTarget(options: {
     (!options.to && prerelease(version))
   )
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INVALID_TARGET',
+      'STARCODE_UPGRADE_INVALID_TARGET',
       'Registry did not resolve an exact permitted target version.',
     );
   if (lt(version, options.currentVersion))
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_DOWNGRADE',
+      'STARCODE_UPGRADE_DOWNGRADE',
       `Refusing to downgrade ${options.currentVersion} to ${version}.`,
     );
   const nodeRange = data.engines?.node;
@@ -302,7 +302,7 @@ export async function resolveUpgradeTarget(options: {
       !satisfies(options.nodeVersion ?? process.versions.node, nodeRange))
   )
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_NODE_ENGINE',
+      'STARCODE_UPGRADE_NODE_ENGINE',
       `Target requires Node ${nodeRange}; current Node is ${options.nodeVersion ?? process.versions.node}.`,
     );
   if (
@@ -311,7 +311,7 @@ export async function resolveUpgradeTarget(options: {
     !data.dist.tarball
   )
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INTEGRITY',
+      'STARCODE_UPGRADE_INTEGRITY',
       'Target metadata has no supported integrity binding.',
     );
   assertRegistryUrl(data.dist.tarball);
@@ -321,7 +321,7 @@ export async function resolveUpgradeTarget(options: {
     )
   )
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INSTALL_SCRIPTS',
+      'STARCODE_UPGRADE_INSTALL_SCRIPTS',
       'Target package requires installation scripts. Update explicitly with the original package manager.',
     );
   return {
@@ -339,7 +339,7 @@ function assertRegistryUrl(value: string): void {
     url = new URL(value);
   } catch {
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INVALID_METADATA',
+      'STARCODE_UPGRADE_INVALID_METADATA',
       'Invalid registry URL.',
     );
   }
@@ -349,7 +349,7 @@ function assertRegistryUrl(value: string): void {
     url.password
   )
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INVALID_METADATA',
+      'STARCODE_UPGRADE_INVALID_METADATA',
       'Registry URLs must use HTTP(S) without embedded credentials.',
     );
 }
@@ -368,7 +368,7 @@ export async function verifyUpgradeExecutable(
   });
   if (result.stdout.trim() !== version)
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_VERSION_MISMATCH',
+      'STARCODE_UPGRADE_VERSION_MISMATCH',
       'The installed CLI did not report the frozen target version.',
     );
 }
@@ -387,7 +387,7 @@ async function packageDigest(packageRoot: string): Promise<string> {
         .join('/');
       if (entry.isSymbolicLink())
         throw new UpgradePackageError(
-          'MANCODE_UPGRADE_UNSAFE_PACKAGE',
+          'STARCODE_UPGRADE_UNSAFE_PACKAGE',
           'Package contains a symbolic link.',
         );
       if (entry.isDirectory()) await visit(file);
@@ -411,12 +411,12 @@ async function packageEntry(
   ) as {
     name?: string;
     version?: string;
-    bin?: string | { mancode?: string };
+    bin?: string | { starcode?: string };
     scripts?: Record<string, string>;
   };
-  if (metadata.name !== 'mancode' || metadata.version !== version)
+  if (metadata.name !== 'starcode' || metadata.version !== version)
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_VERSION_MISMATCH',
+      'STARCODE_UPGRADE_VERSION_MISMATCH',
       'Package metadata does not match the frozen target.',
     );
   if (
@@ -425,21 +425,21 @@ async function packageEntry(
     )
   )
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INSTALL_SCRIPTS',
+      'STARCODE_UPGRADE_INSTALL_SCRIPTS',
       'Package installation scripts cannot be silently enabled.',
     );
   const bin =
-    typeof metadata.bin === 'string' ? metadata.bin : metadata.bin?.mancode;
+    typeof metadata.bin === 'string' ? metadata.bin : metadata.bin?.starcode;
   if (!bin)
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INVALID_METADATA',
-      'Target has no mancode bin.',
+      'STARCODE_UPGRADE_INVALID_METADATA',
+      'Target has no starcode bin.',
     );
   const entryPath = await fs.realpath(path.resolve(packageRoot, bin));
   const relative = path.relative(await fs.realpath(packageRoot), entryPath);
   if (relative.startsWith('..') || path.isAbsolute(relative))
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_UNSAFE_PACKAGE',
+      'STARCODE_UPGRADE_UNSAFE_PACKAGE',
       'Package bin escapes its installation.',
     );
   return entryPath;
@@ -454,7 +454,7 @@ export async function prepareUpgradeCandidate(options: {
 }): Promise<UpgradeCandidate> {
   const rootDir = await fs.realpath(
     await fs.mkdtemp(
-      path.join(options.tempRoot ?? os.tmpdir(), 'mancode-upgrade-'),
+      path.join(options.tempRoot ?? os.tmpdir(), 'starcode-upgrade-'),
     ),
   );
   await fs.chmod(rootDir, 0o700);
@@ -462,7 +462,7 @@ export async function prepareUpgradeCandidate(options: {
     await fs.writeFile(
       path.join(rootDir, 'package.json'),
       JSON.stringify({
-        name: 'mancode-upgrade-candidate',
+        name: 'starcode-upgrade-candidate',
         private: true,
         version: '0.0.0',
       }),
@@ -471,7 +471,7 @@ export async function prepareUpgradeCandidate(options: {
     await (options.run ?? runUpgradeNpm)(
       [
         'install',
-        `mancode@${options.target.version}`,
+        `starcode@${options.target.version}`,
         '--prefix',
         rootDir,
         '--save-exact',
@@ -491,21 +491,21 @@ export async function prepareUpgradeCandidate(options: {
         { integrity?: string; resolved?: string; hasInstallScript?: boolean }
       >;
     };
-    const installed = lock.packages?.['node_modules/mancode'];
+    const installed = lock.packages?.['node_modules/starcode'];
     if (
       installed?.integrity !== options.target.integrity ||
       installed.resolved !== options.target.tarball
     )
       throw new UpgradePackageError(
-        'MANCODE_UPGRADE_INTEGRITY',
+        'STARCODE_UPGRADE_INTEGRITY',
         'Candidate does not match the frozen registry package.',
       );
     if (Object.values(lock.packages ?? {}).some((pkg) => pkg.hasInstallScript))
       throw new UpgradePackageError(
-        'MANCODE_UPGRADE_INSTALL_SCRIPTS',
+        'STARCODE_UPGRADE_INSTALL_SCRIPTS',
         'A target dependency requires installation scripts; automatic installation is unavailable.',
       );
-    const packageRoot = path.join(rootDir, 'node_modules/mancode');
+    const packageRoot = path.join(rootDir, 'node_modules/starcode');
     const entryPath = await packageEntry(packageRoot, options.target.version);
     await verifyUpgradeExecutable(
       entryPath,
@@ -533,12 +533,12 @@ export function buildUpgradeInstallArgs(
 ): string[] {
   if (installation.kind !== 'npm-global' && installation.kind !== 'npm-local')
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_UNSUPPORTED_INSTALLATION',
+      'STARCODE_UPGRADE_UNSUPPORTED_INSTALLATION',
       installation.reason ?? 'Choose a supported persistent installation.',
     );
   const args = [
     'install',
-    `mancode@${target.version}`,
+    `starcode@${target.version}`,
     '--ignore-scripts',
     '--no-audit',
     '--no-fund',
@@ -549,7 +549,7 @@ export function buildUpgradeInstallArgs(
   if (installation.kind === 'npm-global') {
     if (!installation.prefix)
       throw new UpgradePackageError(
-        'MANCODE_UPGRADE_INVALID_INSTALLATION',
+        'STARCODE_UPGRADE_INVALID_INSTALLATION',
         'Missing npm global prefix.',
       );
     return [...args, '--global', '--prefix', installation.prefix];
@@ -560,7 +560,7 @@ export function buildUpgradeInstallArgs(
     !installation.versionStyle
   )
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INVALID_INSTALLATION',
+      'STARCODE_UPGRADE_INVALID_INSTALLATION',
       'Missing npm dependency ownership.',
     );
   const save = {
@@ -622,7 +622,7 @@ async function scriptDependencies(
       path.relative(projectRoot, directory).startsWith('..')
     )
       throw new UpgradePackageError(
-        'MANCODE_UPGRADE_INSTALL_SCRIPTS',
+        'STARCODE_UPGRADE_INSTALL_SCRIPTS',
         'A workspace or linked dependency requires its original installation workflow.',
       );
     try {
@@ -641,7 +641,7 @@ async function scriptDependencies(
       };
     } catch (cause) {
       throw new UpgradePackageError(
-        'MANCODE_UPGRADE_INSTALL_SCRIPTS',
+        'STARCODE_UPGRADE_INSTALL_SCRIPTS',
         `Dependency ${relative} requires its original install scripts; restore the existing installation before upgrading.`,
         { cause },
       );
@@ -667,7 +667,7 @@ export async function installUpgradePackage(options: {
     (await packageDigest(candidate.packageRoot)) !== candidate.packageDigest
   )
     throw new UpgradePackageError(
-      'MANCODE_UPGRADE_INTEGRITY',
+      'STARCODE_UPGRADE_INTEGRITY',
       'The prepared candidate has changed.',
     );
   const location = await fs.realpath(
@@ -684,9 +684,9 @@ export async function installUpgradePackage(options: {
         options.lockRoot ??
         path.join(
           os.tmpdir(),
-          `mancode-package-upgrade-${process.getuid?.() ?? 'user'}`,
+          `starcode-package-upgrade-${process.getuid?.() ?? 'user'}`,
         ),
-      storeId: 'mancode-package-upgrade',
+      storeId: 'starcode-package-upgrade',
       workspaceId: id,
       checkoutId: null,
       repositoryBindingId: null,
@@ -711,7 +711,7 @@ export async function installUpgradePackage(options: {
       current.declaration !== installation.declaration
     )
       throw new UpgradePackageError(
-        'MANCODE_UPGRADE_INSTALLATION_CHANGED',
+        'STARCODE_UPGRADE_INSTALLATION_CHANGED',
         'Installation changed after preview; check and confirm again.',
       );
     const cwd = installation.projectRoot ?? candidate.rootDir;
@@ -733,7 +733,7 @@ export async function installUpgradePackage(options: {
       refreshed.registry !== target.registry
     )
       throw new UpgradePackageError(
-        'MANCODE_UPGRADE_INTEGRITY',
+        'STARCODE_UPGRADE_INTEGRITY',
         'Registry target changed after preview.',
       );
     await run(args, { cwd, timeoutMs: 120_000, signal: options.signal });
@@ -741,7 +741,7 @@ export async function installUpgradePackage(options: {
       const scriptsAfter = await scriptDependencies(installation.projectRoot);
       if (JSON.stringify(scriptsAfter) !== JSON.stringify(scriptsBefore))
         throw new UpgradePackageError(
-          'MANCODE_UPGRADE_INSTALL_SCRIPTS',
+          'STARCODE_UPGRADE_INSTALL_SCRIPTS',
           'npm changed a dependency that requires install scripts. Installation is not fully verified; use the original package manager to finish its setup.',
         );
     }
@@ -754,7 +754,7 @@ export async function installUpgradePackage(options: {
       candidate.packageDigest
     )
       throw new UpgradePackageError(
-        'MANCODE_UPGRADE_INTEGRITY',
+        'STARCODE_UPGRADE_INTEGRITY',
         'Installed package differs from the approved candidate. CLI installation is not verified.',
       );
     await verifyUpgradeExecutable(entryPath, target.version, options.signal);
@@ -772,7 +772,7 @@ export async function installUpgradePackage(options: {
           `${installation.versionStyle === 'exact' ? '' : installation.versionStyle}${target.version}`
       )
         throw new UpgradePackageError(
-          'MANCODE_UPGRADE_DEPENDENCY_CHANGED',
+          'STARCODE_UPGRADE_DEPENDENCY_CHANGED',
           'npm did not preserve dependency ownership and version style.',
         );
     }

@@ -118,7 +118,7 @@ export async function materializeGitRefTaskBundle(
     bundle.aggregateDigest !== ownershipFence.aggregateDigest ||
     ownershipFence.remoteRevision > remoteRevision
   ) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_FENCE_MISMATCH');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_FENCE_MISMATCH');
   }
   const predecessor =
     input.predecessorBundle === undefined || input.predecessorBundle === null
@@ -187,7 +187,7 @@ export async function materializeGitRefTaskBundle(
       pendingMetadata,
     );
     if (status === 'created' && currentFence !== null) {
-      throw new Error('MANCODE_SPLIT_BRAIN');
+      throw new Error('STARCODE_SPLIT_BRAIN');
     }
     const materializedPredecessor =
       status === 'created' ? null : effectivePredecessor;
@@ -335,7 +335,7 @@ async function applyJournal(
 ): Promise<void> {
   const runtime = await readProjectRuntimeContext(projectRoot);
   if (runtime.workspaceId !== journal.workspaceId) {
-    throw new Error('MANCODE_WORKSPACE_BINDING_MISMATCH');
+    throw new Error('STARCODE_WORKSPACE_BINDING_MISMATCH');
   }
   await assertBundlePrivacyAllowed(projectRoot, journal.targetBundle);
   const target = bundleFiles(journal.targetBundle);
@@ -349,7 +349,7 @@ async function applyJournal(
       : `${JSON.stringify(journal.pendingMetadata, null, 2)}\n`;
   const taskRoot = taskRootPath(projectRoot, journal.targetBundle.taskRef);
   await ensureSafeDirectory(projectRoot, [
-    '.mancode',
+    '.starcode',
     'shared',
     'workflows',
     journal.targetBundle.taskRef.taskId,
@@ -393,7 +393,7 @@ async function applyJournal(
     taskAggregateDigest(materialized.aggregate) !==
       journal.targetBundle.aggregateDigest
   ) {
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
 }
 
@@ -417,7 +417,7 @@ async function reuseProjectWriteBarrier(
     PROJECT_SCHEMA_LOCK,
   );
   if (lock?.operationId !== operationId || lock.processId !== process.pid)
-    throw new Error('MANCODE_LOCK_OWNERSHIP_LOST');
+    throw new Error('STARCODE_LOCK_OWNERSHIP_LOST');
   return null;
 }
 
@@ -450,7 +450,7 @@ function classifyMaterialization(
     predecessor.taskRevision >= target.taskRevision ||
     (!matchesPredecessor && !matchesPending)
   ) {
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
   return 'updated';
 }
@@ -464,12 +464,12 @@ async function readLocalTaskOrNull(
       bundle.taskRef,
     );
   } catch (error) {
-    if (error instanceof Error && error.message === 'MANCODE_TASK_NOT_FOUND') {
+    if (error instanceof Error && error.message === 'STARCODE_TASK_NOT_FOUND') {
       return null;
     }
     const root = taskRootPath(projectRoot, bundle.taskRef);
     if (!(await pathExists(root))) return null;
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
 }
 
@@ -491,7 +491,7 @@ function buildTargetFence(input: {
       input.currentFence.taskRevision === input.predecessor.taskRevision &&
       input.currentFence.aggregateDigest === input.predecessor.aggregateDigest;
     if (!matchesTarget && !matchesPredecessor) {
-      throw new Error('MANCODE_SPLIT_BRAIN');
+      throw new Error('STARCODE_SPLIT_BRAIN');
     }
   }
   return parseTaskHeadFence({
@@ -554,7 +554,7 @@ async function writeTargetFence(
     current.taskRevision === predecessor.taskRevision &&
     current.aggregateDigest === predecessor.aggregateDigest;
   if (!matchesTarget && !matchesPredecessor) {
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
   await replaceTaskHeadFence(store, target);
 }
@@ -589,7 +589,7 @@ function materializedPath(artifact: GitRefTaskBundleArtifactV1): string {
 function serializeArtifact(artifact: GitRefTaskBundleArtifactV1): string {
   if (artifact.kind === 'plan' || artifact.kind === 'summary') {
     if (typeof artifact.content !== 'string') {
-      throw new Error('MANCODE_TRANSPORT_BUNDLE_ARTIFACT_INVALID');
+      throw new Error('STARCODE_TRANSPORT_BUNDLE_ARTIFACT_INVALID');
     }
     return artifact.content;
   }
@@ -615,14 +615,14 @@ async function replaceVerifiedFile(
     !contentMatches(relativePath, current, predecessorContent) &&
     !contentMatches(relativePath, current, alternatePredecessorContent)
   ) {
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
   if (
     current === null &&
     (predecessorContent !== null || alternatePredecessorContent !== null) &&
     relativePath !== 'summary.md'
   ) {
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
   const temporary = path.join(
     path.dirname(target),
@@ -656,7 +656,7 @@ function assertPendingMetadata(
 ): void {
   if (pending === null) return;
   if (predecessor === null) {
-    throw new Error('MANCODE_MATERIALIZATION_PENDING_PREDECESSOR_INVALID');
+    throw new Error('STARCODE_MATERIALIZATION_PENDING_PREDECESSOR_INVALID');
   }
   const previousMetadata = bundleMetadata(predecessor);
   const targetMetadata = bundleMetadata(target);
@@ -675,7 +675,7 @@ function assertPendingMetadata(
     targetMetadata.revision !== pending.revision + 1 ||
     digestCanonicalJson(normalized) !== digestCanonicalJson(previousMetadata)
   ) {
-    throw new Error('MANCODE_MATERIALIZATION_PENDING_PREDECESSOR_INVALID');
+    throw new Error('STARCODE_MATERIALIZATION_PENDING_PREDECESSOR_INVALID');
   }
 }
 
@@ -684,7 +684,7 @@ function bundleMetadata(bundle: GitRefTaskBundleV1): WorkflowMetadataV3 {
     (candidate) => candidate.kind === 'metadata',
   );
   if (artifact === undefined) {
-    throw new Error('MANCODE_TRANSPORT_BUNDLE_ARTIFACT_INVALID');
+    throw new Error('STARCODE_TRANSPORT_BUNDLE_ARTIFACT_INVALID');
   }
   return parseWorkflowMetadata(artifact.content);
 }
@@ -698,7 +698,7 @@ async function removeVerifiedFile(
   const current = await readSafeFileOrNull(target);
   if (current === null) return;
   if (predecessorContent === null || current !== predecessorContent) {
-    throw new Error('MANCODE_SPLIT_BRAIN');
+    throw new Error('STARCODE_SPLIT_BRAIN');
   }
   await unlink(target);
 }
@@ -707,7 +707,7 @@ async function readSafeFileOrNull(target: string): Promise<string | null> {
   try {
     const before = await lstat(target);
     if (!before.isFile() || before.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     const content = await readFile(target, 'utf8');
     const after = await lstat(target);
@@ -717,7 +717,7 @@ async function readSafeFileOrNull(target: string): Promise<string | null> {
       before.dev !== after.dev ||
       before.ino !== after.ino
     ) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     return content;
   } catch (error) {
@@ -734,7 +734,7 @@ async function ensureSafeDirectory(
   for (const segment of segments) {
     if (!segment || segment === '.') continue;
     if (segment === '..' || segment.includes('/') || segment.includes('\\')) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
     current = path.join(current, segment);
     try {
@@ -744,7 +744,7 @@ async function ensureSafeDirectory(
     }
     const entry = await lstat(current);
     if (!entry.isDirectory() || entry.isSymbolicLink()) {
-      throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+      throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
     }
   }
 }
@@ -753,7 +753,7 @@ function safeTaskPath(taskRoot: string, relativePath: string): string {
   const target = path.resolve(taskRoot, relativePath);
   const relative = path.relative(taskRoot, target);
   if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
-    throw new Error('MANCODE_ARTIFACT_PATH_UNSAFE');
+    throw new Error('STARCODE_ARTIFACT_PATH_UNSAFE');
   }
   return target;
 }
@@ -763,7 +763,7 @@ async function createJournal(
   journal: GitRefMaterializationJournalV1,
 ): Promise<void> {
   await ensureSafeDirectory(projectRoot, [
-    '.mancode',
+    '.starcode',
     'local',
     'journals',
     'git-ref-materialize',
@@ -802,7 +802,7 @@ async function readJournal(
     return parseJournal(raw);
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw new Error('MANCODE_MATERIALIZATION_JOURNAL_CORRUPT');
+      throw new Error('STARCODE_MATERIALIZATION_JOURNAL_CORRUPT');
     }
     throw error;
   }
@@ -847,7 +847,7 @@ function parseJournal(value: unknown): GitRefMaterializationJournalV1 {
     'git-ref materialization journal',
   );
   if (value.schemaVersion !== 1) {
-    throw new Error('MANCODE_MATERIALIZATION_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_MATERIALIZATION_JOURNAL_CORRUPT');
   }
   assertUlid(value.operationId, 'git-ref materialization operationId');
   assertUlid(value.workspaceId, 'git-ref materialization workspaceId');
@@ -856,7 +856,7 @@ function parseJournal(value: unknown): GitRefMaterializationJournalV1 {
     value.state !== 'applying' &&
     value.state !== 'committed'
   ) {
-    throw new Error('MANCODE_MATERIALIZATION_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_MATERIALIZATION_JOURNAL_CORRUPT');
   }
   const targetBundle = parseGitRefTaskBundle(value.targetBundle);
   const predecessorBundle =
@@ -874,7 +874,7 @@ function parseJournal(value: unknown): GitRefMaterializationJournalV1 {
     targetFence.taskRevision !== targetBundle.taskRevision ||
     targetFence.aggregateDigest !== targetBundle.aggregateDigest
   ) {
-    throw new Error('MANCODE_MATERIALIZATION_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_MATERIALIZATION_JOURNAL_CORRUPT');
   }
   return {
     schemaVersion: 1,
@@ -912,7 +912,7 @@ function result(
 function journalDirectory(projectRoot: string): string {
   return path.join(
     path.resolve(projectRoot),
-    '.mancode',
+    '.starcode',
     'local',
     'journals',
     'git-ref-materialize',
@@ -937,7 +937,7 @@ function positiveInteger(value: unknown, label: string): number {
 
 function timestamp(value: unknown): string {
   if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
-    throw new Error('MANCODE_MATERIALIZATION_JOURNAL_CORRUPT');
+    throw new Error('STARCODE_MATERIALIZATION_JOURNAL_CORRUPT');
   }
   return value;
 }
