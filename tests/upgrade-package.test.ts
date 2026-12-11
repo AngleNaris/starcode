@@ -159,8 +159,11 @@ it.runIf(Boolean(process.env.STARCODE_UPGRADE_REAL_TEST_ROOT))(
       const frozen = await resolveUpgradeTarget({
         currentVersion: '0.6.8',
         cwd: testRoot,
+        // A nested temporary directory may inherit the parent npm project.
+        registry,
         run,
       });
+      expect(frozen.registry).toBe(registry);
       const candidate = await prepareUpgradeCandidate({
         target: frozen,
         cwd: testRoot,

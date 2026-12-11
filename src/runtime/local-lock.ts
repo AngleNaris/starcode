@@ -114,41 +114,52 @@ export async function acquireLocalLock(
   }
   let released = false;
   let currentOwner = owner;
+  // A late renewal must never replace a successor after release.
+  let pending = Promise.resolve();
+  function serialize(action: () => Promise<void>): Promise<void> {
+    const result = pending.then(action);
+    pending = result.catch(() => undefined);
+    return result;
+  }
   return {
     storeId: store.storeId,
     entityLockKey: owner.entityLockKey,
     get owner(): LocalLockOwnerV1 {
       return currentOwner;
     },
-    async renew(now: Date = new Date()): Promise<void> {
-      if (released) throw new Error('STARCODE_LOCK_OWNERSHIP_LOST');
-      const next = renewLockOwner(currentOwner, now, leaseMs);
-      const current = await readLocalLock(store, currentOwner.entityLockKey);
-      if (!sameLockOwner(current, currentOwner)) {
-        throw new Error('STARCODE_LOCK_OWNERSHIP_LOST');
-      }
-      await atomicWriteLockOwner(
-        directory === undefined ? target : path.join(target, 'owner.json'),
-        next,
-      );
-      currentOwner = next;
+    renew(now: Date = new Date()): Promise<void> {
+      return serialize(async () => {
+        if (released) throw new Error('STARCODE_LOCK_OWNERSHIP_LOST');
+        const next = renewLockOwner(currentOwner, now, leaseMs);
+        const current = await readLocalLock(store, currentOwner.entityLockKey);
+        if (!sameLockOwner(current, currentOwner)) {
+          throw new Error('STARCODE_LOCK_OWNERSHIP_LOST');
+        }
+        await atomicWriteLockOwner(
+          directory === undefined ? target : path.join(target, 'owner.json'),
+          next,
+        );
+        currentOwner = next;
+      });
     },
-    async release(): Promise<void> {
-      if (released) return;
-      const current = await readLocalLock(store, currentOwner.entityLockKey);
-      if (!sameLockOwner(current, currentOwner)) {
-        throw new Error('STARCODE_LOCK_OWNERSHIP_LOST');
-      }
-      if (directory !== undefined) {
-        // Keep the canonical directory nonempty until the lock disappears.
-        const retired = temporaryOwnerPath(target);
-        await rename(target, retired);
-        released = true;
-        await rm(retired, { recursive: true });
-      } else {
-        await rm(target, { recursive: true, force: false });
-        released = true;
-      }
+    release(): Promise<void> {
+      return serialize(async () => {
+        if (released) return;
+        const current = await readLocalLock(store, currentOwner.entityLockKey);
+        if (!sameLockOwner(current, currentOwner)) {
+          throw new Error('STARCODE_LOCK_OWNERSHIP_LOST');
+        }
+        if (directory !== undefined) {
+          // Keep the canonical directory nonempty until the lock disappears.
+          const retired = temporaryOwnerPath(target);
+          await rename(target, retired);
+          released = true;
+          await rm(retired, { recursive: true });
+        } else {
+          await rm(target, { recursive: true, force: false });
+          released = true;
+        }
+      });
     },
   };
 }

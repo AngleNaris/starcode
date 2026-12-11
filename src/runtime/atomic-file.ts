@@ -16,6 +16,13 @@ export async function replaceFileAtomically(
   target: string,
   options: AtomicReplaceOptions = {},
 ): Promise<void> {
+  return withWindowsRenameRetry(() => rename(temporary, target), options);
+}
+
+export async function withWindowsRenameRetry(
+  attemptRename: () => Promise<void>,
+  options: AtomicReplaceOptions = {},
+): Promise<void> {
   const maxAttempts = options.maxAttempts ?? 12;
   const retryDelayMs = options.retryDelayMs ?? 25;
   if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1) {
@@ -27,7 +34,7 @@ export async function replaceFileAtomically(
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      await rename(temporary, target);
+      await attemptRename();
       return;
     } catch (error) {
       if (

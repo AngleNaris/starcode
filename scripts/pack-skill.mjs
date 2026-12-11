@@ -7,7 +7,18 @@ import { fileURLToPath } from 'node:url';
 import { satisfies } from 'semver';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const args=process.argv.slice(2), option=(name,fallback)=>{const i=args.indexOf(name);return i<0?fallback:args[i+1];};
+const args=process.argv.slice(2);
+const options=new Map();
+for(let i=0;i<args.length;i++) {
+ const name=args[i];
+ if(!['--out','--node','--node-license','--replace'].includes(name)||options.has(name))
+  throw Error('Invalid pack:skill option: '+name);
+ const value=name==='--replace'?true:args[++i];
+ if(value!==true && (!value?.trim() || value.startsWith('-')))
+  throw Error('Invalid pack:skill value for '+name);
+ options.set(name,value);
+}
+const option=(name,fallback)=>options.get(name)??fallback;
 const output=path.resolve(option('--out',path.join(root,'output/skill')));
 const node=realpathSync(option('--node',process.execPath));
 const run=(exe,argv,options={})=>execFileSync(exe,argv,{cwd:root,windowsHide:true,timeout:120000,encoding:'utf8',...options});
@@ -90,7 +101,7 @@ try {
  try {
   for (const target of targets) {
    if(!existsSync(target)) continue;
-   if(!args.includes('--replace')) throw Error('Output exists; use --replace to rebuild this release');
+   if(!options.has('--replace')) throw Error('Output exists; use --replace to rebuild this release');
    await fs.rename(target,path.join(previous,path.basename(target))); moved.push(target);
   }
   await fs.rename(candidate,archive);installed.push(archive);

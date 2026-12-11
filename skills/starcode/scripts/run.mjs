@@ -86,6 +86,14 @@ function validateAnswers(receipt, req) {
 
 function dispatch(ctx, stateFile) {
   const { state } = ctx;
+  // Steps are topologically ordered. An identical retry still invalidates its dependants.
+  function invalidate(id) {
+    const affected = new Set([id]);
+    for (const step of spec.steps) {
+      if (step.after.some(parent => affected.has(parent))) affected.add(step.id);
+      if (affected.has(step.id)) delete state.steps[step.id];
+    }
+  }
   const save = () => writeJSON(stateFile, state);
   const snap = snapshot(ctx);
   if (action === 'status') {
@@ -100,7 +108,7 @@ function dispatch(ctx, stateFile) {
     const waiting = snap.stages[step.id].waiting;
     need(!waiting.length, '先完成当前版本的前置步骤：' + waiting.join(', '));
     // Invalidate first, so a failed retry cannot reuse an earlier success.
-    delete state.steps[step.id];
+    invalidate(step.id);
     delete state.pending;
     delete state.outcome;
     save();
@@ -139,7 +147,7 @@ function dispatch(ctx, stateFile) {
   if (receipt.decision === 'pass') {
     need(Object.values(snap.stages).every(stage => stage.current), '程序门禁或步骤尚未通过，不能交付');
   } else if (receipt.decision === 'revise') {
-    delete state.steps[receipt.repairStep];
+    invalidate(receipt.repairStep);
   }
   const outcome = { state: { pass: 'complete', revise: 'needs_revision', blocked: 'blocked' }[receipt.decision],
     requestId: req.requestId, revision: receipt.decision === 'revise' ? snapshot(ctx).revision : snap.revision,

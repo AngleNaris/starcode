@@ -3,6 +3,33 @@ import { describe, expect, it, vi } from 'vitest';
 import { WORKFLOW_SUBCOMMANDS } from '../src/commands/workflow-subcommands.js';
 
 describe('V3 CLI command surface', () => {
+  it.each([
+    ['typo'],
+    ['init', 'wrong-project', '--dry-run'],
+    ['--version', 'init', '--dry-run'],
+    ['--self-test', 'init', '--dry-run'],
+    ['--self-test', '--version'],
+  ])('rejects ambiguous CLI arguments starting with %s', async (...args) => {
+    const { createCliProgram } = await import('../src/cli.js');
+    const cli = createCliProgram();
+    const previous = process.exitCode;
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    for (const cmd of [cli, ...cli.commands]) {
+      cmd.exitOverride().configureOutput({ writeErr() {}, writeOut() {} });
+    }
+    try {
+      await expect(
+        cli.parseAsync(args, { from: 'user' }),
+      ).rejects.toMatchObject({
+        exitCode: expect.any(Number),
+      });
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      process.exitCode = previous;
+      log.mockRestore();
+    }
+  });
+
   it('registers coordination, migration, recovery, and explicit-sync commands', async () => {
     const parse = vi.spyOn(Command.prototype, 'parse');
     try {

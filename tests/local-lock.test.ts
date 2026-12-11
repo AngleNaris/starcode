@@ -107,6 +107,57 @@ function signal() {
 }
 
 describe('local lock owner publication', () => {
+  it.each(['hardlink', 'ENOTSUP'])(
+    'orders release after an in-flight renewal (%s)',
+    async (mode) => {
+      if (mode === 'ENOTSUP')
+        writes.linkError = Object.assign(new Error(mode), { code: mode });
+      const home = store();
+      const lock = await acquireLocalLock(home, {
+        operationId: OPERATION_ID,
+        entityLockKey,
+      });
+      const paused = signal();
+      const resume = signal();
+      writes.afterPartial = async () => {
+        paused.resolve();
+        await resume.promise;
+      };
+      const renewal = lock.renew(new Date(Date.now() + 1000));
+      await paused.promise;
+      const release = lock.release();
+      const duplicate = lock.release();
+      resume.resolve();
+      await Promise.all([renewal, release, duplicate]);
+      await expect(readLocalLock(home, entityLockKey)).resolves.toBeNull();
+      const next = await acquireLocalLock(home, {
+        operationId: NEXT_OPERATION_ID,
+        entityLockKey,
+      });
+      await expect(lock.renew()).rejects.toThrow(
+        'STARCODE_LOCK_OWNERSHIP_LOST',
+      );
+      await expect(readLocalLock(home, entityLockKey)).resolves.toEqual(
+        next.owner,
+      );
+      await next.release();
+    },
+  );
+
+  it('allows release after a failed renewal', async () => {
+    const home = store();
+    const lock = await acquireLocalLock(home, {
+      operationId: OPERATION_ID,
+      entityLockKey,
+    });
+    writes.afterPartial = async () => {
+      throw new Error('renewal failed');
+    };
+    await expect(lock.renew()).rejects.toThrow('renewal failed');
+    await lock.release();
+    await expect(readLocalLock(home, entityLockKey)).resolves.toBeNull();
+  });
+
   it('publishes only complete owners and preserves the winner when an earlier writer is paused', async () => {
     const home = store();
     const partial = signal();

@@ -1050,6 +1050,25 @@ describe('starcode workflow command', () => {
     expect(parsed[0].mode).toBe('mamba');
   });
 
+  it.each([
+    { args: ['wrong-id'], options: {} },
+    { args: [], options: { status: 'completed' } },
+    { args: [], options: { olderThan: '' } },
+    { args: [], options: { olderThan: '9999999999999999999d' } },
+  ])(
+    'rejects ambiguous cleanup without deleting anything: %j',
+    async ({ args, options }) => {
+      const meta = await createWorkflow(dir, 'keep this task', 'star');
+      await rewriteMetadata(dir, { ...meta, status: 'completed' });
+      const result = await captureLog(() =>
+        workflow(dir, 'clean', args, { ...options, json: true }),
+      );
+      expect(await readWorkflow(dir, meta.taskId)).not.toBeNull();
+      expect(result.code).toBe(EXIT_INVALID_ARG);
+      expect(JSON.parse(result.stdout.join('')).error).toBeTruthy();
+    },
+  );
+
   it('workflow clean rejects invalid --older-than duration', async () => {
     const logs = await captureLog(() =>
       workflow(dir, 'clean', [], { olderThan: 'forever' }),

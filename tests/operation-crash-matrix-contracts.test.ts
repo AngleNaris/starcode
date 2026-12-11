@@ -100,17 +100,18 @@ describe('operation crash recovery matrix', () => {
     });
   });
 
-  it(
-    'executes safe abort or forward repair at every declared crash point',
-    async () => {
-      let exercised = 0;
-      for (const definition of Object.values(OPERATION_DEFINITIONS)) {
-        // Reframe repair validates its semantic archive, plan, checkpoint, and
-        // aggregate bundle. Its real payload matrix is covered separately by
-        // v3-reframe-recovery-contracts rather than this synthetic plan writer.
-        if (definition.type === 'reframe') continue;
-        for (const fixture of OPERATION_CRASH_FIXTURES[definition.type]) {
-          exercised += 1;
+  // Isolate journals by operation. Reframe needs the real archive and checkpoint
+  // payloads exercised separately in v3-reframe-recovery-contracts.
+  for (const definition of Object.values(OPERATION_DEFINITIONS)) {
+    if (definition.type === 'reframe') continue;
+    describe(definition.type, () => {
+      it('executes safe abort or forward repair at every declared crash point', async () => {
+        const fixtures = OPERATION_CRASH_FIXTURES[definition.type];
+        expect(fixtures.map((fixture) => fixture.crashAfter)).toEqual([
+          'prepared',
+          ...definition.steps.map((step) => step.id),
+        ]);
+        for (const fixture of fixtures) {
           const operationId = nextId();
           const initialPlan = await readOptionalPlan(root, taskRef);
           const businessSteps = definition.steps.filter(
@@ -260,14 +261,9 @@ describe('operation crash recovery matrix', () => {
             );
           }
         }
-      }
-
-      expect(exercised).toBeGreaterThan(
-        Object.keys(OPERATION_DEFINITIONS).length,
-      );
-    },
-    process.platform === 'win32' ? 180_000 : 150_000,
-  );
+      });
+    });
+  }
 
   function nextId(): Ulid {
     const value = id(nextIdOffset);

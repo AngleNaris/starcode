@@ -4,6 +4,18 @@ import { spawnSync } from 'node:child_process';
 
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
+export function validateInput(input, base) {
+  if (typeof input.projectRoot !== 'string' || !input.projectRoot.trim() ||
+      !fs.statSync(path.resolve(base, input.projectRoot), { throwIfNoEntry: false })?.isDirectory()) {
+    throw Error('projectRoot 必须指向已有项目目录');
+  }
+  const doc = input.expectedDocument;
+  if (doc !== undefined && (typeof doc !== 'string' || !doc.trim() ||
+      path.win32.parse(doc).root || doc.split(/[\\/]/).includes('..'))) {
+    throw Error('expectedDocument 必须是项目内的相对文档路径');
+  }
+}
+
 export function artifacts(ctx) {
   return {
     preview: path.join(ctx.dir, 'preview.json'),
@@ -117,17 +129,28 @@ export function act(ctx, step) {
 }
 
 export function checks(ctx, step) {
-  if (step === 'inspect') return [];
   const files = artifacts(ctx);
-  if (!fs.existsSync(files.preview) || !fs.existsSync(files.report)) {
-    return [{ rule: 'V3', message: '缺少预览或报告' }];
-  }
+  if (!fs.existsSync(files.preview)) return [{ rule: 'V3', message: '缺少预览' }];
   const preview = read(files.preview);
+  if (preview.dryRun !== true || preview.authority !== 'v3' ||
+      preview.entryInstallation?.status !== 'preview' ||
+      preview.governance?.status !== 'not_modified' ||
+      preview.documentAccess?.policy !== 'reference_originals_without_rewriting' ||
+      !Array.isArray(preview.documentAccess.documents)) {
+    return [{ rule: 'V3', message: '预览必须只读并保留原文档映射' }];
+  }
+  if (step === 'inspect') return [];
+  if (!fs.existsSync(files.report)) return [{ rule: 'V3', message: '缺少报告' }];
   const report = read(files.report);
   const issues = [];
   if (
-    preview.authority !== 'v3' ||
+    report.status !== 'preview_only' || report.authority !== preview.authority ||
+    report.layers?.entry !== preview.entryInstallation.status ||
+    report.layers?.governance !== preview.governance.status ||
+    report.layers?.documents !== 'mapped_originals' ||
+    JSON.stringify(report.documents) !== JSON.stringify(preview.documentAccess.documents.map(d => d.path)) ||
     report.probe?.status !== 'passed' ||
+    !Number.isSafeInteger(report.probe.assertions) ||
     !(report.probe.assertions > 0)
   ) {
     issues.push({ rule: 'V3', message: 'V3 或运行时自检未通过' });
@@ -135,7 +158,8 @@ export function checks(ctx, step) {
   if (
     ctx.input.expectedDocument &&
     !preview.documentAccess.documents.some(
-      (d) => d.path === ctx.input.expectedDocument,
+      (d) => d.path === ctx.input.expectedDocument ||
+        d.path === ctx.input.expectedDocument.replaceAll('\\', '/'),
     )
   ) {
     issues.push({ rule: 'DOCUMENT', message: '指定原文档未在映射中出现' });

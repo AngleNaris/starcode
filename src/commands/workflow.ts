@@ -247,6 +247,19 @@ export async function workflow(
     case 'verify':
       return workflowVerify(rootDir, args, options);
     case 'clean':
+      if (
+        args.length > 0 ||
+        Object.entries(options).some(
+          ([key, value]) =>
+            value !== undefined &&
+            !['json', 'dryRun', 'olderThan'].includes(key),
+        )
+      ) {
+        return invalidArg(
+          options,
+          'clean accepts only --dry-run, --older-than and --json',
+        );
+      }
       return workflowClean(rootDir, options);
     default:
       if (options.json) {
@@ -3037,7 +3050,7 @@ function parseExactInteger(value: string | undefined): number | null {
 }
 
 function parseOlderThan(value: string | undefined): Date | undefined | null {
-  if (!value) return undefined;
+  if (value === undefined) return undefined;
   const match = /^(\d+)([dhm])$/.exec(value);
   if (!match) return null;
 
@@ -3049,7 +3062,10 @@ function parseOlderThan(value: string | undefined): Date | undefined | null {
       : unit === 'h'
         ? amount * 60 * 60 * 1000
         : amount * 60 * 1000;
-  return new Date(Date.now() - ms);
+  const cutoff = new Date(Date.now() - ms);
+  return Number.isSafeInteger(ms) && Number.isFinite(cutoff.getTime())
+    ? cutoff
+    : null;
 }
 
 function invalidArg(

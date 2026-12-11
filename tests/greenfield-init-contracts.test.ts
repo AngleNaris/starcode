@@ -9,13 +9,14 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   abortStagedGreenfieldInitialization,
   greenfieldStagingPath,
   greenfieldTargetPath,
   initializeGreenfield,
   parseGreenfieldInitializationJournal,
+  publishGreenfieldInitialization,
   recoverGreenfieldInitialization,
   stageGreenfieldInitialization,
 } from '../src/context/greenfield-init.js';
@@ -27,6 +28,11 @@ import { OPERATION_CRASH_FIXTURES } from '../src/runtime/operation-definition.js
 const OPERATION_ID = '01JZ4B6W5Z0A1B2C3D4E5F6G7H';
 const WORKSPACE_ID = '01JZ4B6W5Z0A1B2C3D4E5F6G7J';
 const EPOCH = '01JZ4B6W5Z0A1B2C3D4E5F6G7K';
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...fs, rename: vi.fn(fs.rename) };
+});
 
 describe('journaled greenfield initialization contract', () => {
   let root: string;
@@ -40,6 +46,7 @@ describe('journaled greenfield initialization contract', () => {
   });
 
   afterEach(async () => {
+    vi.mocked(rename).mockReset();
     await rm(root, {
       recursive: true,
       force: true,
@@ -47,6 +54,36 @@ describe('journaled greenfield initialization contract', () => {
       retryDelay: 100,
     });
   });
+
+  it.runIf(process.platform === 'win32').each([false, true])(
+    'rechecks the destination after transient directory contention (competing target: %s)',
+    async (competing) => {
+      await stageGreenfieldInitialization(input(root));
+      const target = greenfieldTargetPath(root);
+      vi.mocked(rename).mockImplementationOnce(async () => {
+        if (competing) await mkdir(target);
+        throw Object.assign(new Error('busy'), { code: 'EPERM' });
+      });
+      const publish = publishGreenfieldInitialization({
+        projectRoot: root,
+        operationId: OPERATION_ID,
+        registerWorkspaceBinding: async () => {},
+      });
+      if (competing) {
+        await expect(publish).rejects.toThrow('STARCODE_V3_TARGET_EXISTS');
+        expect(
+          (
+            await lstat(greenfieldStagingPath(root, OPERATION_ID))
+          ).isDirectory(),
+        ).toBe(true);
+        await expect(
+          lstat(path.join(target, 'schema.json')),
+        ).rejects.toMatchObject({ code: 'ENOENT' });
+      } else {
+        await expect(publish).resolves.toMatchObject({ state: 'activated' });
+      }
+    },
+  );
 
   it('stages outside .starcode and activates only after binding registration', async () => {
     let registrations = 0;

@@ -99,9 +99,17 @@ export function createCliProgram(): Command {
     .option('-V, --version', 'Show the version')
     .option('--self-test', 'Run offline runtime and package integrity probes')
     .option('--json', 'Output as JSON')
+    .allowExcessArguments(false)
+    .hook('preSubcommand', () => {
+      const { version, selfTest } = program.opts();
+      if (version || selfTest)
+        program.error('Run --version or --self-test without a subcommand.');
+    })
     // Root flags stop at a subcommand, whose --version may take a digest.
     .enablePositionalOptions();
   program.action(async (options) => {
+    if (options.selfTest && options.version)
+      program.error('Choose either --version or --self-test.');
     if (options.selfTest) {
       const result = await selfTest();
       console.log(JSON.stringify(result, null, 2));
@@ -528,11 +536,10 @@ export function createCliProgram(): Command {
     )
     .option('--reason <reason>', 'Reason for an explicit review skip')
     .option('--json', 'Output as JSON (for scripts)')
-    .action(async (subcommand, args, options) => {
+    .action(async (subcommand, args, { participant, ...options }) => {
       const code = await workflow(process.cwd(), subcommand, args ?? [], {
         ...options,
-        participants:
-          options.participant.length === 0 ? undefined : options.participant,
+        participants: participant.length === 0 ? undefined : participant,
       });
       process.exitCode = code;
     });

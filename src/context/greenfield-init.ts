@@ -16,6 +16,7 @@ import {
   inspectV3AdapterVersions,
   planV3AdapterUpgradeFiles,
 } from '../installers/v3-adapter.js';
+import { withWindowsRenameRetry } from '../runtime/atomic-file.js';
 import { throwIfOperationCrashInjected } from '../runtime/operation-crash-injection.js';
 import {
   type ProjectConfigV1,
@@ -231,10 +232,12 @@ export async function publishGreenfieldInitialization(
     managedAdapterNames(stagedManifest.managedAdapters),
     journal.adapterPlans,
   );
-  if ((await lstatOrNull(targetRoot)) !== null) {
-    throw new Error('STARCODE_V3_TARGET_EXISTS');
-  }
-  await rename(stagingRoot, targetRoot);
+  await withWindowsRenameRetry(async () => {
+    if ((await lstatOrNull(targetRoot)) !== null) {
+      throw new Error('STARCODE_V3_TARGET_EXISTS');
+    }
+    await rename(stagingRoot, targetRoot);
+  });
   throwIfOperationCrashInjected('greenfield_initialize', 'publish-v3-root');
   return finishPublishedInitialization(
     { ...input, projectRoot: root },
