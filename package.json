@@ -1,6 +1,6 @@
 {
   "name": "starcode",
-  "version": "0.6.12",
+  "version": "0.6.13",
   "description": "AI coding agent workflow harness with starcode Continuity for cross-conversation tasks, decisions, verification, and team coordination.",
   "type": "module",
   "license": "AGPL-3.0-only",

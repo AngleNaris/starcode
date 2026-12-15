@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import {
   copyFile,
   mkdir,
@@ -258,12 +259,35 @@ function runCaptured(command, args, cwd) {
   return run(command, args, cwd, 'pipe').trim();
 }
 
+function resolveNpmCli() {
+  if (process.env.npm_execpath && existsSync(process.env.npm_execpath)) {
+    return process.env.npm_execpath;
+  }
+  const bundled = path.join(
+    path.dirname(process.execPath),
+    'node_modules',
+    'npm',
+    'bin',
+    'npm-cli.js',
+  );
+  return existsSync(bundled) ? bundled : null;
+}
+
 function run(command, args, cwd, stdio, extraEnv = {}) {
-  const result = spawnSync(command, args, {
+  const npmCli =
+    command === 'npm' || command === 'npx' ? resolveNpmCli() : null;
+  const execCommand = npmCli ? process.execPath : command;
+  const execArgs = npmCli
+    ? command === 'npx'
+      ? [npmCli, 'exec', '--', ...args]
+      : [npmCli, ...args]
+    : args;
+  const result = spawnSync(execCommand, execArgs, {
     cwd,
     encoding: 'utf8',
     env: { ...process.env, ...extraEnv },
     stdio,
+    windowsHide: true,
   });
   if (result.error) throw result.error;
   if (result.status !== 0) {

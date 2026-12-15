@@ -40,7 +40,7 @@ UI 工作运行 `starcode design context --json`，读取 `optionalSkills` 返�
 
 正式模块交付必须登记受影响组件、代码路径、状态及对应测试。通过 `probe-tests --file <input.json> --json` 生成测试报告：当前适配 Vitest 3，包内 Node 启动项目测试工具，由测试 worker 捕获真实断言，再绑定 supervisor 回执。拒绝手填统计、全跳过、失败和零断言假绿；其他框架须先实现等价执行适配器。UI 每个受影响状态提供实际操作后的 PNG；门禁重新读取、解码，拒绝空白和跨状态复用像素。图片有效不等于审美通过，仍须亲自查看。
 
-已安装宿主级 KFL 的 UI 任务通过 `starcode probe-kfl --manifest affected.json --json` 执行每个申报状态（默认仅信任宿主级安装，拒绝项目内遮蔽副本与符号链接，自动使用本次运行独占 `--output-root`）。每状态需有通过的交互断言、与账本一致的 PNG，以及 focus、action-hierarchy、overflow-occlusion、surface 四项通过记录。缺项、违规、工具实现被篡改或未测均阻断。将回执放入 `proof.kfl`，适用的既有 grid 回执放入 `proof.kfl.grid`。
+已安装宿主级 KFL 的 UI 任务通过 `starcode probe-kfl --manifest affected.json --json` 执行每个申报状态（默认仅信任宿主级安装，拒绝项目内遮蔽副本与符号链接，自动使用本次运行独占 `--output-root`）。每状态需有通过的交互断言、与账本一致的 PNG，以及 focus、action-hierarchy、overflow-occlusion、surface 四项基础探针通过记录（KFL 2.2 新增的 `micro-geometry` 等补充探针同样逐项校验失败与覆盖，旧四类回执继续兼容）。缺项、违规、工具实现被篡改或未测均阻断。将回执放入 `proof.kfl`，适用的既有 grid 回执放入 `proof.kfl.grid`。
 
 证据结构和提交方法见 [references/delivery-proof.md](references/delivery-proof.md)。独立审查者在其独立上下文运行 `context session new --client <client> --reviewer-name <审查者标签> --json`，取得专属审查 actor/session，实施者身份不变。实际阅读需求、完整变更和证据后，以该会话提交 `workflow delivery <TaskRef> proof --file <proof.json> --expected-revision <n> --session <reviewer-session>`。审查身份必须不同于实施者，绑定当前 HEAD 和内容摘要；实施者自述 `reviewer: independent` 不能代替会话绑定。同机自建 `--reviewer-name` 仅证明会话与 actor 分离（`independenceLevel: "local_session_only"`，未做外部写隔离或密码学验证），仍须真实委派审查或接入外部验证回执。
 
