@@ -76,7 +76,12 @@ function validPngBytes(accent = 42): Buffer {
  */
 async function installMockKfl(
   skillDir: string,
-  options: { markerFile?: string; probeTag?: string } = {},
+  options: {
+    markerFile?: string;
+    probeTag?: string;
+    probeNames?: string[];
+    probeOverrides?: Record<string, Record<string, unknown>>;
+  } = {},
 ): Promise<void> {
   await mkdir(path.join(skillDir, 'tools/lib'), { recursive: true });
   await mkdir(path.join(skillDir, 'tools/grid'), { recursive: true });
@@ -137,6 +142,15 @@ if (!manifestPath || !outputRoot || !htmlRoot) {
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 const pngBytes = Buffer.from(${JSON.stringify(samplePngBase64)}, 'base64');
 const pngSha = createHash('sha256').update(pngBytes).digest('hex');
+const probeNames = ${JSON.stringify(
+    options.probeNames ?? [
+      'focus',
+      'action-hierarchy',
+      'overflow-occlusion',
+      'surface',
+    ],
+  )};
+const probeOverrides = ${JSON.stringify(options.probeOverrides ?? {})};
 const states = [];
 for (const comp of manifest.components) {
   for (const st of comp.states) {
@@ -157,6 +171,13 @@ for (const comp of manifest.components) {
         complete: true,
       },
     };
+    const probes = {};
+    for (const name of probeNames) {
+      probes[name] = { ...cleanProbe, ...(probeOverrides[name] ?? {}) };
+    }
+    for (const [name, patch] of Object.entries(probeOverrides)) {
+      if (!probes[name]) probes[name] = { ...cleanProbe, ...patch };
+    }
     states.push({
       component: comp.name,
       state: st.name,
@@ -173,12 +194,7 @@ for (const comp of manifest.components) {
       screenshot: { path: dest, sha256: pngSha },
       coverage: cleanProbe.coverage,
       violations: [],
-      probes: {
-        focus: cleanProbe,
-        'action-hierarchy': cleanProbe,
-        'overflow-occlusion': cleanProbe,
-        surface: cleanProbe,
-      },
+      probes,
     });
   }
 }
@@ -729,6 +745,140 @@ describe('Step 2A security hardening', () => {
       ),
     ).toThrow();
     expect(existsSync(pwnMarker)).toBe(false);
+  });
+
+  it('accepts legacy four-probe and KFL 2.2 five-probe reports while validating supplemental probes', async () => {
+    const legacyProbes = [
+      'focus',
+      'action-hierarchy',
+      'overflow-occlusion',
+      'surface',
+    ];
+    const fiveProbes = [...legacyProbes, 'micro-geometry'];
+    const setup = async (options: Parameters<typeof installMockKfl>[1]) => {
+      const fakeHome = await makeTempDir('starcode-sec-probe-home-');
+      const f = await createUiProofFixture(fakeHome);
+      const hostKflDir = path.join(
+        fakeHome,
+        '.gemini/config/skills/kasidia-frontend-law',
+      );
+      await installMockKfl(hostKflDir, options);
+      const receipt = await runKflProbe(f.root, {
+        manifest: 'affected.json',
+        optionalSkillsOptions: { homeDir: fakeHome, env: {} },
+      });
+      f.proof.kfl = receipt;
+      const shotRel = `${receipt.outputRoot}/loaded.png`;
+      f.proof.screenshots = [
+        {
+          component: 'editor',
+          state: 'loaded',
+          image: {
+            path: shotRel,
+            sha256: sha256(await readFile(path.join(f.root, shotRel))),
+          },
+        },
+      ];
+      const input = {
+        proof: f.proof,
+        head: f.head,
+        changeDigest: f.changeDigest,
+        executorActorId: f.executor,
+        uiRequired: true,
+        optionalSkillsOptions: { homeDir: fakeHome, env: {} },
+      };
+      return {
+        verify: () => verifyDeliveryProof(f.root, input),
+        evaluate: () => evaluateDeliveryProof(f.root, input),
+      };
+    };
+
+    await expect(
+      (await setup({ probeNames: legacyProbes })).verify(),
+    ).resolves.toBeUndefined();
+    await expect(
+      (await setup({ probeNames: fiveProbes })).verify(),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      (
+        await setup({
+          probeNames: [
+            'focus',
+            'action-hierarchy',
+            'overflow-occlusion',
+            'micro-geometry',
+          ],
+        })
+      ).verify(),
+    ).rejects.toThrow('STARCODE_KFL_INTERACTION_INVALID');
+
+    await expect(
+      (
+        await setup({
+          probeNames: fiveProbes,
+          probeOverrides: {
+            'micro-geometry': {
+              exitCode: 1,
+              violations: [
+                { check: 'micro-overflow-clipping', detail: 'clipped' },
+              ],
+            },
+          },
+        })
+      ).verify(),
+    ).rejects.toThrow('STARCODE_KFL_INTERACTION_INVALID');
+    await expect(
+      (
+        await setup({
+          probeNames: fiveProbes,
+          probeOverrides: {
+            'micro-geometry': { coverage: { complete: true } },
+          },
+        })
+      ).verify(),
+    ).rejects.toThrow('STARCODE_KFL_INTERACTION_INVALID');
+    await expect(
+      (
+        await setup({
+          probeNames: fiveProbes,
+          probeOverrides: {
+            'micro-geometry': { advisories: 'invalid' },
+          },
+        })
+      ).verify(),
+    ).rejects.toThrow('STARCODE_KFL_INTERACTION_INVALID');
+
+    const incomplete = await setup({
+      probeNames: fiveProbes,
+      probeOverrides: {
+        'micro-geometry': {
+          coverage: {
+            scopeSelector: null,
+            scannedElements: 1,
+            shadowRootsScanned: 0,
+            framesScanned: 0,
+            uncoveredSurfaces: [
+              { kind: 'canvas', element: 'canvas', detail: 'unmeasured' },
+            ],
+            complete: false,
+          },
+        },
+      },
+    });
+    const assessment = await incomplete.evaluate();
+    expect(assessment.kflCoverage).toEqual({
+      complete: false,
+      gaps: [
+        {
+          cell: ['editor', 'loaded', 800, 600, null],
+          probe: 'micro-geometry',
+          uncoveredSurfaces: [
+            { kind: 'canvas', element: 'canvas', detail: 'unmeasured' },
+          ],
+        },
+      ],
+    });
   });
 
   it('rejects KFL receipts when tools/lib/*.mjs or sibling manifests are tampered while entry audit.mjs is unchanged', async () => {

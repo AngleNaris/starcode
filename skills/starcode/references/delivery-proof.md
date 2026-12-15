@@ -32,7 +32,7 @@
 
 独立复审 JSON 为 `{head,changeDigest,reviewerActorId,status:"passed",findings:[]}`，另保留可回查的完整审查说明。存在必修问题时先修复和复验，再记录当前摘要的通过结果。提交命令使用复审者会话，程序校验会话 actor，不接受实施者代填不同 actor 标签。`delivery inspect`/`proof`/`check` 会返回 `reviewBoundary` 如实说明当前审查独立性级别。
 
-已安装宿主级 KFL（默认仅信任 `source === "host"`，拒绝项目仓内同名遮蔽副本与符号链接）的 UI 任务运行 `probe-kfl --manifest affected.json`，输入路径须留在项目根内且清单不超过 `1 MiB`，命令会自动向 KFL 传入本次运行独占的 `--output-root <runDirectory>/output` 与 `--html-root <projectRoot>`。将命令返回的整个对象放入 `kfl`，并将 `screenshots` 指向该独占输出目录下的真实 PNG。门禁重验已安装技能及完整工具实现摘要（覆盖 `audit.mjs`、`tools/lib/*`、`tools/package.json`/锁文件及 `grid`/`surface` 入口）、原执行请求与结果、每状态四类探针、真实断言和截图。另有 grid 契约时将 grid 回执附入 `kfl.grid`，复核非零测量区域及无违规报告。工具缺失、遮蔽、符号链接、过期、失败或无法清理都阻断。未安装时仍须完成 Starcode 通用 UI 证据。
+已安装宿主级 KFL（默认仅信任 `source === "host"`，拒绝项目仓内同名遮蔽副本与符号链接）的 UI 任务运行 `probe-kfl --manifest affected.json`，输入路径须留在项目根内且清单不超过 `1 MiB`，命令会自动向 KFL 传入本次运行独占的 `--output-root <runDirectory>/output` 与 `--html-root <projectRoot>`。将命令返回的整个对象放入 `kfl`，并将 `screenshots` 指向该独占输出目录下的真实 PNG。门禁重验已安装技能及完整工具实现摘要（覆盖 `audit.mjs`、`tools/lib/*`、`tools/package.json`/锁文件及 `grid`/`surface` 入口）、原执行请求与结果、每状态四类基础探针（KFL 2.2 新增的 `micro-geometry` 等补充探针同样逐项校验失败与覆盖，旧四类回执继续兼容）、真实断言和截图。另有 grid 契约时将 grid 回执附入 `kfl.grid`，复核非零测量区域及无违规报告。工具缺失、遮蔽、符号链接、过期、失败或无法清理都阻断。未安装时仍须完成 Starcode 通用 UI 证据。
 
 已识别的交互线索只有在与任务 Git 基线相比确认为纯展示改动时才能用 `staticReason`，自动例外仅识别有限的 HTML 叶子文案和十六进制颜色替换。
 

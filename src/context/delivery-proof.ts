@@ -1211,12 +1211,16 @@ function isCleanKflDiagnostic(
   );
 }
 
+// Legacy four-probe floor. KFL 2.2 adds `micro-geometry` and may emit further
+// supplemental probes: keep the legacy floor required for backward
+// compatibility, and validate every present probe with the same failure and
+// coverage rules.
 const requiredProbes = [
   'focus',
   'action-hierarchy',
   'overflow-occlusion',
   'surface',
-];
+] as const;
 
 interface ManifestDimensions {
   viewport?: { width: number; height: number; label?: string };
@@ -1363,6 +1367,7 @@ function verifyInteraction(
     const state = expansion?.base ?? row.state;
     const manifestState = declared.get(JSON.stringify([row.component, state]));
     const actions = row.actions;
+    const probeEntries = Object.entries(row.probes);
     if (
       report.schemaVersion === 2 &&
       typeof row.theme !== 'string' &&
@@ -1420,7 +1425,10 @@ function verifyInteraction(
             normalizePathForCompare(path.resolve(rootReal, s.image.path)) &&
           shot.sha256 === s.image.sha256,
       ) ||
-      !requiredProbes.every((key) => Object.hasOwn(row.probes as object, key))
+      !requiredProbes.every((key) =>
+        Object.hasOwn(row.probes as object, key),
+      ) ||
+      probeEntries.some(([key]) => !key.trim())
     )
       failed();
     const cell = JSON.stringify([
@@ -1442,33 +1450,40 @@ function verifyInteraction(
       failed();
     if (report.schemaVersion === 2)
       checkCoverage(row.coverage, gaps, cell, 'state');
-    // Trusted KFL versions may add probes. Keep the required floor and verify
-    // any supplemental probe with the same failure and coverage rules.
-    for (const [key, probe] of Object.entries(row.probes)) {
-      assertRecord(probe, `KFL probe ${key}`);
-      if (report.schemaVersion === 2) {
-        checkCoverage(probe.coverage, gaps, cell, key);
-        if (
-          !Array.isArray(probe.advisories) ||
-          !Array.isArray(probe.exempted) ||
-          !probe.exempted.every(
-            (entry) =>
-              typeof entry?.exemption?.reason === 'string' &&
-              entry.exemption.reason.trim(),
-          )
-        )
-          failed();
-      }
-      if (
-        probe.exitCode !== 0 ||
-        !Array.isArray(probe.violations) ||
-        probe.violations.length
-      )
-        failed();
-    }
+    for (const [key, probe] of probeEntries)
+      verifyKflProbe(key, probe, report.schemaVersion, gaps, cell);
   }
   if (requiredCells.size || pending.size || pendingImages.size) failed();
   return { complete: gaps.length === 0, gaps };
+}
+
+function verifyKflProbe(
+  key: string,
+  probe: unknown,
+  schemaVersion: number,
+  gaps: unknown[],
+  cell: string,
+) {
+  assertRecord(probe, `KFL probe ${key}`);
+  if (schemaVersion === 2) {
+    checkCoverage(probe.coverage, gaps, cell, key);
+    if (
+      !Array.isArray(probe.advisories) ||
+      !Array.isArray(probe.exempted) ||
+      !probe.exempted.every(
+        (entry) =>
+          typeof entry?.exemption?.reason === 'string' &&
+          entry.exemption.reason.trim(),
+      )
+    )
+      throw new Error('STARCODE_KFL_INTERACTION_INVALID');
+  }
+  if (
+    probe.exitCode !== 0 ||
+    !Array.isArray(probe.violations) ||
+    probe.violations.length
+  )
+    throw new Error('STARCODE_KFL_INTERACTION_INVALID');
 }
 
 function checkCoverage(

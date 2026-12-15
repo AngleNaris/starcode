@@ -662,6 +662,8 @@ it.skipIf(
           states: [
             {
               ...manifest.components[0]?.states[0],
+              // KFL 2.2 rejects manifests that set both viewport and viewports.
+              viewport: undefined,
               viewports: [
                 { width: 800, height: 600 },
                 { width: 900, height: 700 },

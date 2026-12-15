@@ -64,7 +64,7 @@
    - 输入越界、超大清单与独占输出根：`--manifest`、`--html`、`--html-root` 规范化及 `realpath` 后必须留在 `projectRoot` 内且无符号链接；manifest 文件有 `1 MiB` 上限；调用 `tools/audit.mjs` 时强制传入本次运行独占的 `--output-root <runDirectory>/output` 与 `--html-root <projectRoot>`（不传 `--allow-overwrite`），防止覆写已有文件或越界读取。
    - 完整实现摘要防篡改：`toolDigest`（`src/system/kfl-digest.ts`）同时绑定入口 `audit.mjs`、全部 `tools/lib/*` 辅助模块、`tools/package.json`/锁文件以及 `grid`/`surface` 入口，任意改动 `tools/lib/interaction-probes.mjs` 等实现文件均触发 `STARCODE_KFL_PROBE_STALE`。
    - 若存在 UI 组件且当前宿主动态探测到已安装 `kasidia-frontend-law`，`proof.kfl` 为必填项（缺失即抛 `STARCODE_KFL_PROBE_REQUIRED`）；宿主 KFL 存在符号链接/不可读/不完整时同样阻断而非静默跳过。
-   - Report v2 按组件、状态、视口和主题逐格验收。每格需要专属截图和成功探针，硬违规须为空。保留 advisories 及有理由的豁免。未覆盖区域通过 `reviewBoundary.kflCoverage` 展示。可传 `--geometry rounded|square` 与 `--adopt-rules <csv>`。
+   - Report v2 按组件、状态、视口和主题逐格验收。每格需要专属截图和成功探针，硬违规须为空。保留 advisories 及有理由的豁免。每状态必须包含 `focus`/`action-hierarchy`/`overflow-occlusion`/`surface` 四类基础探针；KFL 2.2 新增的 `micro-geometry` 及可信版本产生的其他补充探针同样逐项校验失败与覆盖，旧四类回执继续兼容。未覆盖区域通过 `reviewBoundary.kflCoverage` 展示。可传 `--geometry rounded|square` 与 `--adopt-rules <csv>`。
    - grid 项目继续用 `--file` 传入项目内 `{ manifest, html, viewports? }` 并将回执附入 `proof.kfl.grid`。门禁重算磁盘上当前 `SKILL.md` 与完整 KFL 工具树摘要，校验与 `skillDigest`/`toolDigest` 一致，核验 supervisor `request.json`/`result.json` 的身份、命令摘要、参数边界与 `cleanupConfirmed === true`，并确认报告 `results[]` 非空且每项均满足 `regions > 0`、`edges > 0`、`violations.length === 0`。缺少浏览器或依赖导致探针失败直接阻断，不可降级替换为工具单测。
 <!-- starcode:section independent-reviewer-session -->
 ## 独立复审会话与提交协议
