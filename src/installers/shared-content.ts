@@ -125,7 +125,7 @@ function renderPracticeRules(): string {
     '',
     `- ${ACCEPTED_STATE_NARRATIVE_GUIDANCE}`,
     '',
-    'In solo mode, use the narrowest meaningful validation and one bounded self-check limited to the current diff. Do not start another reviewer or repeat the review.',
+    'Every code change requires a formal workflow. Start or resume star and complete its plan, verification and review. Solo handoffs inherit every gate.',
     'Recommend star and explain the trigger when platform entry/flow differs, the semantic owner or source of truth is unclear, status/contract/policy semantics change, scope/architecture/cost/acceptance crosses files or modules, or historical compatibility, migration, cross-platform, or team evidence is required. Auth, payment, sensitive data, deletion, public APIs, untrusted input, concurrency, and infrastructure remain hard-risk signals. Advice alone never changes mode, step, policy, or authority.',
     'While executing confirmed requirements/plan, new evidence that invalidates its goal, owner, source of truth, acceptance, or scope, or a stale adapter/incompatible writer/unfinished operation/active child/open handoff/active solo assignment, requires the read-only diagnostic `NEEDS_REALIGNMENT` with reason `STARCODE_REFRAME_REQUIRED`. Preserve metadata, requirements, plan, ledgers, claims, and handoffs; do not call generic workflow update, write blocked/currentStep/planning, archive files, release claims, or claim to be back at Step 2.',
   ].join('\n');
@@ -193,12 +193,12 @@ function renderModes(options: SharedContentOptions): string {
   return [
     '## starcode Modes',
     '',
-    `- solo: default lightweight mode. ${commandLabel}`,
-    '- star: progressive governance workflow with planning and optional full execution.',
+    `- solo: only for governed handoff. ${commandLabel}`,
+    '- star: default formal workflow for all code changes.',
     '- starba: diagnose bugs and validate real user flows or regressions.',
     '- starteam: use team memory and leave handoff-friendly summaries.',
     '- starps: run project health and cleanup scans before remediation.',
-    '- starsolo: return to solo mode.',
+    '- starsolo: follow an explicitly assigned governed handoff.',
   ].join('\n');
 }
 

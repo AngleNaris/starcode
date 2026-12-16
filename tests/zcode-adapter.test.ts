@@ -39,8 +39,8 @@ describe('ZCode adapter', () => {
     expect(agents).toContain('# starcode Configuration');
     expect(agents).toContain('Platform adapter: ZCode');
     expect(agents).toContain('$starba');
-    expect(agents).toContain('one bounded self-check');
-    expect(agents).toContain('Do not start another reviewer');
+    expect(agents).toContain('Every code change requires a formal workflow');
+    expect(agents).not.toContain('Do not start another reviewer');
 
     const config = JSON.parse(
       await readFile(path.join(dir, '.starcode', 'config.json'), 'utf-8'),

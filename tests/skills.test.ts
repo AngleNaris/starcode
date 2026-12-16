@@ -67,7 +67,7 @@ describe('mvp-2 skills', () => {
     expect(STAR_SKILL.body).toMatch(/Step 9 重跑全部 required/);
     expect(STAR_SKILL.body).toMatch(/workflow handoff/);
     expect(STAR_SKILL.body).toMatch(/workflow decide/);
-    expect(STAR_SKILL.body).toMatch(/solo 轻量执行/);
+    expect(STAR_SKILL.body).toMatch(/所有代码变更都必须走正式工作流/);
     expect(STAR_SKILL.body).toMatch(/开工回执/);
     expect(STAR_SKILL.body).toMatch(/Current Behavior Evidence/);
     expect(STAR_SKILL.body).toMatch(/Candidate Semantic Owner/);
@@ -112,10 +112,11 @@ describe('mvp-2 skills', () => {
     expect(STAR_SKILL.body).toContain('点破原宣称与事实差异');
   });
 
-  it('keeps solo review bounded and lightweight', () => {
+  it('requires governed execution for every change including a solo handoff', () => {
     expect(SOLO_SKILL).toMatch(/只做一次/);
     expect(SOLO_SKILL).toMatch(/本次 diff/);
-    expect(SOLO_SKILL).toMatch(/不调用.*reviewer/);
+    expect(SOLO_SKILL).toContain('所有代码变更都必须先建立或恢复正式工作流');
+    expect(SOLO_SKILL).toContain('完成正式审查');
     expect(SOLO_SKILL).toMatch(/最窄/);
     expect(SOLO_SKILL).not.toMatch(/自审发现 3 个以上问题/);
     expect(SOLO_SKILL).toMatch(/activeSoloPlan/);

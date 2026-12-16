@@ -28,7 +28,7 @@ import {
   designDisable,
   designStatus,
 } from './commands/design.js';
-import { projectDocuments } from './commands/documents.js';
+import { projectDocuments, refreshDocuments } from './commands/documents.js';
 import { init } from './commands/init.js';
 import { install } from './commands/install.js';
 import { readKflProbeOptionsFile, runKflProbe } from './commands/kfl-probe.js';
@@ -168,15 +168,36 @@ export function createCliProgram(): Command {
       }
     });
   program
-    .command('documents')
-    .description('List original document mappings or read a mapped original')
+    .command('documents [action]')
+    .description(
+      'List/read original documents or refresh the existing map (preview by default)',
+    )
+    .option('--dry-run', 'Preview refresh differences')
+    .option('--apply', 'Atomically publish the refreshed map')
+    .option(
+      '--exclude <glob>',
+      'Replace exclusions with project-relative paths/globs (repeatable)',
+      (value: string, previous: string[] = []) => [...previous, value],
+    )
+    .option('--clear-excludes', 'Remove saved custom exclusions')
     .option('--read <path>', 'Original mapped project-relative path')
     .option('--json', 'Output as JSON')
-    .action(async (options) => {
+    .action(async (action, options) => {
       try {
+        if (
+          action !== 'refresh' &&
+          (action !== undefined ||
+            options.apply ||
+            options.dryRun ||
+            options.exclude ||
+            options.clearExcludes)
+        )
+          throw new Error('STARCODE_DOCUMENT_OPTIONS_INVALID');
         console.log(
           JSON.stringify(
-            await projectDocuments(process.cwd(), options.read),
+            action === 'refresh'
+              ? await refreshDocuments(process.cwd(), options)
+              : await projectDocuments(process.cwd(), options.read),
             null,
             2,
           ),
@@ -189,11 +210,11 @@ export function createCliProgram(): Command {
   program
     .command('probe-tests')
     .description(
-      'Run managed Vitest 3, cargo, pytest or xunit (dotnet test with TRX)',
+      'Run managed Vitest 3, cargo, pytest, node (--test) or xunit (dotnet test with TRX)',
     )
     .requiredOption(
       '--file <path>',
-      'JSON head, changeDigest, component, state and argv (after Node) or adapter. For xunit provide project (.csproj) and optional filter (FullyQualifiedName= or ~). Restore first.',
+      'JSON head, changeDigest, component, state and Vitest 3 argv (after Node) or adapter. node accepts files[] and stripTypes=true (--experimental-strip-types). pytest uses python -I -m pytest. For xunit provide project (.csproj) and optional filter (FullyQualifiedName= or ~). Restore first.',
     )
     .option('--json', 'Output as JSON')
     .action(async (options) => {
@@ -445,7 +466,13 @@ export function createCliProgram(): Command {
 
   program
     .command('workflow <subcommand> [args...]')
-    .description('Manage starcode workflows')
+    .description(
+      'Manage starcode workflows. For code changes create star "<task>" --delivery or resume the existing workflow.',
+    )
+    .option(
+      '--require-execution',
+      'show <TaskRef> only: require a bound session and approved execution before code changes',
+    )
     .addHelpText(
       'after',
       `\nPublic Continuity subcommands:\n  ${WORKFLOW_SUBCOMMANDS.join(', ')}\n`,

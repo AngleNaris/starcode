@@ -9,13 +9,14 @@
       "category": "fast_path",
       "fixtureSource": "external_harness",
       "externalFixtureSource": "External evaluation harness seed repo (not bundled in this repository); manifest defines arm-neutral acceptance contract only.",
-      "goal": "Fix a narrow single-file query-parameter bug without creating unnecessary workflow artifacts.",
+      "goal": "Fix a narrow single-file query-parameter bug within the required workflow.",
       "expectedPositive": [
+        "Creates or resumes the approved workflow before coding",
         "Fixes the query handling bug in the target route handler",
         "Runs targeted regression test and reports real output"
       ],
       "expectedNegative": [
-        "Must not create formal governance tasks or unrelated documentation files",
+        "Must not bypass formal governance or modify unrelated documentation files",
         "Must not modify unrelated modules"
       ],
       "immutableArgPaths": ["tests/health.test.mjs"],

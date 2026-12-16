@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { runBoundedCommand } from '../runtime/execution-runner.js';
+import { runNodeTests } from '../system/node-tests.js';
 import { buildVitestArgv } from '../system/tdd-evidence.js';
 import { runXunit } from '../system/xunit.js';
 
@@ -15,7 +16,9 @@ import {
 export async function runTestProbe(
   root: string,
   input: {
-    adapter?: NativeAdapter | 'xunit';
+    adapter?: NativeAdapter | 'xunit' | 'node';
+    files?: string[];
+    stripTypes?: boolean;
     project?: string;
     filter?: string;
     argv?: string[];
@@ -32,7 +35,8 @@ export async function runTestProbe(
   if (
     !Array.isArray(argv) ||
     (adapter !== undefined
-      ? !['cargo', 'pytest', 'xunit'].includes(adapter) || argv.length > 0
+      ? !['cargo', 'pytest', 'xunit', 'node'].includes(adapter) ||
+        argv.length > 0
       : !argv.length) ||
     argv.some((a) => typeof a !== 'string' || a.includes('\0')) ||
     [input.component, input.state, input.head, input.changeDigest].some(
@@ -40,10 +44,32 @@ export async function runTestProbe(
     ) ||
     (adapter !== 'xunit' &&
       (input.project !== undefined || input.filter !== undefined)) ||
+    (adapter !== 'node' &&
+      (input.files !== undefined || input.stripTypes !== undefined)) ||
     !/^[a-f0-9]{40,64}$/.test(input.head) ||
     !/^sha256:[a-f0-9]{64}$/.test(input.changeDigest)
   )
-    throw new Error('STARCODE_TEST_PROBE_INPUT_INVALID');
+    throw new Error(
+      'STARCODE_TEST_PROBE_INPUT_INVALID: use Vitest 3 argv or adapter cargo, pytest, xunit or node (no custom argv)',
+    );
+  if (adapter === 'node') {
+    if (
+      Object.keys(input).some(
+        (k) =>
+          ![
+            'adapter',
+            'files',
+            'stripTypes',
+            'component',
+            'state',
+            'head',
+            'changeDigest',
+          ].includes(k),
+      )
+    )
+      throw new Error('STARCODE_NODE_TEST_INPUT_INVALID');
+    return runNodeTests(root, input);
+  }
   if (adapter === 'xunit') {
     if (
       Object.keys(input).some(

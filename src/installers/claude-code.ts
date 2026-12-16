@@ -154,7 +154,7 @@ async function installSoloSkill(
     {
       name: 'solo',
       description:
-        'Default starcode solo-mode guidance for small, focused tasks.',
+        'Governed handoffs only. Every code change requires a formal workflow.',
       body: SOLO_SKILL,
     },
     force,

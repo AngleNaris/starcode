@@ -114,12 +114,12 @@ dry-run 是只读报告：包含源基线、任务、平台清单及其摘要，
 每个平台都必须：
 
 - 能发现原来的 `star`、`starba`、`starteam`、`starps` 和 `starsolo` 入口。
-- 读取 compact status；受治理任务进一步解析 session、TaskRef 和 Context Pack，普通 Solo 不创建治理权威。
+- 读取 compact status；受治理任务进一步解析 session、TaskRef 和 Context Pack，只读查询 不创建治理权威。
 - 已有 TaskRef 必须加载原模式入口和任务 policy 后接续；`plan_only`、完整治理和 Solo handoff 的边界不能因会话切换丢失。
 - 不保存易过期的 task/session 状态副本。
 - 未证明宿主 session 传播时要求显式 session。
 - 保留用户自写配置，并支持重复安装和安全卸载。
-- 为默认 Solo 和 mode producer 提供基于已接受状态的交付叙事规则；它只影响最终用户可见
+- 为默认代码交付流程 和 mode producer 提供基于已接受状态的交付叙事规则；它只影响最终用户可见
   包装，不修改 requirements、ledger、handoff resolution 或 completion gate。
 
 该叙事规则属于 managed adapter 内容。renderer 更新后，现有安装会按相同 digest 契约
@@ -128,19 +128,19 @@ adapter schema，因此不单独提升 renderer schema version。
 
 ## 常驻规则与模式规则
 
-`AGENTS.md` / `CLAUDE.md` 的常驻 bootstrap 负责发现入口、区分普通 Solo 与已有治理任务，以及共同的授权和真实报告边界。限定于新 `/star` 模块交付策略的文档交接和工程执行规则放在完整 `star` 入口中；恢复旧任务时仍按其原 policy 适用。项目计划目录优先沿用明确约定，默认 `doc/`。普通 Solo 无需正式计划或审核账本，Solo handoff 则保留原任务承诺。
+`AGENTS.md` / `CLAUDE.md` 的常驻 bootstrap 负责发现入口、区分只读请求与正式工作流，以及共同的授权和真实报告边界。限定于新 `/star` 模块交付策略的文档交接和工程执行规则放在完整 `star` 入口中；恢复旧任务时仍按其原 policy 适用。项目计划目录优先沿用明确约定，默认 `doc/`。所有改码均需任务、确认计划和审查，Solo handoff保留原任务承诺。
 
 常驻 bootstrap 只放不变量和一行触发条件：context 读取协议在模式入口，secrets 与 progress 的用法在对应命令的 `--help`，UI 细则来自 `starcode design context --json`。`tests/fixtures/guidance-budget.json` 记录各平台 bootstrap 与模式入口的 token 上限；精简后调低，增加内容必须显式修改该文件。
 
 `star` 入口保留持久需求、发现编号、计划确认、文件范围、阶段接续、相关集成验证和审核修复闭环。模型可在已确认边界内选择实现方法，规则整理不改变完成门禁。状态只保存在既有 Continuity 权威中，不写入 bootstrap 或第二套提示词状态。
 
-新 star 入口显式使用 `workflow create star --delivery`，引导一次模块总审、真实验证、文档回写和提交/发布分离。受管 `starsolo` 交接继承任务原 policy 下的正式审查和验收门禁；普通 Solo 仍不创建治理状态。`starba` 使用诊断需求、当前验证证据和 typed outcome 完成，不要求 Star 计划或模块总审。详细数据格式与限制见 [新 star 模块交付](./workflows.md#新-star一次模块审核与文档交付)。仅更新源码不会改写已安装文件；现有项目仍走上文的 adapter upgrade 预览和确认流程。
+新 star 入口显式使用 `workflow create star --delivery`，引导一次模块总审、真实验证、文档回写和提交/发布分离。受管 `starsolo` 交接继承任务原 policy 下的正式审查和验收门禁；只读查询无需创建治理状态。`starba` 使用诊断需求、当前验证证据和 typed outcome 完成，不要求 Star 计划或模块总审。详细数据格式与限制见 [新 star 模块交付](./workflows.md#新-star一次模块审核与文档交付)。仅更新源码不会改写已安装文件；现有项目仍走上文的 adapter upgrade 预览和确认流程。
 
 ## Legacy hooks
 
 只有 `starcode init --legacy` 安装读取 `.starcode/state.json` 的旧 Claude Code hooks。Continuity adapter 不应创建、读取或刷新 legacy authority。
 
-Continuity 的 Claude Code bootstrap 位于根目录 `CLAUDE.md` 的 `starcode:continuity:claude` 托管区，确保普通 Solo 请求也会加载；原有 mode skills 仍位于 `.claude/skills/`。Cursor bootstrap 位于 `.cursor/rules/starcode-continuity.mdc`，其他嵌入式托管区同样使用 `starcode:continuity:*` 标记。升级时只自动移除带 starcode 旧管理标记的 `starcode-v3`/旧 Continuity bootstrap 或托管区；用户在 `CLAUDE.md` 和同名旧文件中的自写内容会保留。
+Continuity 的 Claude Code bootstrap 位于根目录 `CLAUDE.md` 的 `starcode:continuity:claude` 托管区，确保小修请求也会加载；原有 mode skills 仍位于 `.claude/skills/`。Cursor bootstrap 位于 `.cursor/rules/starcode-continuity.mdc`，其他嵌入式托管区同样使用 `starcode:continuity:*` 标记。升级时只自动移除带 starcode 旧管理标记的 `starcode-v3`/旧 Continuity bootstrap 或托管区；用户在 `CLAUDE.md` 和同名旧文件中的自写内容会保留。
 
 固定适配器目标若是符号链接：解析到仓库内常规文件时（`CLAUDE.md -> AGENTS.md` 约定），starcode 读写都穿透到解析目标，链接保持不变——交互式 init 提供「保留链接穿透 / 替换为普通文件 / 退出」三选一，非交互调用直接穿透。解析目标落在 AGENTS.md 时该平台并入共享 `agents` 组合（多平台一次写入、块共存）；落在其他文件时写入计划把解析目标记入 journal，发布与恢复时校验链接仍指向原目标，漂移即 `STARCODE_V3_ADAPTER_TARGET_CONFLICT`。解析到仓库外、断链或非普通文件的链接一律拒绝。
 
@@ -171,4 +171,4 @@ STARCODE_SPIKE_SECOND_SESSION_ID=<window-b-session> \
 
 默认引导只获取引用。Agent 使用 `context read <ref> --version <version>` 按需展开，保留查询的 TaskRef、purpose、模块/路径条件和已有 session/client。任务小信封提供 `workflowMode`、`policyVersions` 和 `planDecision`，恢复时加载相应模式，旧任务不被隐式升级。阶段切换、依据变化与上下文压缩后重读当前必需依据；稳定行动批次中仍可见的相同版本可复用，不在每个工具调用前重复读取。
 
-这些是已安装入口的行为指引。没有真实宿主试用证据时，不能宣称宿主已自动注入、强制读取、可靠保留压缩前正文或拦截任意文件写入。session hook 的既有能力验证要求不变。普通 Solo 可匿名查询项目索引，不因该入口创建 actor、session 或任务；页面数据也不作为默认上下文。
+这些是已安装入口的行为指引。没有真实宿主试用证据时，不能宣称宿主已自动注入、强制读取、可靠保留压缩前正文或拦截任意文件写入。session hook 的既有能力验证要求不变。只读请求 可匿名查询项目索引，不因该入口创建 actor、session 或任务；页面数据也不作为默认上下文。

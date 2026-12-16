@@ -17,9 +17,7 @@ Built on upstream 0.6.11, Starcode keeps the `starcode` CLI, Continuity runtime,
 
 <p align="center">
   AI coding agent workflow harness and local-first Continuity CLI with privacy
-  protection and data redaction. Default Solo
-  plus five governed modes: practice to playoffs. Stop your AI from
-  over-engineering everything. Play like a star: elbow out bloat, score clean.
+  protection and data redaction. Every code change requires a formal workflow.
 </p>
 
 <p align="center">
@@ -67,10 +65,7 @@ Built on upstream 0.6.11, Starcode keeps the `starcode` CLI, Continuity runtime,
 
 ## What Is starcode?
 
-**starcode** is a workflow harness for AI coding agents. It gives your agent
-different gears for different stakes: light solo mode for daily practice, `/star`
-for playoff-level engineering discipline, and coaching-staff subagents for
-research, planning, implementation, and review.
+**starcode** is a workflow harness for AI coding agents. Use `/star` for changes of any size, from planning and approval through verification, review and delivery.
 
 **starcode Continuity** is the cross-session and team-collaboration runtime that
 carries tasks, decisions, and verification evidence safely into later
@@ -192,14 +187,11 @@ Persistent guidance keeps project facts and necessary boundaries. Skills supply
 specialist methods on demand; the task's requirements, plan, review, verification,
 and completion gates preserve its engineering commitments.
 
-- Ordinary `solo` needs no actor identity, session, TaskRef, or formal plan. The
-  model chooses implementation steps, runs proportionate checks, and inspects the
-  actual diff. Add a reviewer when needed.
+- Start or resume a formal workflow before editing code. Read-only questions need no task.
 - `/star` retains requirements, approved plans, scope, verification, review, and
   commit requirements. Reuse authorization while it remains applicable; new
   material decisions or impacts outside the approved scope still need confirmation.
-- Star → Solo changes the executor, not the delivery standard. Missing, failed,
-  or stale evidence blocks completion; ordinary Solo exemptions do not apply.
+- A governed Solo handoff inherits all delivery gates. Missing, failed or stale evidence blocks completion.
 - Findings require concrete evidence and user impact. Remediation follows the
   original task policy, with additional review when new defects justify it.
 - A successful reviewer process or verification command does not replace passing
@@ -280,9 +272,9 @@ parent directory look like a project. In a brand-new empty folder, `init` asks
 whether to initialize a generic project. Run `starcode refresh-project` after
 adding Git, manifests, source, dependencies, or validation commands.
 
-After initialization, keep using your coding agent normally. `solo` mode runs by
-default: practice day, no ceremony. Use `/star` when a task needs planning,
-testing, and multi-agent review: playoffs, every possession counts.
+For new coding tasks use `starcode workflow create star "<goal>" --delivery`. Before editing, check `starcode workflow show <TaskRef> --require-execution --session <id> --client <client> --json`. Upgrade existing managed adapters to receive the new instructions.
+
+Preview mapping changes with `starcode documents refresh --exclude "out/stage" --json`. Repeat with `--apply` to publish. Managed test probes support Vitest 3, cargo, pytest, node and xunit.
 
 ### Supported Platforms
 
@@ -421,12 +413,12 @@ Context Pack:
 
 | Mode | Best For | What It Does |
 |---|---|---|
-| `solo` | Daily coding · practice day | No persistent mode; uses project facts, YAGNI checks, and one bounded diff self-check |
+| `solo` | Governed handoff | Retain the original workflow and gates |
 | `/starba` | Diagnosis and real validation · Mamba mentality | Reproduces defects, finds root causes, drives real user flows, and runs regression checks |
-| `/star` | Work needing requirement alignment or a formal plan · playoffs | Research, recommendations, and a durable plan; then choose governed Solo handoff or full execution |
+| `/star` | Default for all code changes | Research, recommendations, and a durable plan; then choose governed Solo handoff or full execution |
 | `/starteam` | Team projects · five on the floor, one mind | Shared memory, decisions, coordination, and Conventional Commits |
 | `/starps` | Cleanup and maintenance · preseason | Project health scan with Markdown and JSON reports |
-| `/starsolo` | Returning to lightweight work | Writes no legacy mode; performs an explicit handoff only when needed |
+| `/starsolo` | Explicit handoff | Resume the assigned task and its plan |
 
 ### Invocation per Surface
 
@@ -451,7 +443,7 @@ host cannot switch starcode modes automatically.
 /star                       # Full 9-step workflow with bounded risk-based review
 /starps                     # Project health check
 /starteam                   # Team mode and shared memory
-/starsolo                   # Return to solo mode
+/starsolo                   # Continue a governed handoff
 
 # Codex in ChatGPT desktop / CLI / IDE
 $starba
@@ -470,8 +462,7 @@ $starsolo
 
 ### How `/star` Works: Playoffs Mode
 
-`/star` is both the formal planning entry point and playoffs mode for production
-work. A planning or research request made from default `solo` routes into `/star`.
+`/star` handles planning, research and all code changes.
 It inspects the project, asks only questions that can change scope, architecture,
 cost, or acceptance, and recommends 2–3 options when a decision benefits from
 guidance. It writes the plan under `.starcode/local/workflows/<ULID>/` only
@@ -505,8 +496,7 @@ starcode workflow create star "Add an export module" \
   --delivery --session <SESSION_ID> --client <CLIENT> --json
 ```
 
-`--delivery` is an explicit, immutable opt-in for new `star` tasks. It does not
-upgrade existing tasks or other modes, or change ordinary lightweight Solo.
+New coding tasks use `--delivery`. Existing tasks keep their original policy.
 A subsequent Solo handoff of that Star task retains the same delivery policy and
 assigned session: verify, review, sync, commit, and check before `workflow handoff --complete`.
 The delivery plan is one versioned
@@ -613,7 +603,7 @@ starcode context read <ref> --version <version> --purpose implement --session <i
 The original `/star`, `/starba`, and `/starteam` entries handle these steps. The
 CLI form above is useful for diagnostics, automation, or manual recovery.
 
-Updated entries supporting `context-index-v1` fetch references first (at most 1,600 tool-counted tokens for the entire index response), then read selected bodies. Only older CLIs without index support retain the Context Pack V2 fallback; historical policies and approval gates remain unchanged. Re-read needed constraints after compaction. Ordinary Solo queries create no identity or task. See [index and history reads](docs/project-intelligence.md#有界上下文索引) and [host boundaries](docs/platform-adapters.md#索引入口与恢复边界).
+Updated entries supporting `context-index-v1` fetch references first (at most 1,600 tool-counted tokens for the entire index response), then read selected bodies. Only older CLIs without index support retain the Context Pack V2 fallback; historical policies and approval gates remain unchanged. Re-read needed constraints after compaction. Read-only queries create no identity or task. See [index and history reads](docs/project-intelligence.md#有界上下文索引) and [host boundaries](docs/platform-adapters.md#索引入口与恢复边界).
 
 ### Visual Project Progress
 
@@ -639,7 +629,7 @@ starcode progress refresh --shared    # Export shared content only
 
 Committed task milestones update the page through code. Rendering and idle browser
 checks make no model calls. Agents do not rewrite HTML or poll for summaries, and
-ordinary Solo work needs no task registration. Open the offline HTML without a server.
+read-only work needs no task registration. Open the offline HTML without a server.
 See [progress boundaries](docs/project-intelligence.md#每项目进度页).
 
 ### Reframe and Checkpoint Recovery
@@ -796,8 +786,7 @@ propagation is proven, mutations require an explicit `--session`.
 Only `starcode init --legacy` installs the old Claude hooks that read
 `.starcode/state.json`.
 
-Platform adapters also provide accepted-state delivery guidance to the default
-Solo path and mode producers. Final titles, filenames, comments, commits, pull
+Platform adapters provide guidance for reporting delivered work. Final titles, filenames, comments, commits, pull
 requests, summaries, and handoffs are based on the accepted target, authoritative
 baseline, observed read-back state, and task-owned diff. This guidance does not
 change requirements, ledgers, handoff resolution, or completion gates; failures,
@@ -1358,8 +1347,7 @@ staff and playbook than a single instruction file.
 
 ### Does starcode make AI coding agents slower?
 
-`solo` mode is designed to stay lightweight. More rigorous modes such as `/star`
-are opt-in for work that needs planning, tests, and review.
+Planning, verification and review add work to every code change. Read-only questions and local health scans need no workflow.
 
 ### Does starcode work outside Claude Code?
 

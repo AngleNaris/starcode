@@ -41,7 +41,7 @@
 
 ## 全局约束与兼容边界
 
-- **适用范围**：通过 `workflow create star "<目标>" --delivery` 创建的新正式模块交付任务强制适用 `deliveryProof` 门禁；受管 `solo_handoff` 继承同一门禁。历史 planning policy 1/2 保留原有兼容语义，不追溯升级；普通无 TaskRef 的 Solo 不受影响。
+- **适用范围**：通过 `workflow create star "<目标>" --delivery` 创建的新正式模块交付任务强制适用 `deliveryProof` 门禁；受管 `solo_handoff` 继承同一门禁。历史 planning policy 1/2 保留原有兼容语义，不追溯升级。所有代码变更都必须先进入正式工作流。
 - **每次检查重读实物**：`verifyDeliveryProof` 在提交 `delivery ... proof`、`delivery ... inspect`、`delivery ... check` 与完工阶段均从磁盘重读并校验 SHA-256、执行回执、PNG 解码数据与宿主实时已安装技能摘要；任何代码 `HEAD`、受影响文件、证据文件或已安装 KFL 工具变化都会立即触发 stale 阻断。
 - **证据隔离路径**：测试报告、截图、复审 JSON 与 proof 输入存放在 `.starcode/local/evidence/`，避免证据自身污染代码内容摘要（`changeDigest`）。所有证据路径必须为项目内安全相对路径且禁止符号链接。
 - **普通写入者隔离**：`src/context/verification-record.ts` 禁止非 `proof` 通道的全表 verification writer 新增或改写 `deliveryProof`（违规抛出 `STARCODE_INDEPENDENT_REVIEW_SESSION_REQUIRED`）。
@@ -56,11 +56,29 @@
 
 1. **变更与组件全覆盖**：`proof.head`、`proof.changeDigest` 与 `proof.executorActorId` 必须与当前任务快照严格一致；每一个实际变更路径都必须落在 `proof.components[].paths` 中，否则拒绝（`STARCODE_AFFECTED_COMPONENT_MISSING`）。路径扩展名为 `.vue`/`.svelte`/`.tsx`/`.jsx`/`.html`/`.css`/`.scss` 或 `kind: "ui"` 的组件均视为 UI 组件；若 `uiRequired` 为真且无 UI 组件则阻断（`STARCODE_UI_COMPONENT_REQUIRED`）。
 2. **状态级真实测试探针（`starcode probe-tests`）**：
-   - 入口：`starcode probe-tests --file <input.json> --json`（`src/commands/test-probe.ts`），输入 `{ argv, head, changeDigest, component, state }`（其中 `argv` 为包内 Node 后的参数，指向业务项目自身安装的 Vitest 3；Starcode 不为业务项目捆绑测试框架）。
+   - Vitest 入口：`starcode probe-tests --file <input.json> --json`（`src/commands/test-probe.ts`），输入 `{ argv, head, changeDigest, component, state }`（其中 `argv` 为包内 Node 后的参数，指向业务项目自身安装的 Vitest 3；Starcode 不为业务项目捆绑测试框架）。
    - 受管执行：`buildVitestArgv` 强制由包内 `process.execPath` 启动打包内置的 `dist/execution/vitest-launcher.js`，在测试 worker 中加载 `vitest-runner.js` 捕获每个用例真实的 `expect` 断言调用次数，并由 `vitest-reporter.js` 写出绑有 `runId`、`executorId` 的 `raw.json`，全程运行在 `runBoundedCommand` 有界 supervisor 之下（详见 `windows-process-supervision` 契约）。
    - 强校验链：`verifyDeliveryProof` 同时核验 `report.json`、`raw.json` 以及 supervisor 目录下的 `request.json` 与 `result.json`——必须确认可执行路径与受管 launcher/reporter/runner 完全一致、`result.status === "succeeded"`、`exitCode === 0`、`started === true`、`cleanupConfirmed === true`、`collectionErrors === 0`、`unhandledErrors === 0`、`commandDigest` 与 `runId`/`executorId` 全链一致，且每行用例的 `name`/`status`/`assertions` 与 `raw.json` 精确匹配。
-   - 反假绿红线：每个 `(component, state)` 至少有一条 `status === "passed"` 且累计真实断言数 `> 0`；失败、全 `skipped`、0 断言空测或手填统计一律阻断（`STARCODE_REAL_ASSERTIONS_REQUIRED` / `STARCODE_TEST_PRODUCER_REQUIRED`）。
+   - Vitest 反假绿红线：每个 `(component, state)` 至少有一条 `status === "passed"` 且累计真实断言数 `> 0`；失败、全 `skipped`、0 断言空测或手填统计一律阻断（`STARCODE_REAL_ASSERTIONS_REQUIRED` / `STARCODE_TEST_PRODUCER_REQUIRED`）。
    - Rust 或 Python 项目在同一输入中用 `"adapter":"cargo"` 或 `"adapter":"pytest"` 替代 `argv`。执行机需要可用的 Cargo 或安装了 pytest 的 Python。固定命令运行整个项目测试，汇总通过、失败和跳过的用例数。门禁重读受管执行器原始结果并核对 SHA-256、命令、运行身份、HEAD、changeDigest 和组件状态。失败、零通过、输出截断或未确认清理都会阻断。
+
+同一个 `probe-tests --file test.json --json` 支持五种入口。每次从 `workflow delivery <TaskRef> inspect --json` 取 `head` 和 `subject.contentDigest`，分别填入 head 和 changeDigest。每个 component/state 单独运行，整份返回值追加到 `proof.tests`。仅在可信仓库运行。
+
+| 输入（共同字段之外） | 实际执行和判定 |
+| --- | --- |
+| `argv`，不填 adapter | 项目 Vitest 3，受管 worker 采集真实 expect 次数 |
+| `"adapter":"cargo"` | `cargo test --color never`，解析 Rust 测试汇总 |
+| `"adapter":"pytest"` | `python -I -m pytest --color=no -o addopts= -q`，解析 pytest 汇总。将装有 pytest 的虚拟环境置于 PATH 首位，隔离模式不使用用户包或 PYTHONPATH |
+| `"adapter":"xunit"` 和 `project` | 单目标 .csproj，dotnet test 与 TRX |
+| `"adapter":"node"` | 当前 Node 的内置测试运行器，读取受管 reporter 的测试事件 |
+
+Node 的 TypeScript 示例
+
+```json
+{"adapter":"node","files":["tests/codec.test.ts"],"stripTypes":true,"head":"<HEAD>","changeDigest":"sha256:<摘要>","component":"codec","state":"roundtrip"}
+```
+
+`files` 可省略，按 Node 默认规则发现。指定时接受 1 至 128 个项目内 JS/TS 文件，使用正斜线相对路径。仅在运行时支持时设置 `stripTypes:true`，等价于在 `--test` 前加 `--experimental-strip-types`。适配器固定命令并清空 NODE_OPTIONS，拒绝透传 argv。超时 60 秒，输出上限 1 MiB。v4 回执绑定运行、执行器、受测版本、显式文件摘要和 reporter。复验从 result.json 重建结果，拒绝空集、全跳过、失败、重复运行和证据不一致。Node 不把套件、空文件或 stdout 中的 TAP 文本计作通过。只有 Vitest 3 统计断言，其他适配器证明测试结果，不能据此推断断言数。
 3. **UI 状态截图解码与像素级去重**：
    - 每个 UI 组件的每个状态必须提供至少一张真实操作后的 PNG 截图。
    - `assertNonblankPng` 校验 PNG 魔数、尺寸上限（宽/高 `<= 8192` 且总像素 `<= 16,000,000`），调用 `pngjs` 开启 `checkCRC: true` 完整解码，要求宽/高 `>= 2` 且经 Alpha 合成后存在至少一组 RGB 通道差值 `>= 8` 的像素变化，拒绝损坏图、纯色图与全透明空白图。

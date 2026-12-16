@@ -24,9 +24,27 @@
 
 改动涉及 UI 时，每个受影响组件须填写 `uiCoverage`。例如 `{"interactions":[{"state":"menu-open","surfaces":["dropdown"]}]}`，状态名须出现在同组件的 `states`、测试和截图中。源码线索使用 `dialog`、`drawer`、`dropdown`、`popover`、`context-menu`、`hover-reveal`、`tabs`、`disclosure`、`tooltip`。自定义触发器可在源码标记 `data-starcode-interaction="bulk-actions"`，并声明同名交互面。纯静态范围用 `{"staticReason":"本次只是无交互的发布说明"}`，不能覆盖已识别的线索。缺口会列出组件、路径和交互面。静态扫描只能识别明确线索，复审仍需逐一核对实际触发器、交互结果及截图。
 
-不要手填测试统计。运行 `starcode probe-tests --file <input.json> --json`，输入为 `{argv:["<项目 vitest.mjs 绝对路径>","run","--config","<config>"],head,changeDigest,component,state}`，argv 是包内 Node 后面的参数。项目需安装 Vitest 3，Starcode 不为业务项目捆绑测试框架。将命令返回的 `{component,state,report}` 放入 proof.tests。
+同一个 `probe-tests --file test.json --json` 支持五种入口。每次从 `workflow delivery <TaskRef> inspect --json` 取 `head` 和 `subject.contentDigest`，分别填入 head 和 changeDigest。每个 component/state 单独运行，整份返回值追加到 `proof.tests`。仅在可信仓库运行。
 
-生成报告为 `{version:1,head,changeDigest,component,state,tests:[{name,status:"passed|skipped",assertions:实际断言数}],execution:{directory,rawReport:{path,sha256}}}`。门禁核验实际 supervisor 请求/结果、测试报告 runId/executorId、受管 runner/reporter 和逐项断言数一致。至少一项 passed 且实际断言总数 > 0；失败、全 skip、零断言及只有手填统计的报告都阻断。内置适配器使用 `vitest-runner.js` 在测试 worker 捕获 `expect` 调用数，不能将进程退出 0 当成断言证据。其他框架须先实现等价执行适配器。
+| 输入（共同字段之外） | 实际执行和判定 |
+| --- | --- |
+| `argv`，不填 adapter | 项目 Vitest 3，受管 worker 采集真实 expect 次数 |
+| `"adapter":"cargo"` | `cargo test --color never`，解析 Rust 测试汇总 |
+| `"adapter":"pytest"` | `python -I -m pytest --color=no -o addopts= -q`，解析 pytest 汇总。将装有 pytest 的虚拟环境置于 PATH 首位，隔离模式不使用用户包或 PYTHONPATH |
+| `"adapter":"xunit"` 和 `project` | 单目标 .csproj，dotnet test 与 TRX |
+| `"adapter":"node"` | 当前 Node 的内置测试运行器，读取受管 reporter 的测试事件 |
+
+Node 的 TypeScript 示例
+
+```json
+{"adapter":"node","files":["tests/codec.test.ts"],"stripTypes":true,"head":"<HEAD>","changeDigest":"sha256:<摘要>","component":"codec","state":"roundtrip"}
+```
+
+`files` 可省略，按 Node 默认规则发现。指定时接受 1 至 128 个项目内 JS/TS 文件，使用正斜线相对路径。仅在运行时支持时设置 `stripTypes:true`，等价于在 `--test` 前加 `--experimental-strip-types`。适配器固定命令并清空 NODE_OPTIONS，拒绝透传 argv。超时 60 秒，输出上限 1 MiB。v4 回执绑定运行、执行器、受测版本、显式文件摘要和 reporter。复验从 result.json 重建结果，拒绝空集、全跳过、失败、重复运行和证据不一致。Node 不把套件、空文件或 stdout 中的 TAP 文本计作通过。只有 Vitest 3 统计断言，其他适配器证明测试结果，不能据此推断断言数。
+
+不要手填测试统计。运行 `starcode probe-tests --file <input.json> --json`，Vitest 输入为 `{argv:["<项目 vitest.mjs 绝对路径>","run","--config","<config>"],head,changeDigest,component,state}`，argv 是包内 Node 后面的参数。项目需安装 Vitest 3，Starcode 不为业务项目捆绑测试框架。将命令返回的 `{component,state,report}` 放入 proof.tests。
+
+Vitest 生成报告为 `{version:1,head,changeDigest,component,state,tests:[{name,status:"passed|skipped",assertions:实际断言数}],execution:{directory,rawReport:{path,sha256}}}`。门禁核验实际 supervisor 请求/结果、测试报告 runId/executorId、受管 runner/reporter 和逐项断言数一致。至少一项 passed 且实际断言总数 > 0；失败、全 skip、零断言及只有手填统计的报告都阻断。内置适配器使用 `vitest-runner.js` 在测试 worker 捕获 `expect` 调用数，不能将进程退出 0 当成断言证据。
 
 独立审查者在独立上下文调用 `context session new --client <client> --reviewer-name <label> --json`，创建专属本地身份和会话，不覆盖 `.starcode/local/actor.json` 的实施者身份。保存返回的 `reviewer.actorId` 和 `session.sessionId`。同机同写权限自建的 `--reviewer-name` 仅证明 `sessionId` 与 `actorId` 分离，CLI 与落盘记录均显式标示 `independenceLevel: "local_session_only"`、`independenceVerified: false`（未接入外部隔离写权限审查端，独立性未做密码学或进程隔离验证）；必须真实委派并阅读实物。若接入外部写隔离审查端，通过 `externalAttestation` 字段与受控验证器扩展点核验，本地自签报告不得自称 `external_attested` 或 `independenceVerified: true`。
 

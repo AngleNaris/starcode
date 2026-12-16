@@ -260,10 +260,17 @@ describe('V3 adapter bootstrap integration', () => {
         'In operator-facing narration, say `starcode`',
       );
       expect(bootstrap).toContain(
-        'treat an ordinary requested coding task as default Solo work',
+        'Every code change requires a formal workflow',
+      );
+      expect(bootstrap).toContain('workflow create star "<task>" --delivery');
+      expect(bootstrap).toContain(
+        'workflow show <TaskRef> --require-execution',
+      );
+      expect(bootstrap).not.toContain(
+        'Ordinary Solo work requires no actor identity',
       );
       expect(bootstrap).toContain(
-        'Ordinary Solo work requires no actor identity, session, TaskRef, or workflow',
+        'Never edit code without an approved execution plan',
       );
       expect(bootstrap).toContain(
         'A supplied instruction is not automatically sound',
@@ -289,15 +296,13 @@ describe('V3 adapter bootstrap integration', () => {
         'stop governance discovery and state creation only',
       );
       expect(bootstrap).toContain(
-        'answer ordinary questions and continue authorized Solo work',
+        'Read-only questions and local `starps` scans need no actor',
       );
       expect(bootstrap).toContain('Mutate Continuity authority only');
       expect(bootstrap).toContain(
         'Edit project code and documentation with normal tools',
       );
-      expect(bootstrap).toContain(
-        'With no active or supplied TaskRef and no invoked mode',
-      );
+      expect(bootstrap).toContain('Reuse the active or supplied TaskRef');
       expect(bootstrap).toContain('Never silently downgrade a mode');
       expect(bootstrap).toContain('activeTask.workflowMode');
       expect(bootstrap).toContain('activeTask.governance.policyVersions');
@@ -320,9 +325,7 @@ describe('V3 adapter bootstrap integration', () => {
       expect(bootstrap).toContain(
         'For governed task work only, if status has no `identity.actorId`',
       );
-      expect(bootstrap).toContain(
-        'A plain-language Solo request is not a TaskRef and needs no Context Pack.',
-      );
+      expect(bootstrap).toContain('A Solo request cannot waive a workflow.');
       expect(bootstrap).toContain('starcode team identity create --name');
       expect(bootstrap).toContain(
         '`task: null` and `STARCODE_TASK_REQUIRED` do not make a session stale',
@@ -621,10 +624,11 @@ describe('V3 adapter bootstrap integration', () => {
           expect(entry).not.toContain('For every mutation, use the TaskRef');
         }
         if (mode === 'starsolo') {
-          expect(entry).toContain('Ordinary focused work needs no TaskRef');
           expect(entry).toContain(
-            'These exemptions do not apply to commitments inherited through a governed handoff',
+            'Every code change requires a formal workflow',
           );
+          expect(entry).not.toContain('Ordinary focused work needs no TaskRef');
+          expect(entry).toContain('Small fixes have no exemption');
           expect(entry).toContain('required acceptance and review commitments');
           expect(entry).toContain(
             'An ineligible transition does not authorize another mode',
@@ -639,9 +643,7 @@ describe('V3 adapter bootstrap integration', () => {
           );
           expect(entry).toContain('Inherited planning policy 3');
           expect(entry).toContain('before handoff --complete');
-          expect(entry).toContain(
-            'Only an explicit governed handoff mutation requires',
-          );
+          expect(entry).toContain('Every governed handoff mutation requires');
           expect(entry).toContain(
             'assess both clarity and soundness using the project facts',
           );

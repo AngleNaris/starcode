@@ -2,6 +2,41 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { localBytes, sha256 } from './managed-probe.js';
+
+export const mapPath = '.starcode/local/document-map.json';
+export async function documentMapBytes(root: string) {
+  return localBytes(root, mapPath, 32 * 1024 * 1024).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+}
+export async function documentMapFingerprint(root: string) {
+  const bytes = await documentMapBytes(root);
+  return bytes ? sha256(bytes) : null;
+}
+
+export function documentExclusions(input: string[]) {
+  if (!Array.isArray(input) || input.length > 128)
+    throw new Error('STARCODE_DOCUMENT_EXCLUDE_INVALID');
+  return [
+    ...new Set(
+      input.map((item) => {
+        if (
+          typeof item !== 'string' ||
+          !item.trim() ||
+          item.length > 512 ||
+          /[:\0!]/.test(item)
+        )
+          throw new Error('STARCODE_DOCUMENT_EXCLUDE_INVALID');
+        const rule = item.replaceAll('\\', '/').replace(/\/$/, '');
+        if (rule.split('/').some((x) => !x || x === '.' || x === '..'))
+          throw new Error('STARCODE_DOCUMENT_EXCLUDE_INVALID');
+        return rule;
+      }),
+    ),
+  ].sort();
+}
 
 const previousRoot = ['.man', 'code'].join('');
 
@@ -29,6 +64,7 @@ export interface ProjectDocumentMap {
   schemaVersion: 1;
   policy: 'reference_originals_without_rewriting';
   truncated: boolean;
+  exclude?: string[];
   continuationHint?: string;
   documents: Array<{
     path: string;
@@ -43,11 +79,14 @@ export interface ProjectDocumentMap {
 export async function discoverProjectDocuments(
   root: string,
   budget = 20000,
+  exclude: string[] = [],
 ): Promise<ProjectDocumentMap> {
+  const rules = documentExclusions(exclude);
   const result: ProjectDocumentMap = {
     schemaVersion: 1,
     policy: 'reference_originals_without_rewriting',
     truncated: false,
+    ...(rules.length ? { exclude: rules } : {}),
     documents: [],
     skipped: [],
   };
@@ -60,6 +99,12 @@ export async function discoverProjectDocuments(
     'target',
     'coverage',
     'output',
+    'bin',
+    'obj',
+    'artifacts',
+    'publish',
+    'pack-staging',
+    'package-staging',
     '.git',
     '.starcode',
     '.codex',
@@ -77,7 +122,12 @@ export async function discoverProjectDocuments(
     for (const entry of (
       await readdir(path.join(root, relative), { withFileTypes: true })
     ).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (excluded.has(entry.name)) continue;
+      const file = path.posix.join(relative, entry.name);
+      if (
+        excluded.has(entry.name.toLowerCase()) ||
+        rules.some((rule) => path.posix.matchesGlob(file, rule))
+      )
+        continue;
       if (++visited > budget) {
         result.truncated = true;
         result.continuationHint =
@@ -88,7 +138,6 @@ export async function discoverProjectDocuments(
         });
         return;
       }
-      const file = path.posix.join(relative, entry.name);
       if (entry.isSymbolicLink()) {
         result.skipped.push({ path: file, reason: 'link_preserved' });
         continue;

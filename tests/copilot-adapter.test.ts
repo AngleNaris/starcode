@@ -38,7 +38,9 @@ describe('GitHub Copilot adapter', () => {
     expect(instructions).toContain('# starcode for GitHub Copilot');
     expect(instructions).toContain('Platform adapter: GitHub Copilot');
     expect(instructions).toContain('starcode Prompt Conventions');
-    expect(instructions).toContain('one bounded self-check');
+    expect(instructions).toContain(
+      'Every code change requires a formal workflow',
+    );
     expect(instructions).toContain('bounded risk-based review');
 
     const config = JSON.parse(

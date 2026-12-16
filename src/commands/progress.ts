@@ -55,7 +55,7 @@ existing project; \`preview\` runs in the foreground until Ctrl-C; \`refresh\` r
 the offline snapshot (\`--shared\` for a shared-only snapshot). Record facts at task
 milestones through existing workflow mutations; committed events update the page
 without model calls. Never inject the page HTML or full page JSON into agent
-context, poll it with an agent, or turn ordinary Solo work into tasks for the page.
+context, poll it with an agent, or register read-only questions as tasks for the page.
 `,
     );
   progress

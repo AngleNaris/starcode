@@ -242,7 +242,7 @@ function isNodeError(error: unknown): error is NodeJS.ErrnoException {
 function renderPracticeRule(): string {
   return [
     '# starcode Practice',
-    '',
+    'Every code change requires a formal workflow. Follow /star or resume a governed handoff.',
     'Before writing code, apply the YAGNI ladder:',
     '',
     '1. Reuse existing project code.',
@@ -260,7 +260,7 @@ function renderSoloRule(): string {
   return [
     '# starcode solo',
     '',
-    'Use solo mode for small, focused tasks.',
+    'Every code change requires a formal workflow. Follow /star or resume a governed handoff.',
     '',
     '- Keep the diff narrow.',
     '- Reuse existing functions, components, styles, and dependencies.',
@@ -268,7 +268,7 @@ function renderSoloRule(): string {
     `- ${INTERFACE_EMOJI_ICON_GUIDANCE}`,
     `- ${VISUAL_DIRECTION_SELECTION_GUIDANCE}`,
     '- Verify with the narrowest meaningful test, lint, build, or smoke check.',
-    '- Perform one bounded self-check limited to the current diff. Do not start another reviewer, create a review artifact, or repeat the review.',
+    '- Inspect the current diff and retain all verification and review gates.',
     '- Recommend /star and explain why when platform entry/flow differs, the semantic owner or source of truth is unclear, status/contract/policy semantics change, scope/architecture/cost/acceptance crosses files or modules, or historical compatibility, migration, cross-platform, or team evidence is required. Auth, payment, sensitive data, deletion, public APIs, untrusted input, concurrency, and infrastructure remain hard-risk signals. Advice alone never changes mode, step, policy, or authority.',
     '- While executing confirmed requirements/plan, new evidence that invalidates its goal, owner, source of truth, acceptance, or scope, or a stale adapter/incompatible writer/unfinished operation/active child/open handoff/active solo assignment, requires the read-only diagnostic `NEEDS_REALIGNMENT` with reason `STARCODE_REFRAME_REQUIRED`. Preserve authority and do not call generic workflow update or modify metadata, requirements, plan, ledgers, claims, or handoffs.',
   ].join('\n');

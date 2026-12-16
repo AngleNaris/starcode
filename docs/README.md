@@ -21,7 +21,7 @@
 |---|---|---|
 | [PROJECT.md](./PROJECT.md) | `starcode-project` | 项目定位、整体架构、构建/打包命令、零退役名称与安全红线（唯一事实入口） |
 | [modules/portable-skill-runtime.md](./modules/portable-skill-runtime.md) | `portable-skill-runtime` | 公开类技能包、便携 Windows x64 Node 24.18.0、GUI 启动器、离线自检与外部视觉技能协同 |
-| [modules/delivery-hard-gates.md](./modules/delivery-hard-gates.md) | `delivery-hard-gates` | 程序化反偷懒交付硬门禁、Vitest 3 真实断言探针、PNG 去重、KFL 探针与独立复审会话 |
+| [modules/delivery-hard-gates.md](./modules/delivery-hard-gates.md) | `delivery-hard-gates` | 程序化反偷懒交付硬门禁、Vitest 3 真实断言与 cargo、pytest、node、xunit 测试探针、PNG 去重、KFL 探针与独立复审会话 |
 | [modules/windows-process-supervision.md](./modules/windows-process-supervision.md) | `windows-process-supervision` | 独立 supervisor、Windows Job Object 进程树强清理、无黑框启动器与原子文件/锁恢复 |
 | [modules/v3-init-and-doc-protection.md](./modules/v3-init-and-doc-protection.md) | `v3-init-and-doc-protection` | 默认 V3 初始化、`--dry-run` 三层预览、老文档跨目录无损映射与受管模式 SHA-256 保护 |
 

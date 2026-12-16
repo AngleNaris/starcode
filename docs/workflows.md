@@ -1,14 +1,16 @@
 # 工作流与团队协作
 
-starcode 不把“当前模式”保存成全局开关。受治理的模式入口创建或恢复显式 session 与 TaskRef，再按能力读取有界上下文索引；普通 Solo 不创建这些治理状态。
+所有代码变更必须走正式工作流，包括单文件修复、原型与测试。没有当前任务时通过 `starcode workflow create star "<目标>" --delivery --session <id> --client <client>` 建立交付任务。只读查询和健康扫描可直接进行。原任务按既有策略恢复。
+
+实施前运行 `starcode workflow show <TaskRef> --require-execution --session <id> --client <client> --json`。检查绑定会话、任务归属、已确认需求、计划、非空文件范围、执行阶段与交付计划基线。失败时停止改码，按返回原因恢复或确认原计划。再核对拟改路径是否落在 implementationScope 内。此检查用于代理和自动化入口，不能拦截任意编辑器写盘。
 
 ## 模式
 
 | 模式 | 用途 | 持久任务 |
 |---|---|---|
-| `solo` | 小改、最窄验证和一次受限 diff 自检；先判断需求是否清晰 | 否；可执行已确认的 solo handoff |
+| `solo` | 已获授权的受管交接 | 是，保留原任务 |
 | `starba` | 复现、根因诊断、最小修复或真实验证 | 是，5 步 |
-| `star` | 需求对齐、计划及可选完整治理 | 是，9 步 |
+| `star` | 所有代码变更默认使用的正式交付流程 | 是，9 步 |
 | `starteam` | 带 owner、participant、scope 和 claim 的团队治理 | 是，9 步 |
 | `starps` | 确定性项目健康扫描 | 否 |
 
@@ -16,18 +18,18 @@ starcode 不把“当前模式”保存成全局开关。受治理的模式入�
 
 ### 条件式需求澄清
 
-`solo` 和 `/star` 都先判断需求是否足够清晰，不机械追问。目标、范围、验收边界和关键约束可以从用户请求、项目事实或明确的安全默认值确定时，直接继续；不需要为了形式制造问题。
+`/star` 和受管交接都先判断需求是否足够清晰，不机械追问。目标、范围、验收边界和关键约束可以从用户请求、项目事实或明确的安全默认值确定时，直接继续；不需要为了形式制造问题。
 
-如果仍有会改变目标、范围、用户可见行为、验收、架构、数据、安全、兼容性、owner 或 source of truth 的歧义，必须先向用户提出聚焦问题并等待回答。回答前不得把假设写成 confirmed requirements；复杂度、owner、迁移、跨模块或团队决策超出 Solo 边界时，应推荐 `/star` 并等待用户选择。该判断属于 Continuity mode entry 的固定行为契约。
+如果仍有会改变目标、范围、用户可见行为、验收、架构、数据、安全、兼容性、owner 或 source of truth 的歧义，必须先向用户提出聚焦问题并等待回答。回答前不得把假设写成 confirmed requirements。
 
 | 输入状态 | 处理方式 |
 | --- | --- |
-| 目标与需求清晰、与项目证据一致、风险低 | 默认 Solo 直接执行最窄改动，不创建 session 或 TaskRef，不做形式化追问 |
+| 目标与需求清晰、与项目证据一致、风险低 | 直接推进正式工作流，按批准范围改动 |
 | 目标清晰、需求有缺口 | 先把未知项分成 blocking、recommendable、defaultable；只为会改变决策的 blocking 项停下提问 |
 | 请求与项目证据冲突，或出现尚未获授权的认证、支付、敏感数据、删除、迁移、公开 API、并发、基础设施等实质影响 | 展示具体证据和影响，只暂停受影响的动作，取得聚焦确认后继续；已有且仍适用的明确授权无需重复询问 |
-| 用户明确请求计划、架构、迁移设计或正式验收 | 可直接进入 `/star` 规划路径；普通实现中途遇到这类决策时只推荐 `/star`，不得静默切换权威 |
+| 用户明确请求计划、架构、迁移设计或正式验收 | 进入 `/star` 规划路径，保留执行审批 |
 
-已确认的需求、计划、文件范围和有效用户决定持续适用。普通 Solo 中明确授权且无事实冲突的局部 API 修复，可以直接实施；不能只因命中风险关键词再次要求确认。新范围、行为或验收变化仍须遵循原有 plan confirmation、scope change 或 reframe 协议。Continuity 权威状态只通过公共 CLI 修改，这不限制代码和文档使用正常编辑工具。
+已确认的需求、计划、文件范围和有效用户决定持续适用。在已确认计划内明确授权且无事实冲突的局部 API 修复，可以直接实施；不能只因命中风险关键词再次要求确认。新范围、行为或验收变化仍须遵循原有 plan confirmation、scope change 或 reframe 协议。Continuity 权威状态只通过公共 CLI 修改，这不限制代码和文档使用正常编辑工具。
 
 受治理任务在等待 blocking 回答前，必须把已知事实、部分决定和开放问题写入 requirements draft：
 
@@ -67,9 +69,9 @@ draft 的 `blockingUnknowns` 必须列出开放决定；scope、coverage、techn
 
 `star` 面向长任务和项目交付。计划须覆盖实施阶段、依赖和相关集成验收；每个局部模块通过测试不等于项目验收通过。实质阶段结束、等待或交接时，通过既有 draft、checkpoint 和交付记录保存实际进度、未决事项与证据，避免只留在聊天里。
 
-跨会话恢复已有 TaskRef 时，先读取其 Context Pack、原模式入口、批准计划和当前记录，按任务原有 policy 继续缺失环节。`plan_only` 仍止于规划；`governed_execution` 在批准范围内连续执行，无需逐阶段重复请示。普通 Solo 的轻量规则不能覆盖 `star`，受支持的 Solo handoff 也必须继承原 requirements、plan、implementationScope、必需验收和完成协议。工具暂时不可用时保留未验证状态，不能静默切换模式或降低标准。
+跨会话恢复已有 TaskRef 时，先读取其 Context Pack、原模式入口、批准计划和当前记录，按任务原有 policy 继续缺失环节。`plan_only` 仍止于规划；`governed_execution` 在批准范围内连续执行，无需逐阶段重复请示。受管 Solo handoff必须继承原 requirements、plan、implementationScope、必需验收和完成协议。工具暂时不可用时保留未验证状态，不能静默切换模式或降低标准。
 
-受管 `solo_handoff` 继承正式 review/verification ledger 门禁。使用原 assigned session 登记当前需求和计划对应的证据与审查；缺失、失败或 stale 的记录不能完成交接。planning policy 3 继续使用 `workflow delivery` 的 verify/confirm、review、sync 和 check，保留文档回写、范围与任务提交检查，通过后执行 `workflow handoff <TaskRef> --complete`。旧 policy 使用原 verification/review apply 协议，不自动升级策略。普通无 TaskRef 的 Solo 不受这些要求影响，已完成的历史交接记录不被重写。
+受管 `solo_handoff` 继承正式 review/verification ledger 门禁。使用原 assigned session 登记当前需求和计划对应的证据与审查；缺失、失败或 stale 的记录不能完成交接。planning policy 3 继续使用 `workflow delivery` 的 verify/confirm、review、sync 和 check，保留文档回写、范围与任务提交检查，通过后执行 `workflow handoff <TaskRef> --complete`。旧 policy 使用原 verification/review apply 协议，不自动升级策略。已完成的历史交接记录不被重写。
 
 需求未 ready、计划未确认、执行任务缺少非空 implementation scope、验证失败、审查 blocker 未清零、存在活动子任务或未完成 repair 时，任务不能完成。升级前已进入执行阶段的本地 Star 任务可在用户确认完整边界后，用内容不变的当前 plan 和 `--scope-file` 执行一次兼容 plan revision；它只补绑 scope，并使旧 review/verification 失效。
 

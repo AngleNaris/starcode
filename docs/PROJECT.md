@@ -51,7 +51,7 @@
 Starcode（版本 `0.6.13`，许可 `AGPL-3.0-only`）是公开类技能包形态的 AI 编码代理工程治理与规格驱动 CLI 框架：
 
 - **公开技能分发形态**：以 `skills/starcode/` 为正式技能入口，通过 `scripts/pack-skill.mjs` 打包为自带 Windows x64 便携 Node `24.18.0` 运行时的独立归档，经 Shadow Manager `skills` 体系安装到各 Agent 宿主技能目录（`<HOST_SKILLS_DIR>/starcode`），目标机器无需预先安装系统 Node 或 npm。
-- **本地优先 Continuity 运行时**：提供默认 `solo` 与 `star`、`starba`、`starteam`、`starps`、`starsolo` 五种模式入口，统一管理跨会话 `TaskRef`、结构化需求/计划/范围、有界上下文索引（`context-index-v1`）、交付硬门禁、独立复审会话、进程树托管执行与本地只读进度页（`项目进度.html`）。
+- **本地优先 Continuity 运行时**：改码默认走正式交付，提供 `star`、`starba`、`starteam`、`starps`、`starsolo` 五种模式入口，统一管理跨会话 `TaskRef`、结构化需求/计划/范围、有界上下文索引（`context-index-v1`）、交付硬门禁、独立复审会话、进程树托管执行与本地只读进度页（`项目进度.html`）。
 - **多宿主静态适配**：支持 Claude Code、Cursor、Codex（桌面端/CLI/IDE）、GitHub Copilot、ZCode、Kimi Code、Qoder 与 DeepSeek Harness 八个平台的受管 bootstrap 与模式入口，并确保任务权威仅存于 `.starcode/`。
 - **外部视觉技能协同**：独立对接 `KasidiaSkills` 外部视觉技能工作区（优先 `develop-with-visual-spec` 与 `kasidia-frontend-law`），在保留原 `TaskRef`、绑定模块计划（`docs/<module>.md`）、policy 与交付账本的前提下叠加 G1/G2（Inherit/Explore）/实现/G3 视觉与交互规范。
 
@@ -60,7 +60,7 @@ Starcode（版本 `0.6.13`，许可 `AGPL-3.0-only`）是公开类技能包形�
 | 目录 / 入口 | 职责 | 权威文档 |
 |---|---|---|
 | `skills/starcode/`、`scripts/pack-skill.*`、`scripts/starcode-launcher.cs` | 公开类技能入口、KSL 预览工作流、便携 Node 24.18.0 打包器与无控制台 GUI 启动器 | [便携技能包与运行时契约](./modules/portable-skill-runtime.md)、[SKILL.md](../skills/starcode/SKILL.md) |
-| `src/context/delivery-proof.ts`、`src/commands/star-delivery.ts`、`src/commands/test-probe.ts`、`src/commands/kfl-probe.ts`、`src/commands/context.ts` | 反偷懒程序化交付硬门禁、Vitest 3 真实断言探针、PNG 去重与 KFL 探针、独立复审会话 | [交付硬门禁与独立复审契约](./modules/delivery-hard-gates.md)、[delivery-proof.md](../skills/starcode/references/delivery-proof.md) |
+| `src/context/delivery-proof.ts`、`src/commands/star-delivery.ts`、`src/commands/test-probe.ts`、`src/commands/kfl-probe.ts`、`src/commands/context.ts` | 反偷懒程序化交付硬门禁、Vitest 3 真实断言与 cargo、pytest、node、xunit 测试探针、PNG 去重与 KFL 探针、独立复审会话 | [交付硬门禁与独立复审契约](./modules/delivery-hard-gates.md)、[delivery-proof.md](../skills/starcode/references/delivery-proof.md) |
 | `src/runtime/windows-job.ts`、`src/runtime/execution-*.ts`、`src/runtime/atomic-file.ts`、`src/runtime/local-lock.ts` | 独立 supervisor 有界执行、Windows Job Object 进程树托管与原子文件/锁恢复 | [Windows 进程树托管与执行器契约](./modules/windows-process-supervision.md) |
 | `src/commands/init.ts`、`src/commands/v3-init.ts`、`src/commands/documents.ts`、`src/system/document-onboarding.ts`、`src/installers/mode-integrity.ts`、`src/installers/v3-adapter.ts` | 默认 V3 初始化、`--dry-run` 三层预览、老文档跨目录无损映射与受管模式/脚本 SHA-256 保护 | [V3 初始化与文档保护契约](./modules/v3-init-and-doc-protection.md) |
 | `src/context/`、`src/team/`、`src/runtime/` | Continuity Task Aggregate、有界上下文索引、durable operation、隐私门禁、Secrets 与 transport | [architecture.md](./architecture.md)、[workflows.md](./workflows.md)、[12-lifecycle.md](./12-lifecycle.md) |

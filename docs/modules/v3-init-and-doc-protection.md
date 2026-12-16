@@ -68,7 +68,7 @@ starcode init --dry-run --json
 
 核心实现位于 `src/system/document-onboarding.ts` 与 `src/commands/documents.ts`：
 
-- **跨目录发现范围**：从项目根递归扫描全部目录（不限于 `docs/`，不对普通老文档施加 2 MiB 上限），仅排除依赖、构建产物与工具内部目录：`node_modules`、`vendor`、`dist`、`build`、`target`、`coverage`、`output`、`.git`、`.starcode`、`.codex`、`.agents`、`.claude`、`.workbuddy`、`.cache`、`.venv`。
+- **跨目录发现范围**：从项目根递归扫描全部目录（不限于 `docs/`，不对普通老文档施加 2 MiB 上限），仅排除依赖、构建产物与工具内部目录：`node_modules`、`vendor`、`dist`、`build`、`target`、`coverage`、`output`、`bin`、`obj`、`artifacts`、`publish`、`pack-staging`、`package-staging`、`.git`、`.starcode`、`.codex`、`.agents`、`.claude`、`.workbuddy`、`.cache`、`.venv`。
 - **有界安全防护**：递归深度上限 `16`（超限记 `depth_limit`），文档映射默认访问 `20,000` 个目录项。预算耗尽时保留已发现文档并返回 `truncated: true`。每条 `scan_budget_remaining_siblings` 指出该目录中首个未扫描项，续扫范围包含它及排序在后的同级项，遇到符号链接不跟随并记录 `link_preserved`。
 - **识别类型与角色**：纳入 `.md`、`.mdx`、`.rst`、`.adoc`、`.txt` 普通文件，逐文件流式计算 `sha256` 与 `bytes`，按路径语义分类为 `design`（匹配 `architect|design|spec|设计|架构`）、`entry`（匹配 `readme|guide|入门`）或 `reference`。
 - **显式本地读取入口**：
@@ -78,6 +78,15 @@ starcode init --dry-run --json
   ```
   - 无 `--read` 时优先读取 `.starcode/local/document-map.json`（不存在则实时只读扫描）。
   - 指定 `--read <path>` 时先核对路径存在于原映射（否则抛 `STARCODE_DOCUMENT_NOT_MAPPED`），再实时重扫确认文件仍可用（否则抛 `STARCODE_DOCUMENT_UNAVAILABLE`），经 `proofFileBytes` 安全读取正文（上限 `2 MiB`、拒绝路径穿越与符号链接），并返回 `{ path, changed, content }`，通过对比原映射 `sha256` 明确告知文件是否已发生变化。
+
+### 已有项目刷新
+
+```bash
+starcode documents refresh --dry-run --exclude "out/packages" --exclude "**/release-stage" --json
+starcode documents refresh --apply --exclude "out/packages" --exclude "**/release-stage" --json
+```
+
+默认预览 added、changed、removed、skipped 和排除规则，不改映射。路径或 glob 相对项目根，匹配目录时剪枝。传入一组 --exclude 替换原自定义规则，省略则复用，--clear-excludes 清空自定义规则。预览不会保存这些参数。--apply 重新扫描，取得本地锁并在同目录原子替换，内容一致时 applied 为 false。原文和共享上下文保持原样。扫描截断或超深拒绝发布（STARCODE_DOCUMENT_SCAN_INCOMPLETE），此时先收窄扫描范围。映射缺失或损坏不会被静默重建。映射摘要参与上下文快照和缓存键，变化后旧游标返回 stale，需重新获取索引。排除只影响原文清单，不撤销 docs 中已声明的治理约束。
 
 ## 受管模式文件与脚本 SHA-256 摘要保护
 

@@ -4,7 +4,7 @@ import { CORE_CODING_PRINCIPLES } from './principles.js';
 export const STAR_SKILL: SkillSpec = {
   name: 'star',
   description:
-    'Planning and progressive engineering workflow: research, align requirements, recommend options, produce a confirmed plan, then choose plan-only, lightweight solo implementation, or the full governed workflow. Use for planning requests and complex or high-risk changes.',
+    'Formal workflow for every code change. Confirm requirements and plan, then govern execution, verification, review and delivery.',
   body: `# starcode · /star (Progressive Governance)
 
 用户用 \`/star <task>\` 触发你。立即读 \`.starcode/state.json\`。若已有不同的 active workflow，不得直接清空指针；先让用户选择恢复原流程或用 \`/starsolo\` 放弃。若 \`activeSoloPlan\` 非空，先让用户选择继续该计划；已完成时运行 \`starcode workflow handoff <旧taskId> --complete\`，放弃时取得确认后通过 CLI 标记旧 workflow abandoned 并清理指针，然后才能创建新计划。handoff CLI 会拒绝静默覆盖。task 为空时询问任务，等待期间仍是 \`star\` 模式。
@@ -25,7 +25,7 @@ delivery requirements 的每个必需验收项都必须用 \`verificationSurface
 
 ## 计划职责与技术选择关卡
 
-把 \`/star\` 作为正式计划入口：先对齐需求并产出可确认的计划，不因计划完成而自动进入完整实施。计划关卡必须让用户选择只保留计划、交给默认 \`solo\` 轻量实施、继续完整 \`/star\` 或修改计划。
+所有代码变更都必须走正式工作流。计划完成不自动授权实施。用户可以只保留计划、选择正式执行、受管交接或修改计划。
 
 先读 \`.starcode/project-profile.json\`。如果用户要新建项目、profile 为 unknown，且用户没有指定技术栈：收集适用的目标平台、规模、离线/部署、团队熟悉度、预算与集成约束；列出 2–3 个可行方案的优缺点、明确推荐和推荐理由，取得用户确认。不要把语言、框架、UI 库、数据存储或浏览器自动化当作静默默认。已有项目以检测到的事实和仓库约定为准。
 
@@ -59,12 +59,12 @@ Plan Coach 必须证明所有选项解决同一个 goal、验收边界和 scope�
 ### Step 4: 计划关卡
 
 用 AskUserQuestion 让用户选择：
-1. **交给 solo 轻量执行**：常规低风险任务推荐。运行 \`starcode workflow handoff <taskId> --to solo\`；保留已确认计划和 Active Plans，由 solo 按计划做最窄验证和一次受限自检，不进入 Step 5–9。
-2. **继续完整 /star**：高风险或需要独立审查时推荐。先运行 \`starcode workflow decide <taskId> --plan-decision governed_execution\`，输出开工回执，再更新至 Step 5。
+1. **继续完整 /star**。所有新代码改动默认走正式交付。执行获批后运行 \`starcode workflow decide <taskId> --plan-decision governed_execution\`，输出开工回执，再更新至 Step 5。
+2. **受管 solo 交接**。仅在原任务支持且用户明确选择时运行 \`starcode workflow handoff <taskId> --to solo\`，完整继承计划、验证、审查和交付条件。
 3. **只要计划（仅保留）**：运行 \`starcode workflow decide <taskId> --plan-decision plan_only\`，由 CLI 原子保存 planned 状态、切回 solo 并清空受管 workflow 指针，结束。
 4. **修改计划**：收集意见；若改变需求则回 Step 2，否则重跑 Plan Coach。重写完成后递增 planVersion，保持计划决策为空。
 
-根据风险明确推荐理由，不把完整 \`/star\` 永远标为推荐。鉴权、支付、敏感数据、迁移/删除、公开 API、未可信输入、并发、跨服务或基础设施默认推荐完整 \`/star\`；普通原型、内部工具和低风险功能默认推荐 solo。
+小改、原型和内部工具也不得免除工作流。
 
 确认执行后、修改业务文件前输出开工回执：计划版本、执行方式、目标与交付物、技术方案、包含范围、排除范围、验证方式和残余假设。仍有 blocking 未知项时不得声称开始实施。
 

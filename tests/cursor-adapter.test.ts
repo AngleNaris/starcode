@@ -76,8 +76,8 @@ describe('Cursor adapter', () => {
     expect(solo).toContain('Never use emoji as interface icons');
     expect(solo).toContain('Emoji remain allowed inside user-authored content');
     expect(solo).toContain('never fall back to emoji');
-    expect(solo).toContain('one bounded self-check');
-    expect(solo).toContain('Do not start another reviewer');
+    expect(solo).toContain('Every code change requires a formal workflow');
+    expect(solo).not.toContain('Do not start another reviewer');
     expect(solo).toContain('semantic owner or source of truth is unclear');
     expect(solo).toContain('NEEDS_REALIGNMENT');
     expect(solo).toContain('STARCODE_REFRAME_REQUIRED');

@@ -77,7 +77,7 @@ if (state.teamModeAutoDetected === true && mode === 'solo') {
       (Number.isFinite(state.contributors) ? state.contributors : 2) +
       '）。',
     '- 涉及多人协作、交接、PR、共享模块时，优先使用 /starteam <task>。',
-    '- 只做个人小改动时，可以继续 solo；需要退出流程用 /starsolo。',
+    '- 个人小改也必须先建立或恢复正式 /star 工作流。',
   );
 }
 
@@ -92,7 +92,7 @@ if (
     'Task: ' + sanitize(state.activeSoloPlan.taskId),
     'Plan version: ' + sanitize(state.activeSoloPlan.planVersion || 1),
     '- 收到继续实施指令时，先读对应 workflow 的 requirements.md 和 plan.md。',
-    '- 按已确认范围轻量开发，不重新进入 /star，不运行独立 reviewer。',
+    '- 按已确认范围实施，保留原计划的验证、审查和完成门禁。',
   );
 }
 
@@ -136,6 +136,7 @@ const visualDirectionSelectionGuidance = ${JSON.stringify(VISUAL_DIRECTION_SELEC
 
 if (mode === 'solo') {
   output.push(
+    '所有代码变更都必须先建立或恢复正式工作流。没有执行授权时只读。',
     '## 动手前，先想六个问题：',
     '',
     '1. **为什么做？**',
@@ -293,7 +294,7 @@ function sanitize(value) {
 
 export const SOLO_SKILL = `# starcode · solo mode
 
-你正在使用 starcode solo 模式。
+所有代码变更都必须先建立或恢复正式工作流，包括单文件小修。只读问题可以直接回答。新改动默认使用 /star，Continuity 项目通过 starcode workflow create star "<task>" --delivery 创建交付任务。仅接受正式交接的 solo 实施。
 
 ## 核心原则
 
@@ -330,9 +331,9 @@ export const SOLO_SKILL = `# starcode · solo mode
 当 \`.starcode/state.json\` 的 \`activeSoloPlan\` 非空且用户要求继续该计划时：
 1. 读取对应 workflow 的 \`requirements.md\` 和 \`plan.md\`，确认 taskId 与 planVersion。
 2. 开工前回执目标、技术方案、包含范围、排除范围、验证方式和残余假设。
-3. 只按计划轻量实施；不重新规划、不调用 Film Reviewer、不创建新的 /star workflow。
+3. 只按计划实施，不重新规划，保留完整验证、审查与完成条件。
 4. 发现会改变架构、范围或验收的缺口时按下方 realignment 契约停止，不自行扩大计划。
-5. 完成最窄有效验证和一次受限 diff 自检后，运行 \`starcode workflow handoff <taskId> --complete\`；由 CLI 原子清理 \`activeSoloPlan\`、把 workflow 标记 completed 并移出 Active Plans，保留计划文件。
+5. 所有必需验收、审查和证据通过后，运行 \`starcode workflow handoff <taskId> --complete\`。
 
 ### 何时建议升级到 /star
 以下任一情况出现时，停止当前动作并建议 \`/star\`，说明具体原因：
@@ -375,10 +376,10 @@ trigger: <具体事实>
 3. 确认实际执行结果后才声称完成
 
 ### 完成后的一次受限自检
-- 只做一次，只看本次 diff、需求和直接受影响路径；不调用额外 reviewer，不生成审查报告，不重复巡检。
+- 对本次 diff 只做一次范围自检，另按原工作流完成正式审查与必要复验。
 - 验证失败、行为回归或遗留 debug 可直接修复并复验；复验不是新一轮 review。
 - 命名、可读性、DRY、loading/error 形式等建议不自动扩大改动；与需求无关时不输出。
-- 鉴权、支付、敏感数据、删除、公开 API、未可信输入、并发或基础设施等硬风险同样属于升级信号；若没有触发 realignment，用户明确选择继续 solo 后可以继续。
+- 鉴权、支付、敏感数据、删除、公开 API、未可信输入、并发或基础设施等硬风险同样属于升级信号，遵循原任务审批和证据要求。
 
 ### 最终交付叙事
 ${ACCEPTED_STATE_NARRATIVE_GUIDANCE}

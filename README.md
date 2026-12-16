@@ -17,8 +17,7 @@ Starcode 是公开的工程技能包，CLI、状态目录、环境变量和模�
 - **单一权威不变**：无论是否启用外部技能，原 TaskRef、计划绑定（`docs/<module>.md`）、scope、verification/review ledger 与完成门禁均保持唯一权威。
 
 <p align="center">
-  AI 编码代理工作流调度框架与本地优先 Continuity CLI，内置隐私保护与数据脱敏。默认 Solo + 五种治理模式：
-  训练到季后赛。别让你的 AI 过度设计一切，像个 star 一样肘开冗余，干净得分。
+  AI 编码代理工作流调度框架与本地优先 Continuity CLI，内置隐私保护与数据脱敏。所有代码变更走正式工作流。
 </p>
 
 <p align="center">
@@ -60,9 +59,7 @@ Starcode 是公开的工程技能包，CLI、状态目录、环境变量和模�
 
 ## starcode 是什么？
 
-**starcode** 是一个 AI 编码代理工作流调度工具。它给 agent 不同强度的工作模式：
-日常任务用轻量 `solo`，关键任务用季后赛级别的 `/star`，复杂任务让教练组 subagents
-负责调研、计划、实现和审查。
+**starcode** 是一个 AI 编码代理工作流调度工具。代码变更默认使用 `/star`，从明确需求、确认计划一直到测试、审查和交付。只读问题可以直接回答。
 
 **starcode Continuity（跨会话与团队协作运行时** 负责把任务、决策和验证证据安全地
 带到后续对话，并协调多人或多 Agent 的任务权威。
@@ -136,9 +133,9 @@ starcode 不是 Claude Code、Cursor、Codex 或 Copilot 的替代品。它是�
 常驻指引保留项目事实和必要边界，专业 Skill 按需提供方法；工程标准由任务原有的
 requirements、plan、review、verification 和完成门禁维持。
 
-- 普通 `solo` 不要求身份、session、TaskRef 或正式计划；模型选择实施方法，运行与风险相称的验证并检查实际 diff。只有需要时才增加 reviewer。
+- 所有代码变更都要先创建或恢复正式工作流，包括小改和测试。新任务使用 `starcode workflow create star "<目标>" --delivery`。
 - `/star` 保留需求澄清、批准计划、范围、验证、审查和提交要求。已有授权仍适用时继续执行，不因关键词重复审批；新的实质决定或越界影响仍需确认。
-- Star → Solo 只改变执行者，不降低交付标准。证据缺失、失败或过期时不能完成，普通 Solo 的豁免不适用于交接任务。
+- Star → Solo 只改变执行者，不降低交付标准。证据缺失、失败或过期时不能完成。
 - finding 必须有具体证据和用户影响。修复与复查遵循任务原 policy；有新问题时补查，不为固定轮数重复审查，也不能因做过一次 review 就忽略新缺陷。
 - reviewer 进程成功退出不等于 review ledger 已通过；验证命令返回 0 也不等于验收已经满足，最终状态以结构化 ledger 和 completion gate 为准。
 - 交付标题、summary、commit、PR 和 handoff 应基于已接受目标、权威基线、实际读回状态和本任务 diff；无法读回的外部状态必须标记为未验证。
@@ -210,8 +207,9 @@ API 与 CLI 都默认 V3。`documents --json` 列出无损文档映射，`docume
 先知道 `git init` 或 `npm init -y`。之后再加入 Git 或项目源码也安全，执行
 `starcode refresh-project` 即可刷新项目事实和已安装的静态适配器。
 
-初始化后，继续正常使用你的编码代理。`solo` 默认自动生效：日常训练，零仪式感。遇到需要
-计划、测试和多 agent 审查的任务时，使用 `/star`：季后赛，每球必争。
+初始化后，改码前按[工作流](docs/workflows.md)绑定会话，确认计划，再运行 `starcode workflow show <TaskRef> --require-execution --session <id> --client <client> --json`。旧项目先按[平台升级协议](docs/platform-adapters.md)更新托管入口。
+
+文档清单可用 `starcode documents refresh --exclude "out/stage" --json` 预览，重复同一命令加 `--apply` 发布。参见[排除规则](docs/modules/v3-init-and-doc-protection.md)。[测试探针](docs/modules/delivery-hard-gates.md)支持 Vitest 3、cargo、pytest、node 和 xunit。
 
 ### 平台支持
 
@@ -339,12 +337,12 @@ starcode 不把“当前模式”写进持久状态。需要某种工作方式�
 
 | 模式 | 适合场景 | 做什么 |
 |---|---|---|
-| `solo` | 日常编码 · 日常训练 | 不创建持久模式，按项目事实执行 YAGNI 检查和一次受限 diff 自检 |
+| `solo` | 受管交接 | 继承原工作流和全部门禁 |
 | `/starba` | 诊断与真实验证 · 曼巴心态 | 复现缺陷、定位根因、驱动真实用户路径并执行回归检查 |
-| `/star` | 需要需求对齐或正式计划的改动 · 季后赛 | 调研、方案推荐和持久计划；确认后选择受管 Solo 交接或完整治理 |
+| `/star` | 所有代码变更的默认入口 | 调研、方案推荐和持久计划；确认后选择受管 Solo 交接或完整治理 |
 | `/starteam` | 团队项目 · 上场五人，一条心 | 共享记忆、决策记录、协作和 Conventional Commits |
 | `/starps` | 清理和维护 · 季前赛 | 输出 Markdown 和 JSON 项目健康报告 |
-| `/starsolo` | 回到轻量工作 | 不写 legacy mode；需要时执行显式 handoff |
+| `/starsolo` | 接受正式交接 | 保留原 TaskRef 和指派会话 |
 
 ### 各界面的调用方式
 
@@ -366,7 +364,7 @@ DeepSeek Harness 从 `.dsh/skills/` 发现入口，使用 `/star`、`/starba` �
 /star                       # 完整 9 步流程和有界风险审查
 /starps                     # 项目健康检查
 /starteam                   # 团队模式和共享记忆
-/starsolo                   # 回到 solo 模式
+/starsolo                   # 接续受管交接
 
 # ChatGPT 桌面端 Codex / Codex CLI / IDE
 $starba
@@ -385,8 +383,7 @@ $starsolo
 
 ### `/star` 如何工作：季后赛模式
 
-`/star` 既是正式计划入口，也是面向关键任务的季后赛模式。即使当前处于默认
-`solo`，当用户要求先调研、给方案或出计划时，也会进入 `/star`。它会先了解项目，
+`/star` 是正式计划和代码交付入口。当用户要求先调研、给方案或出计划时，也会进入 `/star`。它会先了解项目，
 只追问会改变范围、架构、成本或验收的问题；需求足够清晰时不制造形式问题，需求
 不清晰时会停下等待用户回答；适合由系统推荐的决策会给出 2–3 个
 方案、优缺点和明确建议。需求足够清楚后，计划才会写入
@@ -420,7 +417,7 @@ starcode workflow create star "添加导出功能" \
 该模式将一份 Markdown 计划作为交付基线，并绑定 implementation scope、验收项、验证证据、
 review、计划回写和最终完成状态。模块按可独立验收的结果划分，而不是按文件或函数划分。
 计划只讨论或规划，不会授权实现；`--delivery` 只影响新建的 `star` workflow，不会升级旧任务，
-也不会升级普通 Solo 或其他模式。该 Star 任务后续交给 Solo 时，仍继承同一 delivery 策略，
+也不会升级其他模式。该 Star 任务后续交给 Solo 时，仍继承同一 delivery 策略，
 使用原 assigned session 完成 verify、review、sync、提交和 check，再执行 `workflow handoff --complete`。
 
 典型交付命令：
@@ -448,9 +445,7 @@ starcode workflow delivery <TASK_REF> publication --json
 或无法读回远程状态时，会报告为 `unpublished`，不会被误报为业务阻塞。详细数据格式见
 [工作流与团队协作](docs/workflows.md#新-star一次模块审核与文档交付)。
 
-默认 `solo` 也执行同一个轻量清晰度判断：清晰、窄范围的需求直接做最小改动；会改变
-行为、范围、验收或关键约束的歧义必须先提问。涉及架构、owner/source of truth、迁移、
-跨模块或团队决策时，`solo` 推荐 `/star`，但不会自行切换模式。
+范围明确的小改仍需要确认计划、验证及审查。只有会改变范围、行为、验收或关键约束的歧义才需要先提问。
 
 ### 完整审核与可选 TDD 门禁
 
@@ -503,7 +498,7 @@ starcode context read <ref> --version <version> --purpose implement --session <i
 原来的 `/star`、`/starba` 和 `/starteam` 入口会处理这些步骤。上面的 CLI 形式适合排查、
 自动化或手工恢复任务。
 
-支持 `context-index-v1` 的更新入口默认只取引用（整个索引返回体最多 1,600 个工具计量 token），正文按需读取。只在旧 CLI 缺少索引命令时保留 Context Pack V2 回退；历史 policy 和既有批准门禁不变。压缩恢复需重读当前必需约束，普通 Solo 查询不创建身份或任务。详见[索引与历史读取](docs/project-intelligence.md#有界上下文索引)及[平台边界](docs/platform-adapters.md#索引入口与恢复边界)。
+支持 `context-index-v1` 的更新入口默认只取引用（整个索引返回体最多 1,600 个工具计量 token），正文按需读取。只在旧 CLI 缺少索引命令时保留 Context Pack V2 回退；历史 policy 和既有批准门禁不变。压缩恢复需重读当前必需约束，只读查询不创建身份或任务。详见[索引与历史读取](docs/project-intelligence.md#有界上下文索引)及[平台边界](docs/platform-adapters.md#索引入口与恢复边界)。
 
 ### 可视化项目进度
 
@@ -526,7 +521,7 @@ starcode progress refresh --shared    # 仅包含共享内容的快照
 ```
 
 关键任务事件提交后由代码更新页面，渲染与浏览器空闲检查不调用模型。Agent 无需重复写
-HTML 或轮询总结；普通 Solo 不因页面强制建任务。离线 HTML 可直接打开，无需服务。
+HTML 或轮询总结；只读查询 不因页面强制建任务。离线 HTML 可直接打开，无需服务。
 详见[进度页边界](docs/project-intelligence.md#每项目进度页)。
 
 ### 需求重构与 checkpoint 恢复
@@ -614,7 +609,7 @@ starcode 默认不假设任何 hook 已获批准。平台 adapter 只安装稳�
 
 只有 `starcode init --legacy` 才安装读取 `.starcode/state.json` 的旧 Claude hooks。
 
-平台 adapter 还会向默认 Solo 和 mode producer 提供交付叙事规则：最终标题、文件名、注释、commit、
+平台 adapter 还会向各模式入口 提供交付叙事规则：最终标题、文件名、注释、commit、
 PR、summary 和 handoff 从 accepted target、权威基线、实际读回状态和 task-owned diff 生成。
 它不会修改 requirements、ledger、handoff resolution 或 completion gate；失败、blocker、迁移、
 兼容性和未发布状态仍必须保留。adapter 内容更新后，现有安装需要通过 `adapter upgrade --dry-run`
@@ -1061,7 +1056,7 @@ starcode 还提供 mode skills、持久化工作流和独立审查 subagents。
 
 ### starcode 会让 AI 编码代理变慢吗？
 
-`solo` 模式设计成轻量模式。`/star` 这种严格模式是可选的，只用于需要计划、测试和审查的任务。
+正式规划、验证和审查会增加改码成本。只读问答与本地健康扫描无需建立任务。
 
 ### starcode 支持 Claude Code 以外的平台吗？
 

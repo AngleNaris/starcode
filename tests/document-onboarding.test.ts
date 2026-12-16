@@ -9,7 +9,16 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import {
+  projectDocuments,
+  refreshDocuments,
+} from '../src/commands/documents.js';
 import { EXIT_NOT_A_PROJECT_DIR, init } from '../src/commands/init.js';
+import {
+  loadContextIndexSnapshot,
+  queryContextIndex,
+} from '../src/context/context-index.js';
+import { V3ContextStore } from '../src/context/store.js';
 import {
   planV3AdapterUpgradeFiles,
   renderV3ModeEntry,
@@ -68,6 +77,89 @@ it('discovers original documentation outside docs and preserves bytes on default
   expect(await readdir(path.join(root, '.starcode'))).not.toContain(
     'state.json',
   );
+});
+it('previews, excludes, publishes and invalidates cached document snapshots', async () => {
+  const root = await fixture();
+  expect(await init(root)).toBe(0);
+  const file = path.join(root, '.starcode/local/document-map.json');
+  const before = await readFile(file, 'utf8');
+  const load = () =>
+    loadContextIndexSnapshot(
+      new V3ContextStore(root),
+      null,
+      'implement',
+      'checkout',
+    );
+  const request = { action: 'index', purpose: 'implement' } as const;
+  await rm(path.join(root, 'README.md'));
+  await writeFile(path.join(root, 'knowledge/architecture.md'), 'changed');
+  await writeFile(path.join(root, 'new.md'), 'new');
+  for (const dir of ['bin', 'obj', 'publish', 'pack-staging', 'custom-tmp']) {
+    await mkdir(path.join(root, dir));
+    await writeFile(path.join(root, dir, 'copy.md'), 'duplicate');
+  }
+  const first = queryContextIndex(await load(), request);
+  const exclude = ['custom-*'];
+  expect(await refreshDocuments(root, { exclude })).toMatchObject({
+    applied: false,
+    added: ['new.md'],
+    removed: ['README.md'],
+    changed: ['knowledge/architecture.md'],
+  });
+  expect(await readFile(file, 'utf8')).toBe(before);
+  expect((await refreshDocuments(root, { exclude, apply: true })).applied).toBe(
+    true,
+  );
+  expect(
+    queryContextIndex(await load(), { ...request, snapshot: first.snapshot })
+      .status,
+  ).toBe('stale');
+  expect(await refreshDocuments(root, {})).toMatchObject({
+    added: [],
+    changed: [],
+    removed: [],
+    exclude,
+  });
+  expect(await refreshDocuments(root, { clearExcludes: true })).toMatchObject({
+    added: ['custom-tmp/copy.md'],
+  });
+  await expect(projectDocuments(root, 'custom-tmp/copy.md')).rejects.toThrow(
+    /NOT_MAPPED/,
+  );
+  expect(await projectDocuments(root, 'new.md')).toMatchObject({
+    changed: false,
+    content: 'new',
+  });
+  expect(
+    (await readdir(path.dirname(file))).filter((x) => x.endsWith('.tmp')),
+  ).toEqual([]);
+});
+it('preserves the prior map on unsafe exclusions and invalid inventories', async () => {
+  const root = await fixture();
+  expect(await init(root)).toBe(0);
+  const file = path.join(root, '.starcode/local/document-map.json');
+  const before = await readFile(file, 'utf8');
+  await expect(
+    refreshDocuments(root, { exclude: ['../outside'], apply: true }),
+  ).rejects.toThrow(/EXCLUDE_INVALID/);
+  await expect(
+    refreshDocuments(root, { apply: true, dryRun: true }),
+  ).rejects.toThrow(/OPTIONS_INVALID/);
+  await mkdir(path.join(root, 'deep/'.repeat(17)), { recursive: true });
+  await expect(refreshDocuments(root, { apply: true })).rejects.toThrow(
+    /SCAN_INCOMPLETE/,
+  );
+  expect(await readFile(file, 'utf8')).toBe(before);
+  await writeFile(file, '{');
+  await expect(refreshDocuments(root, { apply: true })).rejects.toThrow(
+    /MAP_INVALID/,
+  );
+  expect(await readFile(file, 'utf8')).toBe('{');
+  await writeFile(file, '{}');
+  await expect(refreshDocuments(root, { apply: true })).rejects.toThrow(
+    /MAP_INVALID/,
+  );
+  expect(await readFile(file, 'utf8')).toBe('{}');
 });
 it('previews all three layers without creating any project file', async () => {
   const root = await fixture();

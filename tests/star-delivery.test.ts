@@ -320,6 +320,32 @@ describe('opted-in star module delivery through the public workflow command', ()
     vi.restoreAllMocks();
   });
 
+  it('guards execution with an active session, approved scope and intact plan', async () => {
+    const output = logs();
+    try {
+      const guard = (session: string) =>
+        workflow(root, 'show', [`local:${taskRef.taskId}`], {
+          json: true,
+          session,
+          client: 'vitest',
+          requireExecution: true,
+        });
+      expect(await guard(sessionId)).toBe(0);
+      const other = await createSession(root, {
+        actorId: (await snapshot()).metadata.ownerActorId,
+        client: 'vitest',
+        identitySource: 'explicit',
+      });
+      expect(await guard(other.sessionId)).not.toBe(0);
+      await writeFile(
+        path.join(root, 'docs/export.md'),
+        plan.replace('callable', 'different'),
+      );
+      expect(await guard(sessionId)).not.toBe(0);
+    } finally {
+      output.mockRestore();
+    }
+  });
   it('keeps cancelled-out staged changes pending even when the working tree equals HEAD', async () => {
     await writeFile(path.join(root, 'app.cjs'), 'exports.run=()=>99;');
     await git(['add', 'app.cjs']);
@@ -345,6 +371,14 @@ describe('opted-in star module delivery through the public workflow command', ()
       });
       await setup(false);
       const approved = await snapshot();
+      expect(
+        await workflow(root, 'show', [`local:${taskRef.taskId}`], {
+          json: true,
+          session: sessionId,
+          client: 'vitest',
+          requireExecution: true,
+        }),
+      ).not.toBe(0);
       await startV3SoloHandoff({
         projectRoot: root,
         taskRef,
@@ -352,6 +386,14 @@ describe('opted-in star module delivery through the public workflow command', ()
         expectedTaskRevision: approved.metadata.revision,
       });
       const assigned = await snapshot();
+      expect(
+        await workflow(root, 'show', [`local:${taskRef.taskId}`], {
+          json: true,
+          session: sessionId,
+          client: 'vitest',
+          requireExecution: true,
+        }),
+      ).toBe(0);
       const handoff = async () => {
         const output = logs();
         try {

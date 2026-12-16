@@ -1,6 +1,6 @@
 ---
 name: starcode
-description: 接入和运行 Starcode 工程工作流，管理需求、模块计划、执行证据、独立复审与交付；已有任务沿原 TaskRef 接续，普通小改保留 Solo。
+description: 接入和运行 Starcode 工程工作流，管理需求、模块计划、执行证据、独立复审与交付；已有任务沿原 TaskRef 接续，所有代码变更走正式工作流。
 ---
 
 # Starcode
@@ -24,7 +24,7 @@ description: 接入和运行 Starcode 工程工作流，管理需求、模块计
 
 ## 工程执行与接续
 
-普通小改直接 Solo，进行相称验证。正式治理使用项目已安装的 `star` / `starba` / `starteam` / `starps` / `starsolo` 入口；从本包 CLI help 获取契约，不凭其他版本的记忆调用。
+所有代码变更都必须先建立或恢复正式工作流，小修也适用。新任务默认使用 `star` 的 `--delivery`，只读查询无需创建任务。实施前运行 `workflow show <TaskRef> --require-execution --session <id> --client <client> --json`，失败则停止改码。仅显式受管交接使用 `starsolo`，继承全部门禁。已安装入口和本包 CLI help 提供具体操作。
 
 已有 `.starcode/schema.json` 时只读取一次 `starcode status --brief --json`；复用 TaskRef、session、policy、确认过的需求和计划。通过 `starcode context index --purpose <plan|implement|review|verify|handoff>` 按引用与版本读取约束。仅预览或分析时不创建 actor、会话或任务。
 
@@ -38,7 +38,7 @@ UI 工作运行 `starcode design context --json`，读取 `optionalSkills` 返�
 
 ## 完工证据
 
-正式模块交付必须登记受影响组件、代码路径、状态及对应测试。通过 `probe-tests --file <input.json> --json` 生成测试报告：当前适配 Vitest 3，包内 Node 启动项目测试工具，由测试 worker 捕获真实断言，再绑定 supervisor 回执。拒绝手填统计、全跳过、失败和零断言假绿；其他框架须先实现等价执行适配器。UI 每个受影响状态提供实际操作后的 PNG；门禁重新读取、解码，拒绝空白和跨状态复用像素。图片有效不等于审美通过，仍须亲自查看。
+正式模块交付必须登记受影响组件、代码路径、状态及对应测试。通过 `probe-tests --file <input.json> --json` 生成测试报告：支持 Vitest 3（argv，捕获真实断言）、cargo、pytest、node（可选 stripTypes）和 xunit。原生框架核验受管运行结果，不推断断言数。见 [测试与证明](references/delivery-proof.md)。UI 每个受影响状态提供实际操作后的 PNG；门禁重新读取、解码，拒绝空白和跨状态复用像素。图片有效不等于审美通过，仍须亲自查看。
 
 已安装宿主级 KFL 的 UI 任务通过 `starcode probe-kfl --manifest affected.json --json` 执行每个申报状态（默认仅信任宿主级安装，拒绝项目内遮蔽副本与符号链接，自动使用本次运行独占 `--output-root`）。每状态需有通过的交互断言、与账本一致的 PNG，以及 focus、action-hierarchy、overflow-occlusion、surface 四项基础探针通过记录（KFL 2.2 新增的 `micro-geometry` 等补充探针同样逐项校验失败与覆盖，旧四类回执继续兼容）。缺项、违规、工具实现被篡改或未测均阻断。将回执放入 `proof.kfl`，适用的既有 grid 回执放入 `proof.kfl.grid`。
 

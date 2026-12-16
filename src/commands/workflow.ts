@@ -20,7 +20,10 @@ import {
   completeV3SoloHandoff,
   startV3SoloHandoff,
 } from '../context/solo-handoff.js';
-import { isStarDelivery } from '../context/star-delivery-runtime.js';
+import {
+  isStarDelivery,
+  readBoundStarPlan,
+} from '../context/star-delivery-runtime.js';
 import { completeV3Task } from '../context/task-complete.js';
 import {
   formatTaskRef,
@@ -29,7 +32,11 @@ import {
 } from '../context/task-ref.js';
 import { recordV3Verification } from '../context/verification-record.js';
 import { createV3Workflow } from '../context/workflow-create.js';
-import type { WorkflowMetadataV3 } from '../context/workflow-metadata.js';
+import {
+  type WorkflowMetadataV3,
+  assertSoloHandoffSession,
+  isActiveSoloHandoff,
+} from '../context/workflow-metadata.js';
 import { updateV3Workflow } from '../context/workflow-update.js';
 import { resolveTaskEntityHomeStore } from '../runtime/entity-home-store.js';
 import {
@@ -120,6 +127,7 @@ export const EXIT_NOT_INITIALIZED = 1;
 export const EXIT_INVALID_ARG = 2;
 
 export interface WorkflowOptions {
+  requireExecution?: boolean;
   delivery?: boolean;
   executionPolicy?: string;
   dryRun?: boolean;
@@ -193,6 +201,15 @@ export async function workflow(
     );
   }
   const v3Activation = await readV3ActivationState(rootDir);
+  if (
+    options.requireExecution &&
+    (subcommand !== 'show' || v3Activation !== 'v3_active')
+  )
+    return printV3Error(
+      options.json,
+      'STARCODE_WORKFLOW_EXECUTION_REQUIRED',
+      'Use workflow show <TaskRef> --require-execution in an active Continuity project.',
+    );
   if (v3Activation === 'v3_active') {
     return workflowV3(rootDir, subcommand, args, options);
   }
@@ -410,6 +427,34 @@ async function workflowShowV3(
       project.store.readTaskSnapshot(location.taskRef),
       project.store.listActiveChildTaskRefs(location.taskRef),
     ]);
+    if (options.requireExecution) {
+      const session = await resolveV3CommandSession(project, options);
+      const m = snapshot.metadata;
+      assertSoloHandoffSession(m, session);
+      if (
+        !session.activeTaskRef ||
+        !sameTaskRef(session.activeTaskRef, m.taskRef) ||
+        (session.actorId !== m.ownerActorId &&
+          !(
+            m.workflowMode === 'starteam' &&
+            m.participants.includes(session.actorId)
+          )) ||
+        snapshot.aggregateError !== null ||
+        m.transitionState !== 'stable' ||
+        m.governance.requirementsStatus !== 'ready' ||
+        !snapshot.plan ||
+        !m.implementationScope.include.length ||
+        (!isActiveSoloHandoff(m) &&
+          (m.governance.planDecision !== 'governed_execution' ||
+            m.status !== 'in_progress' ||
+            m.currentStep < 5))
+      )
+        throw new Error(
+          'STARCODE_WORKFLOW_EXECUTION_REQUIRED: bind the assigned task and confirm requirements, scope and execution plan before coding',
+        );
+      if (isStarDelivery(m))
+        await readBoundStarPlan(project.projectRoot, snapshot);
+    }
     const result = {
       schemaVersion: 1,
       taskRef: location.taskRef,

@@ -779,6 +779,69 @@ it.skipIf(
   90000,
 );
 
+it('binds real Node tests to the proof and rejects replay, changed evidence and synthetic passes', async () => {
+  const f = await fixture();
+  const stripTypes = process.allowedNodeEnvironmentFlags.has(
+    '--experimental-strip-types',
+  );
+  const file = stripTypes ? 'example.test.mts' : 'example.test.mjs';
+  const source = path.join(f.root, file);
+  const input = {
+    adapter: 'node' as const,
+    head: f.head,
+    changeDigest: f.changeDigest,
+    component: 'editor',
+    state: 'loaded',
+    files: [file],
+    stripTypes,
+  };
+  await writeFile(
+    source,
+    `import {test} from 'node:test'; import assert from 'node:assert/strict'; const a${stripTypes ? ':number' : ''}=4; test('works',()=>assert.equal(2+2,a));test.skip('later',()=>{});`,
+  );
+  const receipt = await runTestProbe(f.root, input);
+  f.proof.tests = [receipt];
+  await f.check();
+  f.proof.tests.push(receipt);
+  await expect(f.check()).rejects.toThrow(/REPLAY/);
+  f.proof.tests.pop();
+  const target = path.join(f.root, receipt.report.path);
+  const report = JSON.parse(await readFile(target, 'utf8'));
+  expect(report.counts).toEqual({ passed: 1, skipped: 1, failed: 0 });
+  const rawFile = path.join(f.root, report.execution.rawReport.path);
+  const result = await readFile(rawFile, 'utf8');
+  const tampered = JSON.parse(result);
+  tampered.stdout = JSON.stringify({
+    ...JSON.parse(tampered.stdout),
+    executorId: 'different',
+  });
+  await writeFile(rawFile, JSON.stringify(tampered));
+  await expect(f.check()).rejects.toThrow(/REPORT_INVALID/);
+  await writeFile(rawFile, result);
+  report.tests[0].name = 'changed';
+  const bytes = Buffer.from(JSON.stringify(report));
+  await writeFile(target, bytes);
+  receipt.report.sha256 = hash(bytes);
+  await expect(f.check()).rejects.toThrow(/EXECUTION_INVALID/);
+  await writeFile(source, "console.log('ok 1 - pretend');");
+  await expect(runTestProbe(f.root, input)).rejects.toThrow(/PASS_REQUIRED/);
+  await writeFile(
+    source,
+    "import {test,describe} from 'node:test'; describe('suite',()=>test.skip('later',()=>{}))",
+  );
+  await expect(runTestProbe(f.root, input)).rejects.toThrow(/PASS_REQUIRED/);
+  await writeFile(
+    source,
+    "import {test} from 'node:test'; test('broken',()=>{throw Error('failure')})",
+  );
+  await expect(runTestProbe(f.root, input)).rejects.toThrow(/PROBE_FAILED/);
+  await expect(
+    runTestProbe(f.root, { ...input, files: ['../outside.js'] }),
+  ).rejects.toThrow(/INPUT_INVALID/);
+  await expect(
+    runTestProbe(f.root, { ...input, argv: ['--eval'] }),
+  ).rejects.toThrow(/INPUT_INVALID/);
+}, 90000);
 it
   .skipIf(!process.env.STARCODE_NATIVE_TOOL_TESTS)
   .each(['cargo', 'pytest'] as const)(

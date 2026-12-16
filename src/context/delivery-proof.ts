@@ -15,6 +15,7 @@ import {
 } from '../system/kfl-digest.js';
 import { localBytes } from '../system/managed-probe.js';
 import { nativeArgv, nativeCounts } from '../system/native-tests.js';
+import { nodeTestReport } from '../system/node-tests.js';
 import { assertNonblankPng } from '../system/probe-image.js';
 import {
   packagedVitestLauncherPath,
@@ -610,6 +611,7 @@ export async function evaluateDeliveryProof(
   );
   const seen = new Set<string>();
   const trxIds = new Set<string>();
+  const nodeRuns = new Set<string>();
   for (const component of proof.components)
     for (const state of component.states) {
       const reports = proof.tests.filter(
@@ -621,7 +623,7 @@ export async function evaluateDeliveryProof(
           (await proofFileBytes(root, test.report)).toString('utf8'),
         );
         if (
-          ![1, 2, 3].includes(report.version) ||
+          ![1, 2, 3, 4].includes(report.version) ||
           report.head !== proof.head ||
           report.changeDigest !== proof.changeDigest ||
           report.component !== component.id ||
@@ -632,6 +634,29 @@ export async function evaluateDeliveryProof(
           throw new Error('STARCODE_TEST_REPORT_INVALID');
         if (!report.execution?.directory || !report.execution.rawReport)
           throw new Error('STARCODE_TEST_EXECUTION_REQUIRED');
+        if (report.version === 4) {
+          const directory = report.execution.directory;
+          const expected = await nodeTestReport(
+            await realpath(root),
+            directory,
+            {
+              head: proof.head,
+              changeDigest: proof.changeDigest,
+              component: component.id,
+              state,
+            },
+            report,
+          );
+          if (
+            test.report.path !== `${directory}/report.json` ||
+            !isDeepStrictEqual(report, expected)
+          )
+            throw new Error('STARCODE_TEST_EXECUTION_INVALID');
+          const run = expected.execution.identity.runId;
+          if (nodeRuns.has(run)) throw new Error('STARCODE_NODE_TEST_REPLAY');
+          nodeRuns.add(run);
+          continue;
+        }
         if (report.version === 3) {
           const directory = report.execution.directory;
           const expected = await xunitReport(

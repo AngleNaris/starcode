@@ -70,7 +70,7 @@ function renderCopilotPromptConventions(): string {
     '- starba: diagnose bugs and validate real user flows or regressions.',
     '- starteam: read team memory and write handoff-friendly summaries.',
     '- starps: prefer `starcode starps [area]` before cleanup.',
-    '- starsolo: exit any active mode and return to default solo behavior.',
+    '- starsolo: continue a governed handoff. Every code change requires a formal workflow.',
     '',
     'These correspond to prompt files in `.github/prompts/`. Select the matching prompt to activate a mode.',
   ].join('\n');

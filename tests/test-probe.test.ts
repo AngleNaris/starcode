@@ -5,6 +5,58 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, it } from 'vitest';
 const execFile = promisify(execute);
+it('discovers node --test files through the built CLI and lists supported adapters on rejection', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'starcode-node-probe-'));
+  try {
+    const base = {
+      head: 'a'.repeat(40),
+      changeDigest: `sha256:${'b'.repeat(64)}`,
+      component: 'calc',
+      state: 'addition',
+    };
+    const run = async (adapter: string) => {
+      await writeFile(
+        path.join(root, 'input.json'),
+        JSON.stringify({ ...base, adapter }),
+      );
+      return execFile(
+        process.execPath,
+        [
+          path.resolve('dist/cli.js'),
+          'probe-tests',
+          '--file',
+          'input.json',
+          '--json',
+        ],
+        { cwd: root, windowsHide: true, timeout: 30000 },
+      );
+    };
+    await writeFile(
+      path.join(root, 'calc.test.js'),
+      "const test=require('node:test');test('sum',()=>require('node:assert/strict').equal(1+2,3));",
+    );
+    const { report } = JSON.parse((await run('node')).stdout);
+    expect(
+      JSON.parse(await readFile(path.join(root, report.path), 'utf8')),
+    ).toMatchObject({
+      version: 4,
+      adapter: 'node',
+      stripTypes: false,
+      counts: { passed: 1 },
+    });
+    await expect(run('unsupported')).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringMatching(/Vitest 3.*cargo.*pytest.*xunit.*node/),
+    });
+  } finally {
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
+  }
+}, 60000);
 it('captures actual test-worker assertions and rejects a green process with no assertions', async () => {
   const root = await mkdtemp(
     path.join(os.tmpdir(), 'starcode-real-test-probe-'),

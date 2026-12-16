@@ -56,7 +56,7 @@ Domain Matrix。它只辅助计划审查，不是新的 authority。
 metadata、requirements、plan、ledger、claim 和 handoff；只有受支持的 reframe operation
 才能归档旧权威、释放 claim 并返回需求澄清步骤。
 
-默认 Solo 不主动运行这套深入发现；普通小任务仍保持轻量。Solo 接手已有 `/star`
+所有代码变更均走正式工作流。受管 Solo 接手已有 `/star`
 计划时必须继承其 requirements、plan、`implementationScope`、必需验收和正式 review/verification 门禁，不能重新规划、扩权或自行降低标准。原 assigned session 登记证据并通过适用的交付检查后，才可完成 handoff；已完成的历史记录不追溯重写。
 这些状态写入既有 ledger、plan revision 和 workflow metadata，不建立第二套提示词 authority。
 
@@ -64,7 +64,7 @@ metadata、requirements、plan、ledger、claim 和 handoff；只有受支持的
 
 ## 长任务质量与接续
 
-`star` 的精简以规则归属和去重为主，不减少工程阶段。实质阶段结束、等待或交接时，保存已知决定、实际进度、剩余工作和有效证据；恢复时读取原模式入口、TaskRef 的 Context Pack、批准计划及当前记录。`plan_only` 不授权实施，普通 Solo 的豁免也不覆盖原治理任务。
+`star` 的精简以规则归属和去重为主，不减少工程阶段。实质阶段结束、等待或交接时，保存已知决定、实际进度、剩余工作和有效证据；恢复时读取原模式入口、TaskRef 的 Context Pack、批准计划及当前记录。`plan_only` 不授权实施，小改也必须保留正式验证和审查。
 
 local、single 的 star 可在明确获准实施后，通过原 `plan confirm` 将 Step 4 的
 `plan_only` 续接为 `governed_execution`；必须保留原批准计划、版本和有效 scope，

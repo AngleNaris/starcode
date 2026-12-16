@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { documentMapFingerprint } from '../system/document-onboarding.js';
 import { VERSION } from '../version.js';
 import { canonicalizeJson, digestCanonicalJson } from './canonical.js';
 import {
@@ -399,6 +400,7 @@ export async function loadContextIndexSnapshot(
       task?.fingerprint ?? null,
       boundPlan ?? null,
       documents.fingerprint,
+      await documentMapFingerprint(store.projectRoot),
       { modules: selection.modules ?? [], paths: selection.paths ?? [] },
     ]);
     return { project, task, boundPlan, documents, fingerprint };
