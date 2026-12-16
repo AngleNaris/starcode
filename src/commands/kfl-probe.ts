@@ -20,10 +20,12 @@ import {
   computeKflSkillDigest,
   computeKflToolDigest,
 } from '../system/kfl-digest.js';
+import { runWpf } from '../system/wpf.js';
 
 export const MAX_KFL_MANIFEST_BYTES = 1024 * 1024; // 1 MiB
 
 export interface RunKflProbeInput {
+  adapter?: 'wpf';
   manifest?: string;
   html?: string;
   htmlRoot?: string;
@@ -41,6 +43,8 @@ export interface RunKflProbeInput {
 }
 
 export interface KflProbeReceipt {
+  adapter?: 'wpf';
+  manifest?: string;
   skillDigest: string;
   toolDigest: string;
   skillSource: Exclude<OptionalSkillSource, 'none'>;
@@ -253,6 +257,25 @@ export async function runKflProbe(
   root: string,
   input: RunKflProbeInput,
 ): Promise<KflProbeReceipt> {
+  if (input.adapter !== undefined) {
+    if (
+      input.adapter !== 'wpf' ||
+      !input.manifest ||
+      Object.keys(input).some(
+        (k) => !['adapter', 'manifest', 'json'].includes(k),
+      )
+    )
+      throw new Error('STARCODE_KFL_INPUT_INVALID');
+    const installed = await detectInstalledOptionalSkills(root, {
+      trustPolicy: 'host_only',
+    });
+    const host = installed.skills.find(
+      (s) => s.name === 'kasidia-frontend-law',
+    );
+    if (!host?.installed || !host.skillFile || host.source !== 'host')
+      throw new Error('STARCODE_WPF_HOST_REQUIRED');
+    return runWpf(root, host.skillFile, input.manifest);
+  }
   const allowProjectSkill = input.allowProjectSkill === true;
   const installed = await detectInstalledOptionalSkills(root, {
     ...input.optionalSkillsOptions,

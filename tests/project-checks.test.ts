@@ -66,8 +66,14 @@ if (step === 'run test:coverage' || step === 'run test:dist') {
 }
 `,
   );
+  // Windows Vitest workers can inherit NPM_EXECPATH, which wins over the
+  // fixture's lowercase launcher when Node deduplicates child environment keys.
   const env = {
-    ...process.env,
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) => key.toLowerCase() !== 'npm_execpath',
+      ),
+    ),
     npm_execpath: npmCli,
     CHECK_TRACE: trace,
     STARCODE_CLI_BINARY: '/stale/cli.js',

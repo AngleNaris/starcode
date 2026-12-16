@@ -12,6 +12,7 @@ import type {
 } from './execution-protocol.js';
 
 export interface BoundedCommandInput {
+  captureTrx?: true;
   runId: string;
   projectRoot: string;
   argv: string[];
@@ -182,6 +183,7 @@ export async function runBoundedCommand(
   if ((await realpath(directory)) !== directory)
     throw new Error('STARCODE_RUN_DIRECTORY_SYMLINK');
   const request: ExecutionRequest = {
+    ...(input.captureTrx ? { captureTrx: true } : {}),
     protocolVersion: 1,
     runId: input.runId,
     executorId: createUlid(),

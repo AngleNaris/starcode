@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { lstat, readFile, realpath } from 'node:fs/promises';
+import { realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { PNG } from 'pngjs';
+import { isDeepStrictEqual } from 'node:util';
 import { executionCommandDigest } from '../runtime/execution-runner.js';
 import { readSession } from '../runtime/session.js';
 import {
@@ -13,11 +13,15 @@ import {
   computeKflSkillDigest,
   computeKflToolDigest,
 } from '../system/kfl-digest.js';
+import { localBytes } from '../system/managed-probe.js';
 import { nativeArgv, nativeCounts } from '../system/native-tests.js';
+import { assertNonblankPng } from '../system/probe-image.js';
 import {
   packagedVitestLauncherPath,
   packagedVitestReporterPath,
 } from '../system/tdd-evidence.js';
+import { verifyWpf } from '../system/wpf.js';
+import { xunitReport } from '../system/xunit.js';
 import {
   assertInteractionKind,
   cosmeticOnly,
@@ -70,6 +74,8 @@ export interface ProofFile {
 }
 
 export interface KflReceipt {
+  adapter?: 'wpf';
+  manifest?: string;
   skillDigest: string;
   toolDigest: string;
   runDirectory: string;
@@ -226,10 +232,17 @@ function parseReceipt(value: unknown): KflReceipt {
       'skillSource',
       'outputRoot',
       'projectShadowsIgnored',
+      'adapter',
+      'manifest',
     ],
     'KFL receipt',
   );
   let skillSource: Exclude<OptionalSkillSource, 'none'> | undefined;
+  if (
+    (value.adapter !== undefined && value.adapter !== 'wpf') ||
+    (value.adapter === 'wpf') !== (value.manifest !== undefined)
+  )
+    throw new Error('STARCODE_KFL_INPUT_INVALID');
   if (value.skillSource !== undefined) {
     if (value.skillSource !== 'host' && value.skillSource !== 'project') {
       throw new Error('STARCODE_PROOF_TEXT_REQUIRED');
@@ -244,6 +257,9 @@ function parseReceipt(value: unknown): KflReceipt {
       : undefined;
   return {
     skillDigest: text(value.skillDigest),
+    ...(value.adapter === 'wpf'
+      ? { adapter: 'wpf', manifest: text(value.manifest) }
+      : {}),
     toolDigest: text(value.toolDigest),
     runDirectory: text(value.runDirectory),
     report: file(value.report),
@@ -396,7 +412,11 @@ export function parseDeliveryProof(value: unknown): DeliveryProof {
     assertRecord(value.kfl, 'KFL probe');
     const { grid, ...receipt } = value.kfl;
     kfl = parseReceipt(receipt);
-    if (grid !== undefined) kfl.grid = parseReceipt(grid);
+    if (grid !== undefined) {
+      kfl.grid = parseReceipt(grid);
+      if (kfl.adapter || kfl.grid.adapter)
+        throw new Error('STARCODE_KFL_INPUT_INVALID');
+    }
   }
   return {
     version: 1,
@@ -424,29 +444,6 @@ export async function proofFileBytes(
   if (digest(bytes) !== ref.sha256)
     throw new Error('STARCODE_PROOF_FILE_CHANGED');
   return bytes;
-}
-
-async function localBytes(
-  root: string,
-  relative: string,
-  maxBytes: number,
-): Promise<Buffer> {
-  if (
-    path.isAbsolute(relative) ||
-    relative.split(/[\\/]/).some((p) => p === '..' || p.includes(':'))
-  )
-    throw new Error('STARCODE_PROOF_PATH_INVALID');
-  const base = await realpath(root);
-  const target = path.resolve(base, relative);
-  if (
-    !target.startsWith(`${base}${path.sep}`) ||
-    (await realpath(target)) !== target
-  )
-    throw new Error('STARCODE_PROOF_PATH_INVALID');
-  const info = await lstat(target);
-  if (!info.isFile() || info.isSymbolicLink() || info.size > maxBytes)
-    throw new Error('STARCODE_PROOF_FILE_INVALID');
-  return readFile(target);
 }
 
 async function assertAffectedInteractionCoverage(
@@ -537,44 +534,7 @@ async function assertAffectedInteractionCoverage(
     );
 }
 
-export function assertNonblankPng(bytes: Buffer): void {
-  if (
-    !bytes
-      .subarray(0, 8)
-      .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ||
-    bytes.length < 24 ||
-    bytes.readUInt32BE(16) > 8192 ||
-    bytes.readUInt32BE(20) > 8192 ||
-    bytes.readUInt32BE(16) * bytes.readUInt32BE(20) > 16_000_000
-  )
-    throw new Error('STARCODE_SCREENSHOT_INVALID');
-  let image: PNG;
-  try {
-    image = PNG.sync.read(bytes, { checkCRC: true });
-  } catch {
-    throw new Error('STARCODE_SCREENSHOT_INVALID');
-  }
-  if (image.width < 2 || image.height < 2)
-    throw new Error('STARCODE_SCREENSHOT_BLANK');
-  let varied = false;
-  const first = [0, 1, 2].map((c) =>
-    Math.round(
-      ((image.data[c] ?? 0) * (image.data[3] ?? 0)) / 255 +
-        255 -
-        (image.data[3] ?? 0),
-    ),
-  );
-  for (let i = 0; i < image.data.length; i += 4) {
-    const alpha = (image.data[i + 3] ?? 0) / 255;
-    for (let c = 0; c < 3; c++) {
-      const v = Math.round(
-        (image.data[i + c] ?? 0) * alpha + 255 * (1 - alpha),
-      );
-      if (Math.abs(v - (first[c] ?? 0)) >= 8) varied = true;
-    }
-  }
-  if (!varied) throw new Error('STARCODE_SCREENSHOT_BLANK');
-}
+export { assertNonblankPng };
 
 /**
  * Re-reads artifacts on every completion and returns an honest assessment of
@@ -649,6 +609,7 @@ export async function evaluateDeliveryProof(
     input.readBaseSource,
   );
   const seen = new Set<string>();
+  const trxIds = new Set<string>();
   for (const component of proof.components)
     for (const state of component.states) {
       const reports = proof.tests.filter(
@@ -660,7 +621,7 @@ export async function evaluateDeliveryProof(
           (await proofFileBytes(root, test.report)).toString('utf8'),
         );
         if (
-          ![1, 2].includes(report.version) ||
+          ![1, 2, 3].includes(report.version) ||
           report.head !== proof.head ||
           report.changeDigest !== proof.changeDigest ||
           report.component !== component.id ||
@@ -671,6 +632,29 @@ export async function evaluateDeliveryProof(
           throw new Error('STARCODE_TEST_REPORT_INVALID');
         if (!report.execution?.directory || !report.execution.rawReport)
           throw new Error('STARCODE_TEST_EXECUTION_REQUIRED');
+        if (report.version === 3) {
+          const directory = report.execution.directory;
+          const expected = await xunitReport(
+            await realpath(root),
+            directory,
+            {
+              head: proof.head,
+              changeDigest: proof.changeDigest,
+              component: component.id,
+              state,
+            },
+            report,
+          );
+          if (
+            test.report.path !== `${directory}/report.json` ||
+            !isDeepStrictEqual(report, expected)
+          )
+            throw new Error('STARCODE_TEST_EXECUTION_INVALID');
+          if (trxIds.has(expected.trxId))
+            throw new Error('STARCODE_TRX_REPLAY');
+          trxIds.add(expected.trxId);
+          continue;
+        }
         const raw = JSON.parse(
           (
             await proofFileBytes(root, file(report.execution.rawReport))
@@ -802,13 +786,14 @@ export async function evaluateDeliveryProof(
         if (!shots.length) throw new Error('STARCODE_SCREENSHOT_REQUIRED');
         for (const shot of shots) {
           const bytes = await proofFileBytes(root, shot.image);
-          assertNonblankPng(bytes);
-          const hash = digest(PNG.sync.read(bytes).data);
+          const hash = digest(assertNonblankPng(bytes).data);
           if (seen.has(hash)) throw new Error('STARCODE_SCREENSHOT_REUSED');
           seen.add(hash);
         }
       }
     }
+  if (!ui.length && proof.kfl?.adapter === 'wpf')
+    throw new Error('STARCODE_UI_COMPONENT_REQUIRED');
   if (!ui.length) return reviewAssessment;
 
   const allowProjectKfl = input.allowProjectKfl === true;
@@ -817,6 +802,13 @@ export async function evaluateDeliveryProof(
     trustPolicy: allowProjectKfl ? 'host_first' : 'host_only',
   });
   const kfl = installed.skills.find((s) => s.name === 'kasidia-frontend-law');
+  if (proof.kfl?.adapter === 'wpf') {
+    if (!kfl?.installed || !kfl.skillFile || kfl.source !== 'host')
+      throw new Error('STARCODE_WPF_HOST_REQUIRED');
+    await verifyWpf(root, kfl.skillFile, proof, ui, proof.kfl);
+    reviewAssessment.kflCoverage = { complete: true, gaps: [] };
+    return reviewAssessment;
+  }
   if (!kfl) return reviewAssessment;
   if (!kfl.installed || !kfl.skillFile || kfl.source === 'none') {
     if (kfl.status === 'symlink_rejected')

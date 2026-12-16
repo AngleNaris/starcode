@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { runBoundedCommand } from '../runtime/execution-runner.js';
 import { buildVitestArgv } from '../system/tdd-evidence.js';
+import { runXunit } from '../system/xunit.js';
 
 import {
   type NativeAdapter,
@@ -10,11 +11,13 @@ import {
   nativeCounts,
 } from '../system/native-tests.js';
 
-/** Produce assertion evidence from the test worker and its owned executor receipt. */
+/** Capture framework-specific evidence and its owned executor receipt. */
 export async function runTestProbe(
   root: string,
   input: {
-    adapter?: NativeAdapter;
+    adapter?: NativeAdapter | 'xunit';
+    project?: string;
+    filter?: string;
     argv?: string[];
     head: string;
     changeDigest: string;
@@ -22,20 +25,43 @@ export async function runTestProbe(
     state: string;
   },
 ) {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new Error('STARCODE_TEST_PROBE_INPUT_INVALID');
   const argv = input.argv ?? [];
   const adapter = input.adapter;
   if (
     !Array.isArray(argv) ||
     (adapter !== undefined
-      ? !['cargo', 'pytest'].includes(adapter) || argv.length > 0
+      ? !['cargo', 'pytest', 'xunit'].includes(adapter) || argv.length > 0
       : !argv.length) ||
     argv.some((a) => typeof a !== 'string' || a.includes('\0')) ||
-    !input.component ||
-    !input.state ||
+    [input.component, input.state, input.head, input.changeDigest].some(
+      (v) => typeof v !== 'string' || !v.trim() || v.includes('\0'),
+    ) ||
+    (adapter !== 'xunit' &&
+      (input.project !== undefined || input.filter !== undefined)) ||
     !/^[a-f0-9]{40,64}$/.test(input.head) ||
     !/^sha256:[a-f0-9]{64}$/.test(input.changeDigest)
   )
     throw new Error('STARCODE_TEST_PROBE_INPUT_INVALID');
+  if (adapter === 'xunit') {
+    if (
+      Object.keys(input).some(
+        (k) =>
+          ![
+            'adapter',
+            'project',
+            'filter',
+            'component',
+            'state',
+            'head',
+            'changeDigest',
+          ].includes(k),
+      )
+    )
+      throw new Error('STARCODE_XUNIT_INPUT_INVALID');
+    return runXunit(root, input);
+  }
   const directory = `.starcode/local/test-probes/${randomUUID()}`;
   const rawPath = `${directory}/raw.json`;
   const result = await runBoundedCommand({

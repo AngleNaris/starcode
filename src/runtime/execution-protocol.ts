@@ -11,6 +11,7 @@ export interface ExecutionIdentity {
 }
 
 export interface BoundedRunResult {
+  trx?: { name: string; sha256: string };
   identity: ExecutionIdentity | null;
   status: 'succeeded' | 'failed' | 'timed_out' | 'cancelled' | 'interrupted';
   started: boolean;
@@ -96,6 +97,7 @@ export interface CIObservation {
 }
 
 export interface ExecutionRequest {
+  captureTrx?: true;
   protocolVersion: 1;
   runId: string;
   executorId: string;

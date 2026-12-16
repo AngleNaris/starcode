@@ -125,6 +125,10 @@ export function createCliProgram(): Command {
   program
     .command('probe-kfl')
     .description('Run the installed KFL audit with owned process cleanup')
+    .option(
+      '--adapter <name>',
+      'wpf for Windows STA/UI Automation with --manifest (executable, head, changeDigest, ordered states)',
+    )
     .option('--file <path>', 'JSON probe options including legacy grid input')
     .option('--manifest <path>', 'Affected components and states')
     .option('--html <path>', 'Local page')
@@ -146,6 +150,7 @@ export function createCliProgram(): Command {
         const probeInput = options.file
           ? {
               ...(await readKflProbeOptionsFile(options.file)),
+              ...(options.adapter ? { adapter: options.adapter } : {}),
               ...(options.geometry ? { geometry: options.geometry } : {}),
               ...(options.adoptRules ? { adoptRules: options.adoptRules } : {}),
               ...(options.allowProjectSkill ? { allowProjectSkill: true } : {}),
@@ -184,11 +189,11 @@ export function createCliProgram(): Command {
   program
     .command('probe-tests')
     .description(
-      'Run managed Vitest 3, cargo or pytest with execution and cleanup receipts',
+      'Run managed Vitest 3, cargo, pytest or xunit (dotnet test with TRX)',
     )
     .requiredOption(
       '--file <path>',
-      'JSON argv (arguments after bundled Node), head, changeDigest, component, state',
+      'JSON head, changeDigest, component, state and argv (after Node) or adapter. For xunit provide project (.csproj) and optional filter (FullyQualifiedName= or ~). Restore first.',
     )
     .option('--json', 'Output as JSON')
     .action(async (options) => {

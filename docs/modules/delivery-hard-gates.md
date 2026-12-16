@@ -14,6 +14,12 @@
       "src/commands/kfl-probe.ts",
       "src/commands/context.ts",
       "src/system/tdd-evidence.ts",
+      "src/system/xunit.ts",
+      "src/runtime/trx.ts",
+      "src/system/wpf.ts",
+      "src/system/managed-probe.ts",
+      "src/system/probe-image.ts",
+      "src/probe-assets/execution/wpf.ps1",
       "src/system/vitest-launcher.ts",
       "src/system/vitest-assertion-runner.ts",
       "src/system/vitest-evidence-reporter.ts",
@@ -66,6 +72,60 @@
    - 若存在 UI 组件且当前宿主动态探测到已安装 `kasidia-frontend-law`，`proof.kfl` 为必填项（缺失即抛 `STARCODE_KFL_PROBE_REQUIRED`）；宿主 KFL 存在符号链接/不可读/不完整时同样阻断而非静默跳过。
    - Report v2 按组件、状态、视口和主题逐格验收。每格需要专属截图和成功探针，硬违规须为空。保留 advisories 及有理由的豁免。每状态必须包含 `focus`/`action-hierarchy`/`overflow-occlusion`/`surface` 四类基础探针；KFL 2.2 新增的 `micro-geometry` 及可信版本产生的其他补充探针同样逐项校验失败与覆盖，旧四类回执继续兼容。未覆盖区域通过 `reviewBoundary.kflCoverage` 展示。可传 `--geometry rounded|square` 与 `--adopt-rules <csv>`。
    - grid 项目继续用 `--file` 传入项目内 `{ manifest, html, viewports? }` 并将回执附入 `proof.kfl.grid`。门禁重算磁盘上当前 `SKILL.md` 与完整 KFL 工具树摘要，校验与 `skillDigest`/`toolDigest` 一致，核验 supervisor `request.json`/`result.json` 的身份、命令摘要、参数边界与 `cleanupConfirmed === true`，并确认报告 `results[]` 非空且每项均满足 `regions > 0`、`edges > 0`、`violations.length === 0`。缺少浏览器或依赖导致探针失败直接阻断，不可降级替换为工具单测。
+### 原生 .NET 测试与 Windows 桌面
+
+两个命令都在受测仓库根目录运行。仅对可信项目执行，构建、测试和启动应用都能以当前用户权限运行代码。使用隔离数据和无敏感信息的桌面，关闭通知。清单和 proof 文件建议放在 `.starcode/local/evidence/`。下例的 `head` 与 `changeDigest` 须分别替换为同次 `delivery inspect` 的完整 `head` 与 `subject.contentDigest`。
+
+#### xUnit / VSTest
+
+先还原单目标 .csproj 的依赖。每个组件状态准备一个 JSON 输入文件，然后执行 `starcode probe-tests --file test.json --json`，把整个输出追加到 `proof.tests`。
+
+```json
+{
+  "adapter": "xunit",
+  "project": "Tests/Tests.csproj",
+  "filter": "FullyQualifiedName=States.Save",
+  "component": "editor",
+  "state": "Save",
+  "head": "<HEAD>",
+  "changeDigest": "sha256:<摘要>"
+}
+```
+
+- 需要支持 `--disable-build-servers` 的 dotnet SDK、VSTest TRX logger 与 xUnit VS 适配器。项目路径使用项目内正斜线相对路径。可省略 filter 来运行整个项目，或用 `FullyQualifiedName=类.方法` 精确匹配、`FullyQualifiedName~片段` 子串匹配。每个状态独立执行一次。拒绝自定义 argv、导入报告、外部路径与其他筛选语法。
+- supervisor 固定运行 `dotnet test`，禁用自动还原和持久构建服务器，绑定组件、状态、项目文件摘要与受测版本。超时 180 秒，输出上限 1 MiB。清理进程树后记录独占目录内唯一 `starcode*.trx` 的文件名和 SHA-256，原件最大 16 MiB。回执 v3 核对 xUnit 执行器、测试与执行 ID、方法、程序集、时间窗口及汇总计数。至少一个用例通过，失败、全跳过、空结果均阻断。TRX 不提供断言数。多目标项目需提供单目标测试入口，多个报告会被拒绝。
+- `STARCODE_XUNIT_INPUT_INVALID` 表示输入不受支持。执行异常见 `STARCODE_TEST_PROBE_FAILED` 及对应目录的 `result.json`。缺失原件、非法 XML 或不一致的测试身份分别检查 `STARCODE_TRX_REQUIRED` 和 `STARCODE_TRX_INVALID`。原件变化触发 `STARCODE_TRX_CHANGED`，同一 proof 重复使用测试运行触发 `STARCODE_TRX_REPLAY`。
+
+#### WPF / UI Automation
+
+在解锁的交互式 Windows 桌面上安装宿主 KFL，构建可信 WPF 应用或专用场景入口。执行 `starcode probe-kfl --adapter wpf --manifest desktop.json --json`。也可用 `--file` 传入 `{"adapter":"wpf","manifest":"desktop.json"}`。把整份回执放入 `proof.kfl`，把回执目录 `<runDirectory>/screenshots.json` 的数组放入 `proof.screenshots`。两个状态仍分别需要测试回执。
+
+```json
+{
+  "head": "<HEAD>",
+  "changeDigest": "sha256:<摘要>",
+  "executable": "App/bin/Debug/net10.0-windows/App.exe",
+  "states": [
+    {
+      "component": "editor", "state": "Initial", "kind": "initial", "actions": [],
+      "surface": "dialog", "focus": "save", "primary": "save", "name": "Save draft", "dpi": 144
+    },
+    {
+      "component": "editor", "state": "Save", "kind": "interaction",
+      "actions": [{"type":"invoke","id":"save"}],
+      "surface": "dialog", "focus": "save", "primary": "save", "name": "Saved", "dpi": 144
+    }
+  ]
+}
+```
+
+- 一份清单在同一受管应用进程中按顺序执行，最多 100 个状态，每状态最多 32 步。宿主打包的 Windows PowerShell STA 脚本通过 UIA 访问前台 WPF 窗口。只接受项目内 .exe，不附加已有进程，不接受脚本、命令行、浏览器参数、grid 或项目技能。Windows Job Object 在退出和超时时回收整棵进程树。原生检查由 Starcode 实现，回执绑定宿主 KFL 技能、工具树和原生脚本摘要。
+- 每组件先提供无动作的 initial，再提供 interaction。操作类型为 `invoke`、`toggle`、`select`，id 是唯一 UIA AutomationId。动作前不能已经处于预期状态。focus 是实际持有键盘焦点的控件，primary 必须支持 Invoke，name 是其预期可访问名称。两者必须属于指定 surface。surface 可填唯一 AutomationId，`window` 指当前窗口，`dialog` 可匹配模态窗口。示例在 proof 里声明 `uiCoverage.interactions=[{"state":"Save","surfaces":["dialog"]}]`。原生回执只覆盖有 .xaml、.cs、.vb 或 .fs 路径的桌面组件，不覆盖混合 Web 页面。
+- dpi 是窗口实测 DPI（100% 为 96，150% 为 144）。逐态检查前台进程、控件边界和中心命中、客户区每 16 物理像素的遮挡采样，保存独立 PNG。采样无法排除所有细小遮挡，仍需人工目检。清单、入口 EXE、同名 DLL、运行身份、动作与截图变更后必须重新执行。其他依赖仍依靠项目摘要和可信构建环境。检查防止错误复用和局部篡改，同机可重写整套证据的主体不具备外部防伪保证。
+- `STARCODE_WPF_WINDOWS_REQUIRED` 或 `STARCODE_WPF_HOST_REQUIRED` 提示平台或宿主依赖缺失。清单错误见 `STARCODE_WPF_MANIFEST_INVALID`。执行失败见 `STARCODE_WPF_PROBE_FAILED` 和该次 `result.json` 的 stderr。原始输出不匹配、回执过期、执行身份不符或清理失败分别触发 `STARCODE_WPF_AUDIT_INVALID`、`STARCODE_WPF_RECEIPT_STALE`、`STARCODE_PROBE_EXECUTION_INVALID` 或 `STARCODE_PROBE_CLEANUP_INVALID`。
+
+在 Starcode 仓库内用 .NET 10 和宿主 KFL 复验。先运行 `npm run build`，然后在 PowerShell 中设置 `$env:STARCODE_WPF_TEST_DPI='144'`（按实际桌面修改），运行 `npx vitest run tests/native-probes.test.ts`。该测试会打开临时窗口，生成真实探针回执，并用隔离测试身份验证 proof 和篡改拒绝路径。
+
 <!-- starcode:section independent-reviewer-session -->
 ## 独立复审会话与提交协议
 

@@ -34,6 +34,10 @@
 
 已安装宿主级 KFL（默认仅信任 `source === "host"`，拒绝项目仓内同名遮蔽副本与符号链接）的 UI 任务运行 `probe-kfl --manifest affected.json`，输入路径须留在项目根内且清单不超过 `1 MiB`，命令会自动向 KFL 传入本次运行独占的 `--output-root <runDirectory>/output` 与 `--html-root <projectRoot>`。将命令返回的整个对象放入 `kfl`，并将 `screenshots` 指向该独占输出目录下的真实 PNG。门禁重验已安装技能及完整工具实现摘要（覆盖 `audit.mjs`、`tools/lib/*`、`tools/package.json`/锁文件及 `grid`/`surface` 入口）、原执行请求与结果、每状态四类基础探针（KFL 2.2 新增的 `micro-geometry` 等补充探针同样逐项校验失败与覆盖，旧四类回执继续兼容）、真实断言和截图。另有 grid 契约时将 grid 回执附入 `kfl.grid`，复核非零测量区域及无违规报告。工具缺失、遮蔽、符号链接、过期、失败或无法清理都阻断。未安装时仍须完成 Starcode 通用 UI 证据。
 
+原生 .NET 项目可用 `probe-tests --file test.json --json`，保留 head、changeDigest、component、state，以 `"adapter":"xunit","project":"Tests/Tests.csproj","filter":"FullyQualifiedName=States.Save"` 替换 argv。先还原单目标项目，filter 可省略。每个状态独立执行，门禁重读 supervisor 捕获的 TRX 和用例身份，不从 TRX 推算断言数。
+
+Windows 桌面可用 `probe-kfl --adapter wpf --manifest desktop.json --json`。清单含 head、changeDigest、项目内 executable 及顺序 states。逐态填 component、state、kind、actions、focus、primary、name、surface、dpi。先 initial 空动作，后 interaction 实际 UIA 操作，例如 `[{"type":"invoke","id":"save"}]`。只运行可信应用，使用隔离数据和解锁的无敏感信息桌面。将返回值放入 kfl，将其 runDirectory 下 screenshots.json 的数组放入 screenshots。保留原始报告、PNG、清单、二进制与宿主 KFL，提交时会重验。
+
 已识别的交互线索只有在与任务 Git 基线相比确认为纯展示改动时才能用 `staticReason`，自动例外仅识别有限的 HTML 叶子文案和十六进制颜色替换。
 
 KFL manifest 必须与 proof UI 状态一一对应。申报的交互状态须显式写 `kind: "interaction"`、实际触发动作及结果断言，另交一份 `kind: "initial"` 对照截图。依赖首屏或等待不算触发。回执绑定 manifest 内容，修改后须重跑。没有安装 KFL 时，使用通用逐状态测试和独立 PNG，独立复审原始触发证据。

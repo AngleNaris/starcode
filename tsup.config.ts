@@ -16,6 +16,7 @@ export default defineConfig({
   external: ['@napi-rs/keyring'],
   dts: true,
   clean: true,
+  publicDir: 'src/probe-assets',
   sourcemap: true,
   // shebang 由 src/cli.ts 第一行提供，tsup 会保留
 });

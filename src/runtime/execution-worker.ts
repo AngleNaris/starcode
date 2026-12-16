@@ -11,6 +11,7 @@ import type {
   ExecutionIdentity,
   ExecutionRequest,
 } from './execution-protocol.js';
+import { readTrx } from './trx.js';
 import {
   cancelWindowsJob,
   spawnWindowsJob,
@@ -127,6 +128,16 @@ export async function superviseExecution(directory: string): Promise<void> {
       stdout: stdout.toString('utf8'),
       stderr: stderr.toString('utf8'),
     };
+    // Capture the logger output after tree cleanup, before publishing success.
+    if (request.captureTrx && result.status === 'succeeded') {
+      try {
+        const { name, sha256 } = await readTrx(directory);
+        result.trx = { name, sha256 };
+      } catch {
+        result.status = 'failed';
+        result.reason = 'STARCODE_TRX_REQUIRED';
+      }
+    }
     await save('result.json', result);
     process.send?.({ type: 'terminal', result });
     server.close();
