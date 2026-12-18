@@ -95,7 +95,7 @@
 
     <header class="docs-topbar">
       <a class="brand" href="./" aria-label="starcode home"><img src="./logo.png" alt="" /><span>starcode</span><i aria-hidden="true"></i></a>
-      <span class="docs-wordmark">Documentation / v0.6.13</span>
+      <span class="docs-wordmark">Documentation / v0.6.14</span>
       <div class="docs-top-links">
         <a href="./">Website</a>
         <a href="https://github.com/whitelonng/starcode">GitHub</a>
@@ -305,9 +305,19 @@ $starteam</code></pre><button type="button" data-copy-code>Copy</button></div></
           <h3>Complete public command index</h3>
           <p>This index is checked against the executable Commander tree. Compatibility-only spellings and hidden release plumbing are intentionally excluded.</p>
           <table class="docs-table"><thead><tr><th>Family</th><th>Public command entries</th></tr></thead><tbody>
-            <tr data-cli-command="documents"><td><code>starcode documents --json / --read &lt;path&gt;</code></td><td>Read original mapped project documents.</td></tr>
-<tr data-cli-command="probe-kfl"><td><code>starcode probe-kfl --file input.json --json</code></td><td>Run the installed KFL audit with owned cleanup.</td></tr>
-<tr data-cli-command="probe-tests"><td><code>starcode probe-tests --file input.json --json</code></td><td>Capture actual Vitest assertions and execution receipts.</td></tr>
+            <tr><td><code data-cli-command="temp">starcode temp</code></td><td>
+              <code data-cli-command="temp create">starcode temp create .codex/tmp-42</code> reserves a new directory.
+              Once writers stop, use <code data-cli-command="temp clean">starcode temp clean .codex/tmp-42 --id &lt;id&gt;</code> with the returned ID to remove verified temporary files.
+            </td></tr>
+            <tr><td>Documents</td><td>
+              <code data-cli-command="documents">starcode documents --json</code> ·
+              <code>starcode documents --read &lt;path&gt;</code> ·
+              <code>starcode documents refresh</code> (preview by default)
+            </td></tr>
+            <tr><td>Delivery checks</td><td>
+              <code data-cli-command="probe-kfl">starcode probe-kfl --file input.json --json</code> ·
+              <code data-cli-command="probe-tests">starcode probe-tests --file input.json --json</code>
+            </td></tr>
 <tr><td>Setup and inspection</td><td>
               <code data-cli-command="init">starcode init</code> ·
               <code data-cli-command="upgrade">starcode upgrade</code> ·

@@ -1,5 +1,11 @@
 # Starcode 当前进度
 
+## 0.6.14
+
+- 新增 `starcode temp create` 与 `starcode temp clean`。Codex 和 Claude Code 可凭创建标识清理本任务专用目录，通过校验后无需再次确认。宿主拒绝、已有目录和受保护文件仍受原有约束。
+- 所有代码修改沿正式工作流执行。支持预览和刷新项目文档映射，新增 Node.js 测试、xUnit TRX 与 Windows WPF UI 自动化证据校验。
+- 更新 Vite 和 semver 补丁版本。
+
 ## 0.6.13
 
 - 支持 KFL 2.2 五类探针（含 `micro-geometry`）及补充探针回执校验，保持四类基础探针底线与旧回执兼容。

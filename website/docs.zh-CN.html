@@ -95,7 +95,7 @@
 
     <header class="docs-topbar">
       <a class="brand" href="./index.zh-CN.html" aria-label="starcode 首页"><img src="./logo.png" alt="" /><span>starcode</span><i aria-hidden="true"></i></a>
-      <span class="docs-wordmark">文档 / v0.6.13</span>
+      <span class="docs-wordmark">文档 / v0.6.14</span>
       <div class="docs-top-links">
         <a href="./index.zh-CN.html">官网</a>
         <a href="https://github.com/whitelonng/starcode">GitHub</a>
@@ -305,9 +305,19 @@ $starteam</code></pre><button type="button" data-copy-code>复制</button></div>
           <h3>完整公开命令索引</h3>
           <p>此索引会与实际可执行的 Commander 命令树进行校验。仅用于兼容的旧写法和隐藏的发布内部命令不会列入。</p>
           <table class="docs-table"><thead><tr><th>命令族</th><th>公开命令入口</th></tr></thead><tbody>
-            <tr data-cli-command="documents"><td><code>starcode documents --json / --read &lt;path&gt;</code></td><td>Read original mapped project documents.</td></tr>
-<tr data-cli-command="probe-kfl"><td><code>starcode probe-kfl --file input.json --json</code></td><td>Run the installed KFL audit with owned cleanup.</td></tr>
-<tr data-cli-command="probe-tests"><td><code>starcode probe-tests --file input.json --json</code></td><td>Capture actual Vitest assertions and execution receipts.</td></tr>
+            <tr><td><code data-cli-command="temp">starcode temp</code></td><td>
+              用 <code data-cli-command="temp create">starcode temp create .codex/tmp-42</code> 新建专用目录。
+              停止写入后，使用返回的标识执行 <code data-cli-command="temp clean">starcode temp clean .codex/tmp-42 --id &lt;id&gt;</code>，仅清理通过校验的临时文件。
+            </td></tr>
+            <tr><td>项目文档</td><td>
+              <code data-cli-command="documents">starcode documents --json</code> ·
+              <code>starcode documents --read &lt;path&gt;</code> ·
+              <code>starcode documents refresh</code> (默认预览)
+            </td></tr>
+            <tr><td>交付验证</td><td>
+              <code data-cli-command="probe-kfl">starcode probe-kfl --file input.json --json</code> ·
+              <code data-cli-command="probe-tests">starcode probe-tests --file input.json --json</code>
+            </td></tr>
 <tr><td>初始化与检查</td><td>
               <code data-cli-command="init">starcode init</code> ·
               <code data-cli-command="upgrade">starcode upgrade</code> ·

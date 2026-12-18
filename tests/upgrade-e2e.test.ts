@@ -61,8 +61,9 @@ async function __upgradeFixtureInterrupt(point) {
     'const installed = await dependencies.installPackage({',
     'await __upgradeFixtureInterrupt("before-install");\n          const installed = await dependencies.installPackage({',
   );
+  // Bundling can suffix a shadowed binding. Both uses must identify the same receipt.
   replace(
-    /(receipt\.installationEntry = installed\.entryPath;\s+await writeUpgradeContinuation\(root, receipt\);)/,
+    /(\b(receipt\d*)\.installationEntry = installed\.entryPath;\s+await writeUpgradeContinuation\(root, \2\);)/,
     '$1\n            await __upgradeFixtureInterrupt("after-install");',
   );
   replace(

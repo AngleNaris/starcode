@@ -28,7 +28,7 @@ Starcode 是公开的工程技能包，CLI、状态目录、环境变量和模�
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg?style=flat-square" alt="许可证：AGPL-3.0" /></a>
-  <img src="https://img.shields.io/badge/status-Continuity%20v0.6.13-2f855a?style=flat-square" alt="状态：starcode Continuity v0.6.13" />
+  <img src="https://img.shields.io/badge/status-Continuity%20v0.6.14-2f855a?style=flat-square" alt="状态：starcode Continuity v0.6.14" />
   <img src="https://img.shields.io/badge/platforms-Claude%20Code%20%7C%20Cursor%20%7C%20Codex%20%7C%20Copilot%20%7C%20ZCode%20%7C%20Kimi%20Code%20%7C%20Qoder%20%7C%20DeepSeek%20Harness-5865F2?style=flat-square" alt="平台：Claude Code、Cursor、ChatGPT 桌面端 Codex、Codex CLI、GitHub Copilot、ZCode、Kimi Code、Qoder、DeepSeek Harness" />
 </p>
 
@@ -176,7 +176,7 @@ requirements、plan、review、verification 和完成门禁维持。
 
 ## 安装方法
 
-**状态**：starcode Continuity v0.6.13。Claude Code、Cursor、ChatGPT 桌面端中的
+**状态**：starcode Continuity v0.6.14。Claude Code、Cursor、ChatGPT 桌面端中的
 Codex、Codex CLI、GitHub Copilot、ZCode、Kimi Code、Qoder 和 DeepSeek Harness adapter 均已接入。
 
 构建机需要 Node.js >=22.5：运行 `npm ci`、`npm run build`、`npm run pack:skill`。
@@ -754,7 +754,7 @@ transport 和各平台 bootstrap/原 mode 入口的实际就绪状态。编码 A
 以下是简化输出示例：
 
 ```text
-starcode v0.6.13
+starcode v0.6.14
 
 Project:     my-app
 Runtime:     ready

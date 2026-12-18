@@ -1,4 +1,4 @@
-# Starcode 0.6.13 源码验证
+# Starcode 0.6.14 源码验证
 
 - `npm run check` 运行 lint、类型检查、构建、适配器验证、依赖审计及完整覆盖率测试。
 - `node dist/cli.js --version` 和 `node dist/cli.js --self-test --json` 检查构建版 CLI。

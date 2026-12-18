@@ -48,7 +48,7 @@
 <!-- starcode:section positioning-and-architecture -->
 ## 项目定位
 
-Starcode（版本 `0.6.13`，许可 `AGPL-3.0-only`）是公开类技能包形态的 AI 编码代理工程治理与规格驱动 CLI 框架：
+Starcode（版本 `0.6.14`，许可 `AGPL-3.0-only`）是公开类技能包形态的 AI 编码代理工程治理与规格驱动 CLI 框架：
 
 - **公开技能分发形态**：以 `skills/starcode/` 为正式技能入口，通过 `scripts/pack-skill.mjs` 打包为自带 Windows x64 便携 Node `24.18.0` 运行时的独立归档，经 Shadow Manager `skills` 体系安装到各 Agent 宿主技能目录（`<HOST_SKILLS_DIR>/starcode`），目标机器无需预先安装系统 Node 或 npm。
 - **本地优先 Continuity 运行时**：改码默认走正式交付，提供 `star`、`starba`、`starteam`、`starps`、`starsolo` 五种模式入口，统一管理跨会话 `TaskRef`、结构化需求/计划/范围、有界上下文索引（`context-index-v1`）、交付硬门禁、独立复审会话、进程树托管执行与本地只读进度页（`项目进度.html`）。
