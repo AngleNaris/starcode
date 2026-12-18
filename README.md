@@ -739,6 +739,12 @@ coordination authority 切换 transport 时使用 `team transport migrate`，中
 git-ref 协作必须显式 `team sync pull/push`。legacy 迁移按 `dry-run → status/stage → resolve →
 activate` 进行，只有未产生可见写入的 activation 才能 rollback。
 
+### `starcode temp`
+
+在 Git 根目录运行 `starcode temp create .codex/test-42`，保存返回的 `id`。把可丢弃的日志、构建临时文件或截图放进新目录。等写入结束，运行 `starcode temp clean .codex/test-42 --id <id>`。检查通过后无需 Starcode 再次确认。已存在的目录不能接管。
+
+可用路径包括 `.codex/tmp`、`.codex/test`、`.codex/build`、`.codex/review-shots`（均可附加小写字母或数字组成的短横线后缀）、`.codex/release-016`（数字编号）和根目录下的 `review-shots`。临时文件须放在专用目录中。详见[清理边界](docs/engineering.md#临时产物)。宿主审批仍生效。
+
 ### `starcode status`
 
 默认输出和完整 JSON 显示 activation、runtime binding、identity/session evidence、

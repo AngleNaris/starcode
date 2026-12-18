@@ -13,6 +13,7 @@ import {
 import path from 'node:path';
 import { TextDecoder } from 'node:util';
 import { ACCEPTED_STATE_NARRATIVE_GUIDANCE } from '../context/accepted-state-narrative-guidance.js';
+import { TEMP_GUIDANCE } from '../context/temp-guidance.js';
 import { replaceFileAtomically } from '../runtime/atomic-file.js';
 import {
   extractManagedBlock,
@@ -1550,6 +1551,7 @@ export function renderV3Bootstrap(platform: PlatformName): string {
     '- If the goal and decision-changing requirements are clear, consistent with project evidence, and low risk, proceed within the formal workflow without ceremonial questions. Resolve repository-answerable unknowns yourself.',
     '- When the goal is clear but requirements are incomplete, classify each remaining unknown as blocking, recommendable, or defaultable. Ask and wait only for blocking decisions that can materially change behavior, scope, acceptance, architecture, data, security, compatibility, or semantic ownership. For recommendable decisions, give bounded options and a clear recommendation. Use a default only when it is low-impact, reversible, consistent with repository conventions, and stated explicitly.',
     `- ${AUTHORIZED_ACTION_GUIDANCE}`,
+    `- ${TEMP_GUIDANCE}`,
     '- A natural-language request explicitly asking for research, a plan, architecture, migration design, or formal acceptance authorizes the `star` planning path without a separate mode-confirmation question. Resolve blocking decisions before execution.',
     '- For governed task work only, if status has no `identity.actorId`, ask for a display name and run `starcode team identity create --name "<display name>"` before creating a session.',
     '- For governed work, if status reports `session`, reuse it. `task: null` and `STARCODE_TASK_REQUIRED` do not make a session stale.',

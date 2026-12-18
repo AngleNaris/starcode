@@ -1,4 +1,5 @@
 import { ACCEPTED_STATE_NARRATIVE_GUIDANCE } from '../../context/accepted-state-narrative-guidance.js';
+import { TEMP_GUIDANCE } from '../../context/temp-guidance.js';
 import type { AgentSpec } from './index.js';
 
 /**
@@ -46,10 +47,12 @@ export const HEAD_COACH_AGENT: AgentSpec = {
 
 ### 1.4 不可逆操作先问
 
-用户能在 30 秒内撤销吗？不能 → 先问。
+${TEMP_GUIDANCE}
+
+除此之外，用户能在 30 秒内撤销吗？不能 → 先问。
 
 需要确认的：
-- 删除多个文件 / 目录
+- 删除上述临时清理范围外的多个文件 / 目录
 - 数据库 schema 变更
 - git force push / reset --hard / branch -D
 - 修改 auth / 权限 / CORS 配置

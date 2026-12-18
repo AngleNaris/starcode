@@ -76,6 +76,7 @@ import {
   teamTransportSet,
   teamTransportStatus,
 } from './commands/team.js';
+import { registerTempCommands } from './commands/temp.js';
 import { runTestProbe } from './commands/test-probe.js';
 import { uninstall } from './commands/uninstall.js';
 import { upgrade, upgradeInternal } from './commands/upgrade.js';
@@ -403,6 +404,7 @@ export function createCliProgram(): Command {
 
   registerPrivacyCommands(program);
   registerSecretCommands(program);
+  registerTempCommands(program);
   program
     .command('review')
     .description('Inspect a review subject without changing task authority')

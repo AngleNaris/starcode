@@ -921,6 +921,12 @@ starcode refresh-style [--root <relative-path>]
 starcode version
 ```
 
+### `starcode temp`
+
+At the Git root, run `starcode temp create .codex/test-42` and retain the returned `id`. Write only disposable logs, build artifacts or screenshots there. After all writers stop, run `starcode temp clean .codex/test-42 --id <id>`. Verified cleanup requires no additional Starcode confirmation. Existing directories cannot be adopted. Host approval still applies.
+
+Use `.codex/tmp`, `.codex/test`, `.codex/build` or `.codex/review-shots` with optional hyphenated lowercase alphanumeric suffixes, a numbered directory such as `.codex/release-016`, or top-level `review-shots`. Keep temporary files inside the reserved directory. See the [cleanup constraints](docs/engineering.md#临时产物).
+
 ### `starcode status`
 
 The default and full JSON views show activation, runtime binding,

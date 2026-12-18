@@ -1,0 +1,2 @@
+export const TEMP_GUIDANCE =
+  'For disposable tests, builds and screenshots, reserve a fresh Git workspace directory with `starcode temp create .codex/tmp-<suffix>` and retain its returned id. Once writers stop, `starcode temp clean <same-path> --id <id>` needs no additional confirmation for this task’s verified artifacts. Never adopt existing directories, include secrets or deliverables, broaden deletion, or work around a host denial. Report any refusal and remaining path.';
