@@ -24,6 +24,7 @@
 | [modules/delivery-hard-gates.md](./modules/delivery-hard-gates.md) | `delivery-hard-gates` | 程序化反偷懒交付硬门禁、Vitest 3 真实断言与 cargo、pytest、node、xunit 测试探针、PNG 去重、KFL 探针与独立复审会话 |
 | [modules/windows-process-supervision.md](./modules/windows-process-supervision.md) | `windows-process-supervision` | 独立 supervisor、Windows Job Object 进程树强清理、无黑框启动器与原子文件/锁恢复 |
 | [modules/v3-init-and-doc-protection.md](./modules/v3-init-and-doc-protection.md) | `v3-init-and-doc-protection` | 默认 V3 初始化、`--dry-run` 三层预览、老文档跨目录无损映射与受管模式 SHA-256 保护 |
+| [modules/code-quality-gates.md](./modules/code-quality-gates.md) | `code-quality-gates` | 多语言代码质量度量引擎、工具链自动探测、受审计豁免、baseline/ratchet 棘轮、`starps` 默认阻断与交付自动质量门禁 |
 
 ### 既有专题契约与进度基线
 

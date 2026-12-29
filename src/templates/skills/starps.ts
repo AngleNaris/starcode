@@ -16,7 +16,7 @@ export const STARPS_SKILL: SkillSpec = {
 
 ## 输入
 
-- \`area\` 可选，但 CLI 只支持固定扫描域：\`all\`、\`deps\`、\`security\`、\`dead-code\`、\`config\`。
+- \`area\` 可选，CLI 支持固定扫描域：\`all\`、\`deps\`、\`security\`、\`dead-code\`、\`config\`、\`quality\`；非交互整改扫描默认启用 \`--fail-on P1\`，命中未纳管/恶化的 P0/P1 问题时返回退出码 \`4\`（可用 \`--fail-on P0|P1|P2|none\` 调整或加 \`--no-baseline\` 忽略存量基线）。
 - 如果用户输入的是目录、模块、功能名或主题，不要把它传给 CLI；先运行默认扫描，再把该输入作为 Step 2 的补充扫描范围。
 - 如果为空，扫描整个项目，优先看根配置、src、tests、README。
 
@@ -36,7 +36,7 @@ const path = require("node:path");
 
 const area = process.argv[2] ?? "";
 const remediate = process.argv[3] === "1";
-const allowedAreas = new Set(["all", "deps", "security", "dead-code", "config"]);
+const allowedAreas = new Set(["all", "deps", "security", "dead-code", "config", "quality"]);
 
 if (area && !allowedAreas.has(area)) {
   console.error("Invalid starps area: " + area + ". Supported areas: " + Array.from(allowedAreas).join(", "));
@@ -88,7 +88,7 @@ NODE
 
 如果 CLI 解析失败，停下来报告错误；不要用手写扫描替代确定性扫描，因为那会让报告格式和严重级别偏离 CLI。
 
-其中 \`AREA\` 默认为空，表示运行默认扫描；也可以设成 \`all\`、\`deps\`、\`security\`、\`dead-code\`、\`config\` 之一。如果用户给的是目录/模块/主题，保持 \`AREA=""\`，让包装器运行默认扫描。如果用户给的是非空非法 area，包装器必须失败，不要静默降级。如果用户要求逐项确认，或者明确说要进入整改审核，设置 \`REMEDIATE=1\`。
+其中 \`AREA\` 默认为空，表示运行默认扫描；也可以设成 \`all\`、\`deps\`、\`security\`、\`dead-code\`、\`config\`、\`quality\` 之一。如果用户给的是目录/模块/主题，保持 \`AREA=""\`，让包装器运行默认扫描。如果用户给的是非空非法 area，包装器必须失败，不要静默降级。如果用户要求逐项确认，或者明确说要进入整改审核，设置 \`REMEDIATE=1\`。老项目存量技术债可通过 \`starcode quality baseline --write\` 建立棘轮基线（新增或恶化仍阻断）。
 
 扫描会生成：
 

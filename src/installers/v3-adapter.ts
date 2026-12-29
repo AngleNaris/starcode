@@ -1663,7 +1663,7 @@ export function renderV3ModeEntry(
   );
   if (mode === 'star' || mode === 'starsolo')
     actions.push(
-      '- Planning policy 3 completion requires delivery proof in the original verification ledger: list every affected component/path/state; run `starcode probe-tests --file <input.json> --json` for Vitest 3 assertions (argv) or managed test results (adapter: cargo, pytest, node, xunit). UI states require decoded nonblank PNGs with distinct pixel hashes. Installed KFL requires `probe-kfl` and its actual audit receipt. Missing tools or evidence remain incomplete.',
+      '- Planning policy 3 completion requires delivery proof in the original verification ledger: list every affected component/path/state; pass the automatic `codeQuality` ratchet gate (and optional `starcode probe-quality --file <input.json> --json` in `proof.quality`); run `starcode probe-tests --file <input.json> --json` for Vitest 3 assertions (argv) or managed test results (adapter: cargo, pytest, node, xunit). UI states require decoded nonblank PNGs with distinct pixel hashes. Installed KFL requires `probe-kfl` and its actual audit receipt. Missing tools or evidence remain incomplete.',
       '- An independent reviewer with an actor different from the executor must submit `workflow delivery <TaskRef> proof --file <proof.json> --expected-revision <n>` from their own explicit session. The proof binds current HEAD, content digest, reports and screenshots. A self-declared reviewer label or a successful command exit cannot replace this gate; inspect and check again before complete. Historical planning policies retain their recorded commitments.',
     );
   return sealModeContent(
@@ -1823,8 +1823,8 @@ const V3_MODE_DEFINITIONS: Record<
     purpose: 'scan project health and review bounded remediation',
     contextPurpose: 'review',
     actions: [
-      '- Run `starcode starps [area]` through the same public command entry (`all`, `deps`, `security`, `dead-code`, or `config`).',
-      '- Add `--remediate` only when the operator explicitly requests an interactive remediation review.',
+      '- Run `starcode starps [area]` through the same public command entry (`all`, `deps`, `security`, `dead-code`, `config`, or `quality`); scans block on unbaselined P0/P1 issues by default (`--fail-on P0|P1|P2|none`, `--no-baseline`).',
+      '- Add `--remediate` only when the operator explicitly requests an interactive remediation review; use `starcode quality baseline --write` only when recording an approved legacy debt baseline.',
     ],
   },
   starsolo: {

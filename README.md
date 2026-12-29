@@ -28,7 +28,7 @@ Starcode 是公开的工程技能包，CLI、状态目录、环境变量和模�
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg?style=flat-square" alt="许可证：AGPL-3.0" /></a>
-  <img src="https://img.shields.io/badge/status-Continuity%20v0.6.14-2f855a?style=flat-square" alt="状态：starcode Continuity v0.6.14" />
+  <img src="https://img.shields.io/badge/status-Continuity%20v0.6.15-2f855a?style=flat-square" alt="状态：starcode Continuity v0.6.15" />
   <img src="https://img.shields.io/badge/platforms-Claude%20Code%20%7C%20Cursor%20%7C%20Codex%20%7C%20Copilot%20%7C%20ZCode%20%7C%20Kimi%20Code%20%7C%20Qoder%20%7C%20DeepSeek%20Harness-5865F2?style=flat-square" alt="平台：Claude Code、Cursor、ChatGPT 桌面端 Codex、Codex CLI、GitHub Copilot、ZCode、Kimi Code、Qoder、DeepSeek Harness" />
 </p>
 
@@ -93,7 +93,7 @@ starcode 不是 Claude Code、Cursor、Codex 或 Copilot 的替代品。它是�
 - **可恢复的交付与重构**：支持 delivery record、checkpoint、reframe 和 operation recovery，避免中断后把半完成状态当成最终结果。
 - **支持团队上下文**：`/starteam` 通过 `.starcode/shared/` 的类型化实体共享已确认信息。
 - **维护项目术语和决策**：通过用户确认的 glossary、shared decisions 和 TaskRef 减少跨会话、多代理协作中的语义漂移。
-- **扫描项目健康度**：`starcode starps` 检测陈旧 TODO、未使用依赖、风险依赖、混用图标系统和硬编码设计值。
+- **扫描项目健康度与代码质量棘轮**：`starcode starps`（默认对未纳管 P0/P1 问题返回非零阻断码 `4`）与 `starcode quality` 自动检测超长函数（`>60` 行）、深嵌套（`>3` 层）、多参数（`>4` 个）、圈复杂度、巨型文件（`>=800/1200/2500` 行）、UI 组件/Hook 膨胀、重复代码块、未使用导入/空 `catch`/死代码、多生态风险依赖与项目工具链（lint/format/typecheck/build/test/coverage），并通过 `baseline/ratchet` 兼顾老项目存量债务与增量零恶化。
 
 ### 前后对比
 
@@ -176,7 +176,7 @@ requirements、plan、review、verification 和完成门禁维持。
 
 ## 安装方法
 
-**状态**：starcode Continuity v0.6.14。Claude Code、Cursor、ChatGPT 桌面端中的
+**状态**：starcode Continuity v0.6.15。Claude Code、Cursor、ChatGPT 桌面端中的
 Codex、Codex CLI、GitHub Copilot、ZCode、Kimi Code、Qoder 和 DeepSeek Harness adapter 均已接入。
 
 构建机需要 Node.js >=22.5：运行 `npm ci`、`npm run build`、`npm run pack:skill`。
@@ -754,7 +754,7 @@ transport 和各平台 bootstrap/原 mode 入口的实际就绪状态。编码 A
 以下是简化输出示例：
 
 ```text
-starcode v0.6.14
+starcode v0.6.15
 
 Project:     my-app
 Runtime:     ready

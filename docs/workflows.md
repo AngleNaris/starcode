@@ -158,7 +158,7 @@ starcode workflow complete <TASK_REF> --expected-revision <N> --session <SESSION
 starcode workflow delivery <TASK_REF> publication --json
 ```
 
-check 检查证据、计划回写、任务文件提交及范围，complete 仍重新执行原有 authority/子任务/repair/claim 门禁。范围外未提交文件不要求加入本任务提交，但必须先移出当前 checkout、stash 或单独提交，因为它可能参与本次验证；同一文件内的他人改动仍需人工区分。基线之后的范围外提交会被拒绝，需处理或重新确认范围，不能静默归为本任务。后置读取失败返回 `inspection_failed` 及原始 diagnostic，不再误报为 delivery record stale。
+`check` 检查证据、变更文件代码质量棘轮门禁（`code_quality_incomplete`）、计划回写、任务文件提交及范围，`complete` 仍重新执行原有 authority/子任务/repair/claim 门禁。老项目可预先执行 `starcode quality baseline --write` 记录存量债务快照，使历史未恶化项放行而新增/恶化项立即阻断；凡改动触及 `mandatoryReviewTargets` 高压力文件，复审报告必须核验实测规模/Hook 度量与修改意图。范围外未提交文件不要求加入本任务提交，但必须先移出当前 checkout、stash 或单独提交，因为它可能参与本次验证；同一文件内的他人改动仍需人工区分。基线之后的范围外提交会被拒绝，需处理或重新确认范围，不能静默归为本任务。后置读取失败返回 `inspection_failed` 及原始 diagnostic，不再误报为 delivery record stale。
 
 `publication` 只查询现有 upstream，不 fetch、push 或设置 remote；结果为 published、unpublished 或 unverified。没有 remote/上游或 push 失败不属于业务阻塞，报告“交付未发布”；查询失败不能冒称已发布。shared 的业务分支发布不等同于 Continuity transport 同步，保留既有显式同步和 fence 协议。
 

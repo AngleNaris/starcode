@@ -16,9 +16,12 @@
   "components": [{"id":"editor","paths":["src/editor.tsx"],"kind":"ui","states":["empty","loaded"]}],
   "tests": [{"component":"editor","state":"empty","report":{"path":".starcode/local/evidence/empty.json","sha256":"64位十六进制"}}],
   "screenshots": [{"component":"editor","state":"empty","image":{"path":".starcode/local/evidence/empty.png","sha256":"64位十六进制"}}],
-  "kfl": null
+  "kfl": null,
+  "quality": {"path":".starcode/local/quality-probes/<uuid>/report.json","sha256":"64位十六进制"}
 }
 ```
+
+`quality` 可选（`null` 或省略时，门禁仍自动对本次变更文件运行内置代码质量棘轮校验，存在新增或恶化的 P0/P1 质量违规直接触发 `code_quality_incomplete` / `STARCODE_CODE_QUALITY_GATE_FAILED` 阻断完工）。运行 `starcode probe-quality --file quality.json --json`（输入 `{head, changeDigest, base?, files?, runTools?: true, tools?}`）可在 `.starcode/local/quality-probes/<uuid>/report.json` 生成绑定当前 `head` 与 `changeDigest` 的质量与外部工具链执行回执，将返回的 `report` 对象填入 `proof.quality`。当变更触及 `mandatoryReviewTargets`（如 `>=800` 行巨型文件、超 60 行函数或高密度 Hook 组件）时，独立复审必须核对实测指标与修改意图。详见 [code-quality.md](code-quality.md)。
 
 每个状态都需要对应的 tests 行，UI 还需要截图行；示例须补齐 loaded 状态才能通过。路径必须在项目内、无链接、文件 SHA-256 必须一致。PNG 会完整解码并检查空白，去重使用解码后像素摘要，重新编码同一张图也不能蒙混过关。
 

@@ -36,9 +36,15 @@ UI 工作运行 `starcode design context --json`，读取 `optionalSkills` 返�
 
 沿用既有体系走 Inherit；新方向走 Explore，在需要决定时提供方案并等待选择；单项素材走 Asset。读取已安装 KFL 的入口与工作流集成，保留操作频次分层、组件状态契约、全组件真实交互和逐像素检查。保留原 TaskRef、requirements、policy 和模块计划。技能缺失时明确报告并继续 Starcode 通用验收，不擅自安装或复制外部技能。
 
+## 代码质量门禁与存量棘轮
+
+`starcode quality check` 与 `starcode starps` 内置多语言（TS/JS/TSX/JSX/Vue/Rust/Python）结构质量度量与工具链探测：覆盖文件规模（`>=800/1200/2500` 行）、函数规模（`>60/200` 行）、嵌套深度（`>3` 层）、参数个数（`>4` 个）、圈复杂度（`>15`）、UI 组件规模（`>300` 行）与 Hook 密度（总 Hook `>15`、`useState >10`、`useEffect >6`、依赖项 `>8`）、重复代码块、未使用导入/空 `catch`/死代码及高危依赖。`starps` 非交互整改扫描默认按 `--fail-on P1` 在命中未纳管问题时返回退出码 `4`；缺少外部工具时如实报告 `tool_unavailable` / `unconfigured`，绝不假装通过。
+
+老项目先执行 `starcode quality baseline --write` 建立棘轮基线（历史项未恶化放行，新增或恶化即阻断；减债后用 `--ratchet` 单向收紧）。豁免仅限策略文件声明且必带理由、审批人与有效 `expiresAt`，不支持源码内联忽略注释。详见 [代码质量与棘轮基线](references/code-quality.md)。
+
 ## 完工证据
 
-正式模块交付必须登记受影响组件、代码路径、状态及对应测试。通过 `probe-tests --file <input.json> --json` 生成测试报告：支持 Vitest 3（argv，捕获真实断言）、cargo、pytest、node（可选 stripTypes）和 xunit。原生框架核验受管运行结果，不推断断言数。见 [测试与证明](references/delivery-proof.md)。UI 每个受影响状态提供实际操作后的 PNG；门禁重新读取、解码，拒绝空白和跨状态复用像素。图片有效不等于审美通过，仍须亲自查看。
+正式模块交付必须登记受影响组件、代码路径、状态及对应测试，并通过变更文件的自动 `codeQuality` 棘轮门禁（可选运行 `probe-quality --file <input.json> --json` 将结构质量与工具链执行回执绑入 `proof.quality`）。通过 `probe-tests --file <input.json> --json` 生成测试报告：支持 Vitest 3（argv，捕获真实断言）、cargo、pytest、node（可选 stripTypes）和 xunit。原生框架核验受管运行结果，不推断断言数。见 [测试与证明](references/delivery-proof.md)。UI 每个受影响状态提供实际操作后的 PNG；门禁重新读取、解码，拒绝空白和跨状态复用像素。图片有效不等于审美通过，仍须亲自查看。
 
 已安装宿主级 KFL 的 UI 任务通过 `starcode probe-kfl --manifest affected.json --json` 执行每个申报状态（默认仅信任宿主级安装，拒绝项目内遮蔽副本与符号链接，自动使用本次运行独占 `--output-root`）。每状态需有通过的交互断言、与账本一致的 PNG，以及 focus、action-hierarchy、overflow-occlusion、surface 四项基础探针通过记录（KFL 2.2 新增的 `micro-geometry` 等补充探针同样逐项校验失败与覆盖，旧四类回执继续兼容）。缺项、违规、工具实现被篡改或未测均阻断。将回执放入 `proof.kfl`，适用的既有 grid 回执放入 `proof.kfl.grid`。
 

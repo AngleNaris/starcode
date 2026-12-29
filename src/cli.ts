@@ -42,6 +42,7 @@ import {
 import { registerPrivacyCommands } from './commands/privacy.js';
 import { registerProgressCommands } from './commands/progress.js';
 import { projectUpgrade } from './commands/project.js';
+import { registerQualityCommands } from './commands/quality.js';
 import { refreshProject } from './commands/refresh-project.js';
 import { refreshStyle } from './commands/refresh-style.js';
 import { reviewInspect } from './commands/review.js';
@@ -405,6 +406,7 @@ export function createCliProgram(): Command {
   registerPrivacyCommands(program);
   registerSecretCommands(program);
   registerTempCommands(program);
+  registerQualityCommands(program);
   program
     .command('review')
     .description('Inspect a review subject without changing task authority')
@@ -1427,11 +1429,32 @@ export function createCliProgram(): Command {
 
   program
     .command('starps [area]')
-    .description('Run deterministic preseason health scan')
+    .description(
+      'Run deterministic preseason health and code-quality scan (blocks on P0/P1 by default)',
+    )
     .option('--json', 'Output as JSON (for scripts)')
     .option('--remediate', 'Review scan issues with y/n/skip prompts')
-    .action(async (area, options) => {
-      const code = await starps(process.cwd(), area ?? 'all', options);
+    .option(
+      '--fail-on <severity>',
+      'Blocking severity threshold: P0, P1, P2, or none (default: P1)',
+    )
+    .option(
+      '--no-baseline',
+      'Ignore recorded quality baseline debt when evaluating scan gate',
+    )
+    .action(async (area, options, cmd: Command) => {
+      const rawArgs =
+        cmd.parent &&
+        'rawArgs' in cmd.parent &&
+        Array.isArray(cmd.parent.rawArgs)
+          ? cmd.parent.rawArgs
+          : [];
+      const noBaseline =
+        rawArgs.includes('--no-baseline') || options.baseline === false;
+      const code = await starps(process.cwd(), area ?? 'all', {
+        ...options,
+        noBaseline,
+      });
       process.exitCode = code;
     });
 

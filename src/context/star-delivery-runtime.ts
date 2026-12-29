@@ -12,6 +12,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { replaceFileAtomically } from '../runtime/atomic-file.js';
 import { readCheckoutCodeHead } from '../runtime/project-runtime.js';
+import { runCodeQualityCheck } from '../system/code-quality.js';
 import { digestCanonicalJson } from './canonical.js';
 import {
   type DeliveryProofReviewAssessment,
@@ -48,6 +49,7 @@ export type StarFinalizationBlockerCode =
   | 'review_incomplete'
   | 'verification_incomplete'
   | 'execution_incomplete'
+  | 'code_quality_incomplete'
   | 'delivery_record_stale'
   | 'inspection_failed'
   | 'committed_outside_scope'
@@ -640,6 +642,41 @@ export async function inspectStarDelivery(
       })),
     );
   }
+  const changedSubjectFiles = [
+    ...new Set([...committedChanges, ...dirtyFiles]),
+  ].filter(
+    (file) =>
+      !file.startsWith('.starcode/') &&
+      file !== bound.source.path &&
+      file !== '项目进度.html',
+  );
+  const qualityCheck = await runCodeQualityCheck(root, {
+    scope: 'changed',
+    files: changedSubjectFiles,
+    ...(bound.source.baseHead ? { baseRef: bound.source.baseHead } : {}),
+    includeToolInspection: true,
+    runTools: false,
+  });
+  if (!qualityCheck.report.gate.passed) {
+    finalization.status = 'incomplete';
+    const blockingFiles = [
+      ...new Set(
+        qualityCheck.report.findings
+          .filter(
+            (f) => f.disposition === 'new' || f.disposition === 'regressed',
+          )
+          .map((f) => f.file),
+      ),
+    ];
+    finalization.blockers.push({
+      code: 'code_quality_incomplete',
+      status: 'blocked',
+      nextAction:
+        'Fix blocking code-quality findings in changed files (or record an audited legacy baseline without regression) before completing delivery.',
+      files: blockingFiles,
+      diagnostic: qualityCheck.report.gate.reasons.slice(0, 3).join('; '),
+    });
+  }
   let reviewBoundary: DeliveryProofReviewAssessment | null = null;
   try {
     reviewBoundary = await evaluateDeliveryProof(root, {
@@ -647,12 +684,7 @@ export async function inspectStarDelivery(
       head,
       changeDigest: subject.contentDigest,
       executorActorId: task.metadata.ownerActorId,
-      changedPaths: [...new Set([...committedChanges, ...dirtyFiles])].filter(
-        (file) =>
-          !file.startsWith('.starcode/') &&
-          file !== bound.source.path &&
-          file !== '项目进度.html',
-      ),
+      changedPaths: changedSubjectFiles,
       readBaseSource: async (file) => {
         const base = bound.source.baseHead;
         if (!base || !/^[a-f0-9]{40,64}$/.test(base)) return undefined;
@@ -680,6 +712,13 @@ export async function inspectStarDelivery(
     subject,
     head,
     executionGate,
+    codeQuality: {
+      status: qualityCheck.report.gate.passed ? 'passed' : 'blocked',
+      gate: qualityCheck.report.gate,
+      summary: qualityCheck.report.summary,
+      mandatoryReviewTargets: qualityCheck.report.mandatoryReviewTargets,
+      coverageGaps: qualityCheck.report.coverageGaps,
+    },
     source: bound.source,
     pendingCommit,
     outsideScopeDirty,
@@ -917,6 +956,11 @@ export async function assertStarDeliveryReady(
   if (verification)
     throw new Error(
       `STARCODE_STAR_VERIFICATION_INCOMPLETE: ${verification.status}; ${verification.nextAction}`,
+    );
+  const qualityBlocker = blocker('code_quality_incomplete');
+  if (qualityBlocker)
+    throw new Error(
+      `STARCODE_STAR_CODE_QUALITY_BLOCKED: ${qualityBlocker.diagnostic ?? qualityBlocker.nextAction}`,
     );
   const review = blocker('review_incomplete');
   if (review)

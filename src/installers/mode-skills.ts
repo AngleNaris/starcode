@@ -754,9 +754,9 @@ const MODE_META: Record<ModeName, ModeMeta> = {
     workflow: [
       '## Workflow',
       '',
-      '1. Run `starcode starps [area]` to scan for tech debt, unused dependencies,',
-      '   security issues, dead code, and config drift.',
-      '2. Supported areas: all, deps, security, dead-code, config.',
+      '1. Run `starcode starps [area]` to scan for tech debt, code quality violations,',
+      '   unused dependencies, security issues, dead code, and config drift (exits 4 on unbaselined P0/P1 issues by default; customize via `--fail-on P0|P1|P2|none` or `--no-baseline`).',
+      '2. Supported areas: all, deps, security, dead-code, config, quality.',
       '3. Treat scan output as triage data — do not remediate without clear',
       '   user approval for each item.',
       '4. Present findings as a prioritized list with severity and recommendation.',

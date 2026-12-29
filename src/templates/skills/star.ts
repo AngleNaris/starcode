@@ -17,7 +17,7 @@ delivery requirements 的每个必需验收项都必须用 \`verificationSurface
 
 ## 完整审核与检查对齐
 
-审核始终使用原任务、批准基线和既有 policy。用 \`starcode review inspect --base <明确基线> --json\` 收集清单；不能猜测 PR base，清单也不代表完成语义审查。覆盖全部实现、测试、CI、配置、依赖、生成源、契约文档、删除和重命名；按行为链路分组并补齐未分组文件，主动读取正文、调用方和组间契约。报告保留已审、未审、排除理由、检查失败和环境缺口。文件表完整、工具退出 0 或 reviewer 自述不能代替验收证据。
+审核始终使用原任务、批准基线和既有 policy。用 \`starcode review inspect --base <明确基线> --json\` 收集清单，并用 \`starcode quality check --scope changed --base <明确基线> --json\`（及 \`delivery inspect\` 的 \`codeQuality\` / \`mandatoryReviewTargets\`）核对函数 >60 行、嵌套 >3 层、参数 >4 个、圈复杂度 >15、文件 >=800/1200/2500 行、UI 组件与 Hook 膨胀、重复块、死代码与豁免有效期；不能猜测 PR base，清单也不代表完成语义审查。覆盖全部实现、测试、CI、配置、依赖、生成源、契约文档、删除和重命名；按行为链路分组并补齐未分组文件，主动读取正文、调用方和组间契约。报告保留已审、未审、排除理由、检查失败和环境缺口（\`tool_unavailable\` / \`unconfigured\` 不得算通过）。文件表完整、工具退出 0 或 reviewer 自述不能代替验收证据。
 
 调用 starba 的审核流程不创建诊断 child、不切换 mode、不授予修复权。只在真正需要独立根因诊断时使用原 child 协议；父快照失效后不能循环重建子任务，也不能拿子 outcome 代替父验收。delivery 保留一次模块总审及必要定向复核；旧任务保留原有领域、step、账本和完成协议，不叠加另一套总审。新增清单内容写入报告或已支持证据文本，不向严格 ledger 增加未支持字段。
 

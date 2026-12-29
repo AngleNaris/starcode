@@ -59,6 +59,7 @@ try {
     if (starFiles.has(relativePath) || starbaFiles.has(relativePath)) {
       assertContainsAll(relativePath, content, [
         'starcode review inspect --base <approved-base-ref> --json',
+        'starcode quality check --scope changed --base <approved-base-ref> --json',
         'Keep every actionable required finding',
         'npm run check',
         'unverified acceptance',

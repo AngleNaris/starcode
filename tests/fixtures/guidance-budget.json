@@ -3,66 +3,66 @@
   "budgets": {
     "claude-code": {
       "bootstrap": 1885,
-      "starba": 3107,
-      "star": 7884,
+      "starba": 3160,
+      "star": 7964,
       "starteam": 1996,
-      "starps": 816,
+      "starps": 876,
       "starsolo": 1821
     },
     "codex": {
       "bootstrap": 1945,
-      "starba": 3173,
-      "star": 7957,
+      "starba": 3221,
+      "star": 8037,
       "starteam": 2062,
-      "starps": 816,
+      "starps": 876,
       "starsolo": 1885
     },
     "cursor": {
       "bootstrap": 1870,
-      "starba": 3084,
-      "star": 7849,
+      "starba": 3142,
+      "star": 7922,
       "starteam": 1978,
-      "starps": 809,
+      "starps": 869,
       "starsolo": 1809
     },
     "copilot": {
       "bootstrap": 1878,
-      "starba": 3097,
-      "star": 7866,
+      "starba": 3156,
+      "star": 7945,
       "starteam": 1992,
-      "starps": 818,
+      "starps": 873,
       "starsolo": 1816
     },
     "zcode": {
       "bootstrap": 1945,
-      "starba": 3173,
-      "star": 7957,
+      "starba": 3221,
+      "star": 8037,
       "starteam": 2062,
-      "starps": 816,
+      "starps": 876,
       "starsolo": 1885
     },
     "kimi-code": {
       "bootstrap": 1945,
-      "starba": 3173,
-      "star": 7957,
+      "starba": 3221,
+      "star": 8037,
       "starteam": 2062,
-      "starps": 816,
+      "starps": 876,
       "starsolo": 1885
     },
     "qoder": {
       "bootstrap": 1951,
-      "starba": 3096,
-      "star": 7866,
+      "starba": 3152,
+      "star": 7940,
       "starteam": 1994,
-      "starps": 816,
-      "starsolo": 1813
+      "starps": 876,
+      "starsolo": 1816
     },
     "dsh": {
       "bootstrap": 1881,
-      "starba": 3115,
-      "star": 7883,
+      "starba": 3163,
+      "star": 7960,
       "starteam": 2007,
-      "starps": 830,
+      "starps": 885,
       "starsolo": 1828
     }
   }

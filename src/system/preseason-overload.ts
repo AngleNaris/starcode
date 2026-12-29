@@ -4,6 +4,7 @@ import type { PreseasonIssue } from './preseason.js';
 
 export const OVERLOAD_SOFT_LINE_THRESHOLD = 800;
 export const OVERLOAD_STRONG_LINE_THRESHOLD = 1200;
+export const OVERLOAD_CRITICAL_LINE_THRESHOLD = 2500;
 export const MAX_OVERLOAD_ISSUES = 5;
 
 const STREAM_CHUNK_BYTES = 64 * 1024;
@@ -17,7 +18,11 @@ export const OVERLOAD_SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
   '.cjs',
   '.vue',
   '.svelte',
+  '.rs',
+  '.py',
+  '.go',
   '.css',
+  '.scss',
 ]);
 
 interface FileLineCount {
@@ -110,25 +115,26 @@ export async function scanOverloadedFiles(
   hits.sort((a, b) => b.lines - a.lines || a.file.localeCompare(b.file));
 
   return hits.slice(0, MAX_OVERLOAD_ISSUES).map((hit, index) => {
+    const critical = hit.lines >= OVERLOAD_CRITICAL_LINE_THRESHOLD;
     const strong = hit.lines >= OVERLOAD_STRONG_LINE_THRESHOLD;
+    const severity = critical ? 'P0' : strong ? 'P1' : 'P2';
+    const tier = critical ? 'critical' : strong ? 'strong' : 'soft';
+    const threshold = critical
+      ? OVERLOAD_CRITICAL_LINE_THRESHOLD
+      : strong
+        ? OVERLOAD_STRONG_LINE_THRESHOLD
+        : OVERLOAD_SOFT_LINE_THRESHOLD;
     return {
-      id: strong
-        ? `architecture-overload-strong-${index + 1}`
-        : `architecture-overload-soft-${index + 1}`,
-      severity: strong ? 'P1' : 'P2',
+      id: `architecture-overload-${tier}-${index + 1}`,
+      severity,
       type: 'architecture',
-      title: strong
-        ? `Overloaded file (strong pressure: >=${OVERLOAD_STRONG_LINE_THRESHOLD} lines)`
-        : `Overloaded file (soft pressure: >=${OVERLOAD_SOFT_LINE_THRESHOLD} lines)`,
+      title: `Overloaded file (${tier} pressure: >=${threshold} lines)`,
       file: hit.file,
-      detail: `${hit.file} has ${hit.lines} lines (${
-        strong
-          ? `>=${OVERLOAD_STRONG_LINE_THRESHOLD} strong`
-          : `>=${OVERLOAD_SOFT_LINE_THRESHOLD} soft`
-      } complexity pressure threshold).`,
-      recommendation: strong
-        ? 'Classify edit intent before touching this file; extract a cohesive owner or split responsibilities instead of growing it in place.'
-        : 'Avoid adding new responsibilities in place; prefer wiring-only/local fixes or extract a focused helper when editing this file.',
+      detail: `${hit.file} has ${hit.lines} lines (>=${threshold} ${tier} complexity pressure threshold).`,
+      recommendation:
+        critical || strong
+          ? 'Classify edit intent before touching this file; extract a cohesive owner or split responsibilities instead of growing it in place.'
+          : 'Avoid adding new responsibilities in place; prefer wiring-only/local fixes or extract a focused helper when editing this file.',
     };
   });
 }

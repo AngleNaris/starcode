@@ -3,6 +3,10 @@ import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseSchemaManifest } from '../context/manifest.js';
 import {
+  type QualityFailOn,
+  severityMeetsFailOn,
+} from '../system/code-quality-types.js';
+import {
   type PreseasonRemediationResult,
   type PreseasonReport,
   runPreseasonRemediation,
@@ -13,11 +17,14 @@ export const EXIT_OK = 0;
 export const EXIT_NOT_INITIALIZED = 1;
 export const EXIT_SCAN_FAILED = 2;
 export const EXIT_INVALID_ARG = 3;
+export const EXIT_ISSUES_FOUND = 4;
 
 export interface StarpsOptions {
   json?: boolean;
   remediate?: boolean;
   answers?: string[];
+  failOn?: string;
+  noBaseline?: boolean;
 }
 
 export async function starps(
@@ -55,12 +62,26 @@ export async function starps(
     return EXIT_NOT_INITIALIZED;
   }
 
+  const failOn = resolveStarpsFailOn(options);
+  if (failOn === null) {
+    const message = `invalid --fail-on value: ${options.failOn}. Expected P0, P1, P2, or none.`;
+    if (options.json) {
+      console.log(
+        JSON.stringify({ error: 'invalid argument', message }, null, 2),
+      );
+    } else {
+      console.error(`✗  ${message}`);
+    }
+    return EXIT_INVALID_ARG;
+  }
+
   let report: PreseasonReport;
   try {
     report = await runPreseasonScan(rootDir, area, {
       storageRoot: v3Initialized
         ? path.join(rootDir, '.starcode', 'local')
         : undefined,
+      ignoreBaseline: Boolean(options.noBaseline),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -120,9 +141,20 @@ export async function starps(
     }
   }
 
+  const blockingIssues = report.issues.filter((issue) =>
+    severityMeetsFailOn(issue.severity, failOn),
+  );
+  const gate = {
+    failOn,
+    passed: blockingIssues.length === 0,
+    blockingCount: blockingIssues.length,
+    baselinedCount: report.baselinedIssueCount ?? 0,
+  };
+  const exitCode = gate.passed ? EXIT_OK : EXIT_ISSUES_FOUND;
+
   if (options.json) {
-    console.log(JSON.stringify({ ...report, remediation }, null, 2));
-    return EXIT_OK;
+    console.log(JSON.stringify({ ...report, gate, remediation }, null, 2));
+    return exitCode;
   }
 
   const p0 = report.issues.filter((issue) => issue.severity === 'P0').length;
@@ -133,6 +165,9 @@ export async function starps(
   console.log(`Area:     ${report.area}`);
   console.log(
     `Issues:   ${report.issues.length} total (P0 ${p0}, P1 ${p1}, P2 ${p2})`,
+  );
+  console.log(
+    `Gate:     ${gate.passed ? 'PASSED' : 'BLOCKED'} (fail-on ${gate.failOn}, blocking ${gate.blockingCount}, baselined ${gate.baselinedCount})`,
   );
   console.log(`Report:   ${path.relative(rootDir, report.reportPath)}`);
   console.log(`Issue DB: ${path.relative(rootDir, report.issueDbPath)}`);
@@ -154,7 +189,21 @@ export async function starps(
       `  Issue DB: ${path.relative(rootDir, remediation.issueDbPath)}`,
     );
   }
-  return EXIT_OK;
+  return exitCode;
+}
+
+function resolveStarpsFailOn(options: StarpsOptions): QualityFailOn | null {
+  if (options.failOn === undefined) {
+    return options.remediate ? 'none' : 'P1';
+  }
+  const norm =
+    options.failOn.toLowerCase() === 'none'
+      ? 'none'
+      : options.failOn.toUpperCase();
+  if (norm === 'P0' || norm === 'P1' || norm === 'P2' || norm === 'none') {
+    return norm;
+  }
+  return null;
 }
 
 async function runRemediation(

@@ -113,8 +113,13 @@ CMD、PowerShell 和 Git Bash 中执行 smoke。其他系统运行准备检查�
 `release:check` 保留额外的发布、打包安装与跨 clone 验证，不要求每次日常修复重复发布演练。
 
 完整审查必须包含测试、CI、配置、依赖、生成源和契约文档，追查受影响调用方及删除行为。
-使用明确的批准基线运行 `starcode review inspect --base <ref> --json` 可取得只读文件清单；
-成功只表示采集，报告仍须说明行为覆盖、发现与未验证项。必修问题不限制数量，修复后做
+使用明确的批准基线运行 `starcode review inspect --base <ref> --json` 可取得只读文件清单，
+并配合 `starcode quality check --scope changed --base <ref> --json`（或 `starcode probe-quality`）
+校验函数规模（`>60` 行）、嵌套深度（`>3` 层）、参数个数（`>4` 个）、圈复杂度（`>15`）、
+文件规模（`>=800/1200/2500` 行）、UI 组件/Hook 密度、重复代码块、死代码与高危依赖；
+缺少外部工具时如实保持 `tool_unavailable` / `unconfigured` 缺口，老项目可通过
+`starcode quality baseline --write` 建立存量棘轮基线（新增或恶化即阻断）。
+清单采集成功不等于语义审查或代码验收通过，必修问题不限制数量，修复后做
 定向复核；本地通过、上游包含提交和准确提交的远端 CI 通过是不同证据。
 
 TDD 按风险执行：可复现缺陷先确认目标失败再修复；适用的新行为测试先行；文档和保持

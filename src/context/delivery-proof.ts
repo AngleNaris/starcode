@@ -2,8 +2,11 @@ import { createHash } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { verifyQualityProbeReceipt } from '../commands/quality.js';
 import { executionCommandDigest } from '../runtime/execution-runner.js';
 import { readSession } from '../runtime/session.js';
+import type { MandatoryReviewTarget } from '../system/code-quality-types.js';
+import { runCodeQualityCheck } from '../system/code-quality.js';
 import {
   type DetectOptionalSkillsOptions,
   type OptionalSkillSource,
@@ -58,6 +61,11 @@ export interface ExternalReviewAttestationVerifier {
 
 export interface DeliveryProofReviewAssessment {
   kflCoverage?: { complete: boolean; gaps: unknown[] };
+  qualityGate?: {
+    verifiedFromReceipt: boolean;
+    blockingCount: number;
+    mandatoryReviewTargets: MandatoryReviewTarget[];
+  };
   independenceLevel: ReviewIndependenceLevel;
   independenceVerified: boolean;
   isolationBoundary:
@@ -114,6 +122,7 @@ export interface DeliveryProof {
     image: ProofFile;
   }>;
   kfl: null | (KflReceipt & { grid?: KflReceipt });
+  quality?: ProofFile | null;
 }
 
 export interface VerifyDeliveryProofInput {
@@ -288,6 +297,7 @@ export function parseDeliveryProof(value: unknown): DeliveryProof {
       'tests',
       'screenshots',
       'kfl',
+      'quality',
     ],
     'delivery proof',
   );
@@ -419,6 +429,10 @@ export function parseDeliveryProof(value: unknown): DeliveryProof {
         throw new Error('STARCODE_KFL_INPUT_INVALID');
     }
   }
+  let quality: DeliveryProof['quality'];
+  if (value.quality !== undefined) {
+    quality = value.quality === null ? null : file(value.quality);
+  }
   return {
     version: 1,
     head: String(value.head),
@@ -433,6 +447,7 @@ export function parseDeliveryProof(value: unknown): DeliveryProof {
     tests,
     screenshots,
     kfl,
+    ...(quality !== undefined ? { quality } : {}),
   };
 }
 
@@ -594,6 +609,11 @@ export async function evaluateDeliveryProof(
     proof,
     review,
     input.externalReviewVerifier,
+  );
+  reviewAssessment.qualityGate = await evaluateDeliveryQualityGate(
+    root,
+    proof,
+    input.changedPaths,
   );
 
   const ui = proof.components.filter(
@@ -904,6 +924,47 @@ export async function evaluateDeliveryProof(
     );
   }
   return reviewAssessment;
+}
+
+async function evaluateDeliveryQualityGate(
+  root: string,
+  proof: DeliveryProof,
+  changedPaths: string[] | undefined,
+): Promise<NonNullable<DeliveryProofReviewAssessment['qualityGate']>> {
+  if (proof.quality) {
+    const receiptReport = await verifyQualityProbeReceipt(root, proof.quality, {
+      head: proof.head,
+      changeDigest: proof.changeDigest,
+    });
+    return {
+      verifiedFromReceipt: true,
+      blockingCount: receiptReport.gate.blockingCount,
+      mandatoryReviewTargets: receiptReport.mandatoryReviewTargets,
+    };
+  }
+  if (!changedPaths || changedPaths.length === 0) {
+    return {
+      verifiedFromReceipt: false,
+      blockingCount: 0,
+      mandatoryReviewTargets: [],
+    };
+  }
+  const { report } = await runCodeQualityCheck(root, {
+    scope: 'changed',
+    files: changedPaths,
+    includeToolInspection: false,
+    includeDependencySecurity: true,
+  });
+  if (!report.gate.passed) {
+    throw new Error(
+      `STARCODE_CODE_QUALITY_GATE_FAILED: ${report.gate.reasons[0] ?? `${report.gate.blockingCount} blocking violation(s)`}`,
+    );
+  }
+  return {
+    verifiedFromReceipt: false,
+    blockingCount: 0,
+    mandatoryReviewTargets: report.mandatoryReviewTargets,
+  };
 }
 
 /** Re-read artifacts on every completion, including images and live host skills. */

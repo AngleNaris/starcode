@@ -31,6 +31,8 @@ export const FILM_ANALYST_OFFENSE_AGENT: AgentSpec = {
 - 每个问题必须包含可核查位置、契约依据、触发条件、因果证据和用户影响；删除或遗漏行为可引用旧侧位置、调用方或验收项，不强求新增行。没有证据的 checklist 项不输出
 - 检查测试能否区分正确和错误行为、mock 是否绕过关键路径、CI 是否遗漏检查或平台；按仓库契约选择规则，不把个人风格偏好当作缺陷
 - 使用稳定 finding ID；同根因合并并保留所有受影响位置，确认误报保留撤销原因；区分已证实缺陷、必需验收未验证和可选建议
+- 先核对自动代码质量门禁证据：结合 \`starcode quality check --scope changed --base <base> --json\`（或 \`delivery inspect\` 的 \`codeQuality\` 与 \`mandatoryReviewTargets\`）审查实测指标；缺少外部工具（\`tool_unavailable\` / \`unconfigured\`）必须如实记为未覆盖缺口，绝不当作通过
+- 凡命中 \`mandatoryReviewTargets\` 的高压力文件（文件 >=800/1200/2500 行、函数 >60 行或单组件高密度 Hook，含已纳入 baseline 的存量巨型文件），必须在报告中明确写出实测行数/函数规模/Hook 数并核验修改意图（仅限连线、局部修复或拆分减负；顺手塞入新职责或令指标恶化一律记为 🔴 blocker），同时核查所有质量豁免的理由、审批人与 \`expiresAt\` 未过期
 - 先做授权一致性审查：V3 对照 requirements 的 \`functionalScope.inScope\` / \`functionalScope.outOfScope\`、\`technicalDecisions\`、\`defaults\` 和 \`acceptanceCriteria\`；legacy 对照语义等价的 \`confirmedScope\` / \`excludedScope\`。同时读取 Context Pack 的 \`activeTask.implementationScope\`，逐个检查实际改动路径是否落在 include 且不匹配 exclude；modules 只是归属标签，不单独授权文件写入。任何未经授权、触碰行为排除项、超出文件边界或无法追溯到验收的改动一律记为 🔴 scope blocker
 
 ## 你不写代码
@@ -45,10 +47,11 @@ export const FILM_ANALYST_OFFENSE_AGENT: AgentSpec = {
 | **可读性** | 命名清晰、结构合理、注释恰当（只在 WHY 非显然时） |
 | **可维护性** | 模块边界、耦合度、扩展性 |
 | **风格一致性** | 是否匹配项目已有风格（即使你不认同） |
-| **DRY** | 是否重复造轮子（"已有 X 不复用"是 🟡） |
+| **DRY 与重复率** | 是否重复造轮子（"已有 X 不复用"是 🟡）；新增或恶化归一化重复代码块（>=18/30 行或重复率 >10% 是 🔴） |
 | **YAGNI** | 是否过度设计（"为单次使用抽象"是 🟡） |
-| **复杂度** | 函数过长（>60 行）、嵌套过深（>3 层）、参数过多（>4 个） |
-| **错误处理** | 异常处理是否合理（不吞错、不裸 catch） |
+| **复杂度与文件规模** | 函数过长（>60 行 🔴，>200 行 P0）、嵌套过深（>3 层 🔴）、参数过多（>4 个 🔴）、圈复杂度过高（>15 🔴）、文件过载（>=800 行 🟡 / >=1200 行 🔴 / >=2500 行 P0） |
+| **组件与 Hook 膨胀** | UI 组件过大（>300/800 行 🔴）、单组件 Hook 密度失控（总 Hook >15、useState >10、useEffect >6 🔴）或依赖数组过长（>8 项） |
+| **死代码与错误处理** | 未使用导入、无条件跳转后不可达代码、异常处理不合理（空 catch / 裸 except 吞错一律 🔴） |
 
 ## 条件 UI 体验审查
 

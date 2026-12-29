@@ -12,6 +12,13 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
+import { loadQualityBaseline } from './code-quality-config.js';
+import { scanDependencySecurity } from './code-quality-tools.js';
+import type {
+  QualityCoverageGap,
+  QualityReport,
+} from './code-quality-types.js';
+import { runCodeQualityCheck } from './code-quality.js';
 import {
   OVERLOAD_SOURCE_EXTENSIONS,
   scanOverloadedFiles,
@@ -26,7 +33,8 @@ export type PreseasonIssueType =
   | 'config'
   | 'aesthetics'
   | 'architecture'
-  | 'security';
+  | 'security'
+  | 'quality';
 
 export interface PreseasonIssue {
   id: string;
@@ -42,6 +50,9 @@ export interface PreseasonReport {
   generatedAt: string;
   area: string;
   issues: PreseasonIssue[];
+  baselinedIssueCount?: number;
+  coverageGaps?: QualityCoverageGap[];
+  qualitySummary?: QualityReport['summary'];
   commandsChecked: string[];
   reportPath: string;
   issueDbPath: string;
@@ -99,6 +110,8 @@ export interface PreseasonRemediationOptions {
 export interface PreseasonScanOptions {
   /** Storage root for reports and the issue database. */
   storageRoot?: string;
+  /** Ignore recorded quality-baseline.json debt during scan. */
+  ignoreBaseline?: boolean;
 }
 
 export interface PreseasonRemediationResult {
@@ -115,13 +128,20 @@ interface PreseasonRemediationDecision {
   response: 'y' | 'n' | 'skip';
 }
 
-type PreseasonArea = 'all' | 'deps' | 'security' | 'dead-code' | 'config';
+type PreseasonArea =
+  | 'all'
+  | 'deps'
+  | 'security'
+  | 'dead-code'
+  | 'config'
+  | 'quality';
 export const PRESEASON_AREAS: PreseasonArea[] = [
   'all',
   'deps',
   'security',
   'dead-code',
   'config',
+  'quality',
 ];
 
 interface PackageJson {
@@ -137,6 +157,7 @@ interface ScanContext {
   area: PreseasonArea;
   pkg: PackageJson | null;
   files: string[];
+  ignoreBaseline: boolean;
 }
 
 interface PreseasonScanner {
@@ -190,7 +211,7 @@ const SCANNERS: PreseasonScanner[] = [
   {
     name: 'security',
     areas: ['all', 'security'],
-    scan: ({ pkg }) => scanSecurity(pkg),
+    scan: ({ projectRoot, pkg }) => scanSecurity(projectRoot, pkg),
   },
   {
     name: 'todos',
@@ -221,7 +242,14 @@ const SCANNERS: PreseasonScanner[] = [
   {
     name: 'overloaded-files',
     areas: ['all'],
-    scan: ({ projectRoot, files }) => scanOverloadedFiles(projectRoot, files),
+    scan: ({ projectRoot, files, ignoreBaseline }) =>
+      scanOverloadedFilesWithBaseline(projectRoot, files, ignoreBaseline),
+  },
+  {
+    name: 'code-quality',
+    areas: ['all', 'quality'],
+    scan: ({ projectRoot, area, ignoreBaseline }) =>
+      scanCodeQualityIssues(projectRoot, area, ignoreBaseline),
   },
 ];
 
@@ -236,9 +264,21 @@ export async function runPreseasonScan(
   const needsFiles =
     normalizedArea === 'all' ||
     normalizedArea === 'dead-code' ||
-    normalizedArea === 'config';
+    normalizedArea === 'config' ||
+    normalizedArea === 'quality';
   const files = needsFiles ? await listProjectFiles(projectRoot) : [];
-  const rawIssues = await scanArea(projectRoot, normalizedArea, pkg, files);
+  const ignoreBaseline = Boolean(options.ignoreBaseline);
+  const rawIssues = await scanArea(
+    projectRoot,
+    normalizedArea,
+    pkg,
+    files,
+    ignoreBaseline,
+  );
+  const qualityMeta =
+    normalizedArea === 'all' || normalizedArea === 'quality'
+      ? await collectPreseasonQualityMeta(projectRoot, ignoreBaseline)
+      : null;
   const issues = [...rawIssues]
     .sort(
       (left, right) =>
@@ -259,6 +299,13 @@ export async function runPreseasonScan(
     generatedAt,
     area: normalizedArea,
     issues,
+    ...(qualityMeta
+      ? {
+          baselinedIssueCount: qualityMeta.summary.baselinedFindings,
+          coverageGaps: qualityMeta.coverageGaps,
+          qualitySummary: qualityMeta.summary,
+        }
+      : {}),
     commandsChecked: inferCommands(pkg),
     reportPath,
     issueDbPath,
@@ -400,11 +447,91 @@ async function scanArea(
   area: PreseasonArea,
   pkg: PackageJson | null,
   files: string[],
+  ignoreBaseline: boolean,
 ): Promise<PreseasonIssue[]> {
-  const ctx: ScanContext = { projectRoot, area, pkg, files };
+  const ctx: ScanContext = {
+    projectRoot,
+    area,
+    pkg,
+    files,
+    ignoreBaseline,
+  };
   const active = SCANNERS.filter((scanner) => scanner.areas.includes(area));
   const chunks = await Promise.all(active.map((scanner) => scanner.scan(ctx)));
   return chunks.flat();
+}
+
+async function scanOverloadedFilesWithBaseline(
+  projectRoot: string,
+  files: readonly string[],
+  ignoreBaseline: boolean,
+): Promise<PreseasonIssue[]> {
+  const issues = await scanOverloadedFiles(projectRoot, files);
+  if (ignoreBaseline || issues.length === 0) return issues;
+  const { baseline } = await loadQualityBaseline(projectRoot).catch(() => ({
+    baseline: null,
+  }));
+  if (!baseline) return issues;
+  const fileSizeBaseline = new Map<string, number>();
+  for (const entry of baseline.entries) {
+    if (entry.ruleId === 'file-size') {
+      fileSizeBaseline.set(
+        entry.file,
+        Math.max(fileSizeBaseline.get(entry.file) ?? 0, entry.metric),
+      );
+    }
+  }
+  return issues.filter((issue) => {
+    if (!issue.file) return true;
+    const cap = fileSizeBaseline.get(issue.file);
+    if (cap === undefined) return true;
+    const match = /(\d+)\s+lines/.exec(issue.detail);
+    const actual = match ? Number(match[1]) : Number.POSITIVE_INFINITY;
+    return actual > cap;
+  });
+}
+
+async function scanCodeQualityIssues(
+  projectRoot: string,
+  area: PreseasonArea,
+  ignoreBaseline: boolean,
+): Promise<PreseasonIssue[]> {
+  const { report } = await runCodeQualityCheck(projectRoot, {
+    scope: 'all',
+    ignoreBaseline,
+    includeDependencySecurity: false,
+    includeToolInspection: false,
+  });
+  return report.findings
+    .filter(
+      (f) =>
+        (f.disposition === 'new' || f.disposition === 'regressed') &&
+        (area === 'quality' || f.ruleId !== 'file-size'),
+    )
+    .slice(0, 15)
+    .map((f, idx) => ({
+      id: `quality-${f.ruleId}-${idx + 1}`,
+      severity: f.severity,
+      type: 'quality' as const,
+      title: `${f.ruleId}${f.disposition === 'regressed' ? ' (regressed)' : ''}${f.symbol ? `: ${f.symbol}` : ''}`,
+      file: `${f.file}:${f.line}`,
+      detail: f.message,
+      recommendation: f.suggestion,
+    }));
+}
+
+async function collectPreseasonQualityMeta(
+  projectRoot: string,
+  ignoreBaseline: boolean,
+): Promise<Pick<QualityReport, 'summary' | 'coverageGaps'>> {
+  const { report } = await runCodeQualityCheck(projectRoot, {
+    scope: 'all',
+    ignoreBaseline,
+    includeDependencySecurity: false,
+    includeToolInspection: true,
+    runTools: false,
+  });
+  return { summary: report.summary, coverageGaps: report.coverageGaps };
 }
 
 async function allocateReportPath(
@@ -566,41 +693,68 @@ function scanDependencyOverlap(pkg: PackageJson | null): PreseasonIssue[] {
     }));
 }
 
-function scanSecurity(pkg: PackageJson | null): PreseasonIssue[] {
-  if (!pkg) return [];
-  const deps = new Set([
-    ...Object.keys(pkg.dependencies ?? {}),
-    ...Object.keys(pkg.devDependencies ?? {}),
+async function scanSecurity(
+  projectRoot: string,
+  pkg: PackageJson | null,
+): Promise<PreseasonIssue[]> {
+  const legacy: PreseasonIssue[] = [];
+  if (pkg) {
+    const deps = new Set([
+      ...Object.keys(pkg.dependencies ?? {}),
+      ...Object.keys(pkg.devDependencies ?? {}),
+    ]);
+    const risky = [
+      {
+        name: 'serialize-javascript',
+        detail:
+          'Historically security-sensitive package. Version should be audited.',
+      },
+      {
+        name: 'node-sass',
+        detail:
+          'Deprecated native dependency. Prefer sass unless the project is pinned intentionally.',
+      },
+      {
+        name: 'request',
+        detail:
+          'Deprecated HTTP client. Prefer a maintained client for new code.',
+      },
+    ];
+    for (const item of risky) {
+      if (deps.has(item.name)) {
+        legacy.push({
+          id: `security-${legacy.length + 1}`,
+          severity: 'P1',
+          type: 'security',
+          title: `Security review needed: ${item.name}`,
+          file: 'package.json',
+          detail: item.detail,
+          recommendation:
+            'Run the project vulnerability scanner and plan replacement or pinning if needed.',
+        });
+      }
+    }
+  }
+  const coveredPackages = new Set([
+    'serialize-javascript',
+    'node-sass',
+    'request',
   ]);
-  const risky = [
-    {
-      name: 'serialize-javascript',
-      detail:
-        'Historically security-sensitive package. Version should be audited.',
-    },
-    {
-      name: 'node-sass',
-      detail:
-        'Deprecated native dependency. Prefer sass unless the project is pinned intentionally.',
-    },
-    {
-      name: 'request',
-      detail:
-        'Deprecated HTTP client. Prefer a maintained client for new code.',
-    },
-  ];
-  return risky
-    .filter((item) => deps.has(item.name))
-    .map((item, index) => ({
-      id: `security-${index + 1}`,
-      severity: 'P1' as const,
-      type: 'security' as const,
-      title: `Security review needed: ${item.name}`,
-      file: 'package.json',
-      detail: item.detail,
-      recommendation:
-        'Run the project vulnerability scanner and plan replacement or pinning if needed.',
-    }));
+  const extended = await scanDependencySecurity(projectRoot);
+  for (const item of extended) {
+    const pkgName = item.symbol?.split('@')[0] ?? '';
+    if (coveredPackages.has(pkgName)) continue;
+    legacy.push({
+      id: `security-${legacy.length + 1}`,
+      severity: item.severity,
+      type: 'security',
+      title: `Security review needed: ${item.symbol ?? item.file}`,
+      file: item.file,
+      detail: item.message,
+      recommendation: item.suggestion,
+    });
+  }
+  return legacy;
 }
 
 function scanTodos(projectRoot: string, files: string[]): PreseasonIssue[] {
@@ -1157,6 +1311,7 @@ function areaCoversIssueType(area: string, type: PreseasonIssueType): boolean {
   if (area === 'security') return type === 'security';
   if (area === 'dead-code') return type === 'todo' || type === 'tests';
   if (area === 'config') return type === 'scripts' || type === 'config';
+  if (area === 'quality') return type === 'quality';
   return false;
 }
 

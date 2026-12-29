@@ -33,7 +33,7 @@ Built on upstream 0.6.11, Starcode keeps the `starcode` CLI, Continuity runtime,
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg?style=flat-square" alt="License: AGPL-3.0" /></a>
-  <img src="https://img.shields.io/badge/status-Continuity%20v0.6.14-2f855a?style=flat-square" alt="Status: starcode Continuity v0.6.14" />
+  <img src="https://img.shields.io/badge/status-Continuity%20v0.6.15-2f855a?style=flat-square" alt="Status: starcode Continuity v0.6.15" />
   <img src="https://img.shields.io/badge/platforms-Claude%20Code%20%7C%20Cursor%20%7C%20Codex%20%7C%20Copilot%20%7C%20ZCode%20%7C%20Kimi%20Code%20%7C%20Qoder%20%7C%20DeepSeek%20Harness-5865F2?style=flat-square" alt="Platforms: Claude Code, Cursor, Codex in ChatGPT desktop and CLI, GitHub Copilot, ZCode, Kimi Code, Qoder, DeepSeek Harness" />
 </p>
 
@@ -134,8 +134,7 @@ already use.
   and summaries under `.starcode/<namespace>/workflows/<ULID>/`.
 - **Support team context**: use `/starteam` with confirmed typed entities under
   `.starcode/shared/`.
-- **Scan project health**: use `starcode starps` to detect stale TODOs, unused
-  dependencies, risky packages, mixed icon systems, and hardcoded design values.
+- **Enforce code quality with baseline ratchets**: use `starcode quality` (`check`, `baseline`, `init`), `starcode probe-quality`, and blocking `starcode starps` (`--fail-on P1` exit 4 by default) to catch >60-line functions, >3 nesting depth, >4 parameters, high cyclomatic complexity, >=800/1200/2500-line files, oversized UI components/hook sprawl, duplicate blocks, dead imports/empty catch, risky dependencies, and unconfigured/missing toolchains without blocking legacy projects that record a non-regressing baseline.
 
 ### Example: Before and After
 
@@ -234,7 +233,7 @@ The new execution runner reports capability unavailable before spawning on Windo
 
 ## Installation
 
-**Status**: starcode Continuity v0.6.14. Claude Code, Cursor, Codex in the ChatGPT
+**Status**: starcode Continuity v0.6.15. Claude Code, Cursor, Codex in the ChatGPT
 desktop app and CLI, GitHub Copilot, ZCode, Kimi Code, Qoder, and DeepSeek Harness adapters are included.
 
 On a build machine with Node >=22.5, run `npm ci`, `npm run build`, then `npm run pack:skill`.
@@ -937,7 +936,7 @@ platform bootstrap and original mode entry. Coding agents should combine
 Simplified output:
 
 ```text
-starcode v0.6.14
+starcode v0.6.15
 
 Project:     my-app
 Runtime:     ready
