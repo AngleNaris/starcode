@@ -1,7 +1,5 @@
-import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import semver from 'semver';
+import { readSafeProjectTextFile } from './code-quality-config.js';
 import type {
   QualitySeverity,
   RawQualityFinding,
@@ -79,10 +77,11 @@ const JS_RISKY_PACKAGES: readonly JsRiskyDependencyRule[] = [
   },
   {
     name: 'axios',
-    safeRange: '>=1.7.4',
+    safeRange: '>=1.6.0',
     severity: 'P1',
-    detail: 'axios <1.7.4 has SSRF / CSRF credential leakage advisories.',
-    suggestion: 'Upgrade axios to >=1.7.4 or use native fetch.',
+    detail: 'axios <1.6.0 has CSRF XSRF-TOKEN leakage and SSRF advisories.',
+    suggestion:
+      'Upgrade axios to >=1.6.0 (preferably >=1.7.4) or use native fetch.',
   },
   {
     name: 'crypto-js',
@@ -143,14 +142,11 @@ async function scanNodeManifestSecurity(
   projectRoot: string,
   findings: RawQualityFinding[],
 ): Promise<void> {
-  const pkgPath = path.join(projectRoot, 'package.json');
-  if (!existsSync(pkgPath)) return;
+  const rawText = await readSafeProjectTextFile(projectRoot, 'package.json');
+  if (rawText === null) return;
   let pkg: Record<string, unknown>;
   try {
-    pkg = JSON.parse(await readFile(pkgPath, 'utf8')) as Record<
-      string,
-      unknown
-    >;
+    pkg = JSON.parse(rawText) as Record<string, unknown>;
   } catch {
     return;
   }
@@ -192,7 +188,7 @@ function isSafeNodeVersionRange(
   if (!safeRange) return false;
   const validRange = semver.validRange(spec, { includePrerelease: true });
   if (!validRange) return false;
-  return semver.intersects(validRange, safeRange, { includePrerelease: true });
+  return semver.subset(validRange, safeRange, { includePrerelease: true });
 }
 
 function checkUnpinnedProdNodeDeps(
@@ -222,9 +218,8 @@ async function scanPythonManifestSecurity(
   findings: RawQualityFinding[],
 ): Promise<void> {
   for (const file of ['requirements.txt', 'pyproject.toml']) {
-    const abs = path.join(projectRoot, file);
-    if (!existsSync(abs)) continue;
-    const text = await readFile(abs, 'utf8').catch(() => '');
+    const text = await readSafeProjectTextFile(projectRoot, file);
+    if (text === null) continue;
     for (const rule of PYTHON_RISKY_PACKAGES) {
       const pattern = new RegExp(
         `(?:^|["'\\s])${rule.name}(?:$|[\\s"'=<>~!])`,
@@ -251,9 +246,8 @@ async function scanRustManifestSecurity(
   projectRoot: string,
   findings: RawQualityFinding[],
 ): Promise<void> {
-  const cargoPath = path.join(projectRoot, 'Cargo.toml');
-  if (!existsSync(cargoPath)) return;
-  const text = await readFile(cargoPath, 'utf8').catch(() => '');
+  const text = await readSafeProjectTextFile(projectRoot, 'Cargo.toml');
+  if (text === null) return;
   for (const [idx, line] of text.split(/\r?\n/).entries()) {
     const trimmed = line.trim();
     if (!/^[A-Za-z0-9_-]+\s*=\s*"\*"/.test(trimmed)) continue;

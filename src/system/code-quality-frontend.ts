@@ -394,9 +394,25 @@ function isStaticJsImportStart(
   tokens: readonly LexToken[],
   idx: number,
 ): boolean {
-  if (tokens[idx]?.value !== 'import') return false;
+  const cur = tokens[idx];
+  if (cur?.value !== 'import') return false;
   const next = tokens[idx + 1];
-  return next?.value !== '(' && next?.kind !== 'string';
+  if (
+    !next ||
+    next.value === '(' ||
+    next.value === '.' ||
+    next.kind === 'string'
+  ) {
+    return false;
+  }
+  const prev = tokens[idx - 1];
+  if (!prev) return true;
+  if (prev.value === '.') return false;
+  return (
+    STATEMENT_BOUNDARIES.has(prev.value) ||
+    prev.value === 'export' ||
+    prev.line < cur.line
+  );
 }
 
 function parseJsImportClause(

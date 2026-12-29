@@ -1,6 +1,6 @@
 import { execFile as execFileCb } from 'node:child_process';
 import type { Stats } from 'node:fs';
-import { lstat, readFile, readdir } from 'node:fs/promises';
+import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import {
@@ -9,6 +9,7 @@ import {
 } from './code-quality-analyzers.js';
 import { detectDuplicateCode } from './code-quality-clones.js';
 import {
+  assertSafeLocalFile,
   evaluateFindingsWithRatchet,
   loadQualityBaseline,
   loadQualityPolicy,
@@ -283,7 +284,10 @@ async function resolveTargetFiles(input: {
 }): Promise<string[]> {
   let rawList: string[];
   if (input.explicitFiles) {
-    rawList = input.explicitFiles.map((f) => f.replaceAll('\\', '/'));
+    rawList = await validateExplicitTargetPaths(
+      input.projectRoot,
+      input.explicitFiles,
+    );
   } else if (input.scope === 'changed') {
     rawList = await collectGitChangedFiles(
       input.projectRoot,
@@ -297,16 +301,45 @@ async function resolveTargetFiles(input: {
     .sort();
 }
 
+async function validateExplicitTargetPaths(
+  projectRoot: string,
+  explicitFiles: readonly string[],
+): Promise<string[]> {
+  const normalized: string[] = [];
+  for (const raw of explicitFiles) {
+    const posix = raw.replaceAll('\\', '/').trim();
+    if (
+      !posix ||
+      posix.includes('\0') ||
+      posix.includes(':') ||
+      path.posix.isAbsolute(posix) ||
+      posix.split('/').some((seg) => seg === '..' || seg === '.')
+    ) {
+      throw new Error(`STARCODE_QUALITY_PATH_OUTSIDE_PROJECT: ${raw}`);
+    }
+    const safe = await assertSafeLocalFile(projectRoot, posix, false);
+    normalized.push(safe.relPath);
+  }
+  return normalized;
+}
+
 export function isEligibleQualityFile(
   relPath: string,
   policy: QualityPolicyConfig,
 ): boolean {
   const norm = relPath.replaceAll('\\', '/');
-  if (!norm || norm.startsWith('..') || path.posix.isAbsolute(norm)) {
+  if (
+    !norm ||
+    norm.includes('\0') ||
+    norm.includes(':') ||
+    path.posix.isAbsolute(norm)
+  ) {
     return false;
   }
   const parts = norm.split('/');
-  if (parts.some((p) => SKIP_DIRS.has(p))) return false;
+  if (parts.some((p) => !p || p === '.' || p === '..' || SKIP_DIRS.has(p))) {
+    return false;
+  }
   const lower = norm.toLowerCase();
   if (lower.endsWith('.d.ts') || lower.includes('.min.')) return false;
   if (!SCANNABLE_EXTENSIONS.has(path.posix.extname(lower))) return false;
@@ -316,18 +349,65 @@ export function isEligibleQualityFile(
   ) {
     return false;
   }
-  if (policy.exclude.some((glob) => path.matchesGlob(norm, glob))) {
-    return false;
-  }
-  return true;
+  return !policy.exclude.some((glob) => path.matchesGlob(norm, glob));
 }
 
 async function collectGitChangedFiles(
   projectRoot: string,
   baseRef: string,
 ): Promise<string[]> {
-  const runGit = async (args: string[]) =>
-    (
+  const trimmedBase = assertSafeGitBaseRef(baseRef);
+  await runGitStdout(projectRoot, [
+    'rev-parse',
+    '--verify',
+    '--end-of-options',
+    `${trimmedBase}^{commit}`,
+  ]);
+  const diffBase = ['diff', '--name-only', '--diff-filter=ACMR', '-z'];
+  const [committed, staged, unstaged, untracked] = await Promise.all([
+    runGitStdout(projectRoot, [
+      ...diffBase,
+      '--end-of-options',
+      trimmedBase,
+      'HEAD',
+      '--',
+      '.',
+    ]),
+    runGitStdout(projectRoot, [...diffBase, '--cached', '--', '.']),
+    runGitStdout(projectRoot, [...diffBase, '--', '.']),
+    runGitStdout(projectRoot, [
+      'ls-files',
+      '--others',
+      '--exclude-standard',
+      '-z',
+    ]),
+  ]);
+  return parseNulSeparatedPaths([committed, staged, unstaged, untracked]);
+}
+
+function assertSafeGitBaseRef(baseRef: string): string {
+  const trimmed = baseRef.trim();
+  if (!trimmed || trimmed.startsWith('-') || /[\0\r\n]/.test(trimmed)) {
+    throw new Error(`STARCODE_QUALITY_GIT_BASE_INVALID: "${baseRef}"`);
+  }
+  return trimmed;
+}
+
+function parseNulSeparatedPaths(chunks: readonly string[]): string[] {
+  const items = chunks
+    .join('\0')
+    .split('\0')
+    .map((s) => s.trim().replaceAll('\\', '/'))
+    .filter(Boolean);
+  return [...new Set(items)];
+}
+
+async function runGitStdout(
+  projectRoot: string,
+  args: string[],
+): Promise<string> {
+  try {
+    return (
       await execFile('git', args, {
         cwd: projectRoot,
         encoding: 'utf8',
@@ -335,47 +415,14 @@ async function collectGitChangedFiles(
         windowsHide: true,
       })
     ).stdout;
-  const [committed, staged, unstaged, untracked] = await Promise.all([
-    runGit([
-      'diff',
-      '--name-only',
-      '--diff-filter=ACMR',
-      '-z',
-      baseRef,
-      'HEAD',
-      '--',
-      '.',
-    ]).catch(() => ''),
-    runGit([
-      'diff',
-      '--cached',
-      '--name-only',
-      '--diff-filter=ACMR',
-      '-z',
-      '--',
-      '.',
-    ]).catch(() => ''),
-    runGit([
-      'diff',
-      '--name-only',
-      '--diff-filter=ACMR',
-      '-z',
-      '--',
-      '.',
-    ]).catch(() => ''),
-    runGit(['ls-files', '--others', '--exclude-standard', '-z']).catch(
-      () => '',
-    ),
-  ]);
-  const combined = [committed, staged, unstaged, untracked]
-    .join('\0')
-    .split('\0')
-    .map((s) => s.trim().replaceAll('\\', '/'))
-    .filter(Boolean);
-  return [...new Set(combined)];
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`STARCODE_QUALITY_GIT_DIFF_FAILED: ${detail}`);
+  }
 }
 
 async function walkScannableFiles(projectRoot: string): Promise<string[]> {
+  const realRoot = await realpath(projectRoot);
   const results: string[] = [];
   const visit = async (dir: string, depth: number): Promise<void> => {
     if (depth > MAX_WALK_DEPTH || results.length >= MAX_SCANNED_FILES) return;
@@ -383,47 +430,65 @@ async function walkScannableFiles(projectRoot: string): Promise<string[]> {
     for (const name of entries) {
       if (SKIP_DIRS.has(name)) continue;
       const abs = path.join(dir, name);
-      let info: Stats;
-      try {
-        info = await lstat(abs);
-      } catch {
-        continue;
-      }
-      if (info.isSymbolicLink()) continue;
+      const info = await lstatOrNull(abs);
+      if (!info || info.isSymbolicLink()) continue;
+      if ((await realpath(abs).catch(() => '')) !== abs) continue;
       if (info.isDirectory()) {
         await visit(abs, depth + 1);
       } else if (
         info.isFile() &&
         SCANNABLE_EXTENSIONS.has(path.extname(name).toLowerCase())
       ) {
-        results.push(path.relative(projectRoot, abs).split(path.sep).join('/'));
+        results.push(path.relative(realRoot, abs).split(path.sep).join('/'));
         if (results.length >= MAX_SCANNED_FILES) return;
       }
     }
   };
-  await visit(projectRoot, 0);
+  await visit(realRoot, 0);
   return results;
+}
+
+async function lstatOrNull(absPath: string): Promise<Stats | null> {
+  try {
+    return await lstat(absPath);
+  } catch {
+    return null;
+  }
 }
 
 async function readScannableSources(
   projectRoot: string,
   relFiles: readonly string[],
 ): Promise<Array<{ file: string; source: string }>> {
+  const realRoot = await realpath(projectRoot);
   const loaded: Array<{ file: string; source: string }> = [];
   for (const file of relFiles) {
-    const abs = path.join(projectRoot, file);
-    try {
-      const info = await lstat(abs);
-      if (info.isSymbolicLink() || !info.isFile()) continue;
-      if (info.size > MAX_SOURCE_FILE_BYTES) continue;
-      const buf = await readFile(abs);
-      if (buf.includes(0)) continue;
-      loaded.push({ file, source: buf.toString('utf8') });
-    } catch {
-      // Deleted or unreadable path skipped cleanly.
+    const abs = path.resolve(realRoot, file);
+    const rel = path.relative(realRoot, abs);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+      throw new Error(`STARCODE_QUALITY_PATH_OUTSIDE_PROJECT: ${file}`);
     }
+    const text = await readVerifiedSourceOrNull(abs);
+    if (text !== null) loaded.push({ file, source: text });
   }
   return loaded;
+}
+
+async function readVerifiedSourceOrNull(abs: string): Promise<string | null> {
+  let info: Stats;
+  try {
+    info = await lstat(abs);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+  if (info.isSymbolicLink()) throw new Error('STARCODE_QUALITY_FILE_UNSAFE');
+  if (!info.isFile() || info.size > MAX_SOURCE_FILE_BYTES) return null;
+  if ((await realpath(abs)) !== abs) {
+    throw new Error('STARCODE_QUALITY_FILE_UNSAFE');
+  }
+  const buf = await readFile(abs);
+  return buf.includes(0) ? null : buf.toString('utf8');
 }
 
 interface AssembleReportInput {

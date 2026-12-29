@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { readSafeProjectTextFile } from './code-quality-config.js';
 import {
   checkSavedCoverageThreshold,
   executeToolArgv,
@@ -158,7 +158,7 @@ async function discoverProjectToolSpecs(
     existsSync(path.join(projectRoot, 'requirements.txt'));
 
   if (hasNode) specs.push(...(await discoverNodeTools(projectRoot)));
-  if (hasRust) specs.push(...discoverRustTools());
+  if (hasRust) specs.push(...discoverRustTools(projectRoot));
   if (hasPython) specs.push(...discoverPythonTools(projectRoot));
 
   if (!hasNode && !hasRust && !hasPython) {
@@ -180,15 +180,18 @@ async function discoverProjectToolSpecs(
 async function discoverNodeTools(
   projectRoot: string,
 ): Promise<DiscoveredToolSpec[]> {
-  const pkg = JSON.parse(
-    await readFile(path.join(projectRoot, 'package.json'), 'utf8').catch(
-      () => '{}',
-    ),
-  ) as {
+  const pkgText =
+    (await readSafeProjectTextFile(projectRoot, 'package.json')) ?? '{}';
+  let pkg: {
     scripts?: Record<string, string>;
     dependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;
-  };
+  } = {};
+  try {
+    pkg = JSON.parse(pkgText) as typeof pkg;
+  } catch {
+    // Malformed package.json leaves script discovery empty without crashing.
+  }
   const pm = detectNodePackageManager(projectRoot);
   return buildNodeToolSpecList({
     projectRoot,
@@ -358,10 +361,10 @@ function discoverNodeSecurityAudit(
   };
 }
 
-function discoverRustTools(): DiscoveredToolSpec[] {
-  const cargo = isBinaryAvailable(process.cwd(), 'cargo');
-  const cargoAudit = isBinaryAvailable(process.cwd(), 'cargo-audit');
-  const cargoLlvmCov = isBinaryAvailable(process.cwd(), 'cargo-llvm-cov');
+function discoverRustTools(projectRoot: string): DiscoveredToolSpec[] {
+  const cargo = isBinaryAvailable(projectRoot, 'cargo');
+  const cargoAudit = isBinaryAvailable(projectRoot, 'cargo-audit');
+  const cargoLlvmCov = isBinaryAvailable(projectRoot, 'cargo-llvm-cov');
   return [
     makeRustSpec(
       'lint',

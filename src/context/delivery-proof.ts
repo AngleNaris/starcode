@@ -931,22 +931,23 @@ async function evaluateDeliveryQualityGate(
   proof: DeliveryProof,
   changedPaths: string[] | undefined,
 ): Promise<NonNullable<DeliveryProofReviewAssessment['qualityGate']>> {
+  let receiptTargets: NonNullable<
+    DeliveryProofReviewAssessment['qualityGate']
+  >['mandatoryReviewTargets'] = [];
+  let verifiedFromReceipt = false;
   if (proof.quality) {
     const receiptReport = await verifyQualityProbeReceipt(root, proof.quality, {
       head: proof.head,
       changeDigest: proof.changeDigest,
     });
-    return {
-      verifiedFromReceipt: true,
-      blockingCount: receiptReport.gate.blockingCount,
-      mandatoryReviewTargets: receiptReport.mandatoryReviewTargets,
-    };
+    verifiedFromReceipt = true;
+    receiptTargets = receiptReport.mandatoryReviewTargets;
   }
   if (!changedPaths || changedPaths.length === 0) {
     return {
-      verifiedFromReceipt: false,
+      verifiedFromReceipt,
       blockingCount: 0,
-      mandatoryReviewTargets: [],
+      mandatoryReviewTargets: receiptTargets,
     };
   }
   const { report } = await runCodeQualityCheck(root, {
@@ -960,10 +961,18 @@ async function evaluateDeliveryQualityGate(
       `STARCODE_CODE_QUALITY_GATE_FAILED: ${report.gate.reasons[0] ?? `${report.gate.blockingCount} blocking violation(s)`}`,
     );
   }
+  const mergedMap = new Map(
+    receiptTargets.map((item) => [item.file, item] as const),
+  );
+  for (const item of report.mandatoryReviewTargets) {
+    mergedMap.set(item.file, item);
+  }
   return {
-    verifiedFromReceipt: false,
+    verifiedFromReceipt,
     blockingCount: 0,
-    mandatoryReviewTargets: report.mandatoryReviewTargets,
+    mandatoryReviewTargets: [...mergedMap.values()].sort(
+      (a, b) => b.lines - a.lines,
+    ),
   };
 }
 

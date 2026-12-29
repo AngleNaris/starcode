@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ExecutionCheck } from '../context/execution-ledger.js';
+import { readSafeProjectTextFile } from './code-quality-config.js';
 import type {
   QualityPolicyConfig,
   QualityToolCheckResult,
@@ -184,14 +184,13 @@ export async function checkSavedCoverageThreshold(
 async function readCoveragePercentage(
   projectRoot: string,
 ): Promise<number | null> {
-  const summaryJson = path.join(
+  const summaryText = await readSafeProjectTextFile(
     projectRoot,
-    'coverage',
-    'coverage-summary.json',
+    'coverage/coverage-summary.json',
   );
-  if (existsSync(summaryJson)) {
+  if (summaryText !== null) {
     try {
-      const parsed = JSON.parse(await readFile(summaryJson, 'utf8')) as {
+      const parsed = JSON.parse(summaryText) as {
         total?: { lines?: { pct?: number } };
       };
       const pct = parsed.total?.lines?.pct;
@@ -200,12 +199,14 @@ async function readCoveragePercentage(
       // Malformed coverage-summary.json falls back to lcov.info parsing.
     }
   }
-  const lcovPath = path.join(projectRoot, 'coverage', 'lcov.info');
-  if (!existsSync(lcovPath)) return null;
-  const text = await readFile(lcovPath, 'utf8').catch(() => '');
+  const lcovText = await readSafeProjectTextFile(
+    projectRoot,
+    'coverage/lcov.info',
+  );
+  if (lcovText === null) return null;
   let lf = 0;
   let lh = 0;
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of lcovText.split(/\r?\n/)) {
     if (line.startsWith('LF:')) lf += Number(line.slice(3)) || 0;
     else if (line.startsWith('LH:')) lh += Number(line.slice(3)) || 0;
   }

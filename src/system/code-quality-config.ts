@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { replaceFileAtomically } from '../runtime/atomic-file.js';
@@ -78,29 +77,102 @@ export async function assertSafeLocalFile(
   relativeOrInsidePath: string,
   mustExist: boolean,
 ): Promise<{ absPath: string; relPath: string }> {
-  if (!relativeOrInsidePath.trim() || relativeOrInsidePath.includes('\0')) {
+  const trimmed = relativeOrInsidePath.trim();
+  if (!trimmed || trimmed.includes('\0')) {
     throw new Error('STARCODE_QUALITY_PATH_INVALID');
   }
   const realRoot = await realpath(projectRoot);
-  const candidate = path.resolve(realRoot, relativeOrInsidePath);
+  const candidate = path.resolve(realRoot, trimmed);
   const rel = path.relative(realRoot, candidate);
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+  if (
+    !rel ||
+    rel.startsWith('..') ||
+    path.isAbsolute(rel) ||
+    rel.split(path.sep).includes('..')
+  ) {
     throw new Error('STARCODE_QUALITY_PATH_OUTSIDE_PROJECT');
   }
   const relNormalized = rel.split(path.sep).join('/');
-  if (!mustExist && !existsSync(candidate)) {
+  return verifyCandidateFileSafety(
+    candidate,
+    realRoot,
+    relNormalized,
+    mustExist,
+  );
+}
+
+async function verifyCandidateFileSafety(
+  candidate: string,
+  realRoot: string,
+  relNormalized: string,
+  mustExist: boolean,
+): Promise<{ absPath: string; relPath: string }> {
+  let stat: Awaited<ReturnType<typeof lstat>> | null = null;
+  try {
+    stat = await lstat(candidate);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  if (!stat) {
+    await assertNoSymlinkAncestors(realRoot, path.dirname(candidate));
+    if (mustExist) {
+      throw new Error(`STARCODE_QUALITY_FILE_NOT_FOUND: ${relNormalized}`);
+    }
     return { absPath: candidate, relPath: relNormalized };
   }
-  const stat = await lstat(candidate);
   if (stat.isSymbolicLink() || !stat.isFile()) {
     throw new Error('STARCODE_QUALITY_FILE_UNSAFE');
   }
   const realTarget = await realpath(candidate);
-  const realRel = path.relative(realRoot, realTarget);
-  if (realRel.startsWith('..') || path.isAbsolute(realRel)) {
-    throw new Error('STARCODE_QUALITY_PATH_OUTSIDE_PROJECT');
+  if (realTarget !== candidate) {
+    throw new Error('STARCODE_QUALITY_FILE_UNSAFE');
   }
   return { absPath: realTarget, relPath: relNormalized };
+}
+
+async function assertNoSymlinkAncestors(
+  realRoot: string,
+  startDir: string,
+): Promise<void> {
+  let cur = startDir;
+  while (cur.length >= realRoot.length) {
+    try {
+      const st = await lstat(cur);
+      if (st.isSymbolicLink() || !st.isDirectory()) {
+        throw new Error('STARCODE_QUALITY_FILE_UNSAFE');
+      }
+      if ((await realpath(cur)) !== cur) {
+        throw new Error('STARCODE_QUALITY_FILE_UNSAFE');
+      }
+      return;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      const parent = path.dirname(cur);
+      if (parent === cur) break;
+      cur = parent;
+    }
+  }
+}
+
+export async function readSafeProjectTextFile(
+  projectRoot: string,
+  relativePath: string,
+  maxBytes = 8 * 1024 * 1024,
+): Promise<string | null> {
+  try {
+    const safe = await assertSafeLocalFile(projectRoot, relativePath, true);
+    const st = await lstat(safe.absPath);
+    if (st.size > maxBytes) return null;
+    return await readFile(safe.absPath, 'utf8');
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.startsWith('STARCODE_QUALITY_FILE_NOT_FOUND:')
+    ) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export async function loadQualityPolicy(
@@ -111,15 +183,15 @@ export async function loadQualityPolicy(
     ? [explicitPath]
     : [DEFAULT_POLICY_REL_PATH, ROOT_POLICY_REL_PATH];
   for (const candidate of candidates) {
-    const abs = path.resolve(projectRoot, candidate);
-    if (!existsSync(abs)) {
+    const text = await readSafeProjectTextFile(projectRoot, candidate);
+    if (text === null) {
       if (explicitPath) {
         throw new Error(`STARCODE_QUALITY_CONFIG_NOT_FOUND: ${explicitPath}`);
       }
       continue;
     }
     const safe = await assertSafeLocalFile(projectRoot, candidate, true);
-    const raw = JSON.parse(await readFile(safe.absPath, 'utf8')) as unknown;
+    const raw = JSON.parse(text) as unknown;
     return { policy: parseQualityPolicy(raw), configPath: safe.relPath };
   }
   return { policy: defaultQualityPolicy(), configPath: null };
@@ -367,15 +439,15 @@ export async function loadQualityBaseline(
     ? [explicitPath]
     : [DEFAULT_BASELINE_REL_PATH, ROOT_BASELINE_REL_PATH];
   for (const candidate of candidates) {
-    const abs = path.resolve(projectRoot, candidate);
-    if (!existsSync(abs)) {
+    const text = await readSafeProjectTextFile(projectRoot, candidate);
+    if (text === null) {
       if (explicitPath) {
         throw new Error(`STARCODE_QUALITY_BASELINE_NOT_FOUND: ${explicitPath}`);
       }
       continue;
     }
     const safe = await assertSafeLocalFile(projectRoot, candidate, true);
-    const parsed = JSON.parse(await readFile(safe.absPath, 'utf8')) as unknown;
+    const parsed = JSON.parse(text) as unknown;
     return {
       baseline: parseQualityBaseline(parsed),
       baselinePath: safe.relPath,

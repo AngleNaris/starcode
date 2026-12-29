@@ -9,10 +9,12 @@ import {
   assertSafeLocalFile,
   defaultQualityPolicy,
   loadQualityBaseline,
+  loadQualityPolicy,
   saveQualityBaseline,
 } from '../system/code-quality-config.js';
 import { buildExecutionPolicyChecks } from '../system/code-quality-tools.js';
 import {
+  QUALITY_SEVERITY_RANK,
   QUALITY_TOOL_DIMENSIONS,
   type QualityFailOn,
   type QualityReport,
@@ -108,7 +110,11 @@ async function handleQualityBaseline(
   rootDir: string,
   options: QualityCliOptions,
 ): Promise<number> {
-  const existing = await loadQualityBaseline(rootDir, options.baseline);
+  const existing = await loadBaselineAllowingNewWrite(
+    rootDir,
+    options.baseline,
+    Boolean(options.write && !options.ratchet),
+  );
   if (!options.write && !options.ratchet) {
     return reportExistingBaseline(existing, Boolean(options.json));
   }
@@ -144,6 +150,25 @@ async function handleQualityBaseline(
     );
   }
   return QUALITY_EXIT_OK;
+}
+
+async function loadBaselineAllowingNewWrite(
+  rootDir: string,
+  explicitPath: string | undefined,
+  allowMissingExplicit: boolean,
+): Promise<Awaited<ReturnType<typeof loadQualityBaseline>>> {
+  try {
+    return await loadQualityBaseline(rootDir, explicitPath);
+  } catch (error) {
+    if (
+      allowMissingExplicit &&
+      error instanceof Error &&
+      error.message.startsWith('STARCODE_QUALITY_BASELINE_NOT_FOUND:')
+    ) {
+      return { baseline: null, baselinePath: null };
+    }
+    throw error;
+  }
 }
 
 function reportExistingBaseline(
@@ -324,7 +349,28 @@ export async function verifyQualityProbeReceipt(
   if (!parsed.report.gate?.passed || parsed.report.gate.blockingCount > 0) {
     throw new Error('STARCODE_QUALITY_PROOF_FAILED');
   }
+  const { policy } = await loadQualityPolicy(rootDir);
+  assertReceiptGateNotWeakened(parsed.report.gate.failOn, policy.gate.failOn);
   return parsed.report;
+}
+
+function assertReceiptGateNotWeakened(
+  receiptFailOn: QualityFailOn,
+  policyFailOn: QualityFailOn,
+): void {
+  if (receiptFailOn === 'none') {
+    throw new Error(
+      'STARCODE_QUALITY_PROOF_WEAK_GATE: failOn=none is rejected',
+    );
+  }
+  if (policyFailOn === 'none') return;
+  if (
+    QUALITY_SEVERITY_RANK[receiptFailOn] < QUALITY_SEVERITY_RANK[policyFailOn]
+  ) {
+    throw new Error(
+      `STARCODE_QUALITY_PROOF_WEAK_GATE: receipt failOn=${receiptFailOn} is weaker than policy failOn=${policyFailOn}`,
+    );
+  }
 }
 
 const PROBE_INPUT_KEYS = new Set([
